@@ -849,6 +849,26 @@ decompile) and
 2026-11-10: `status=429`, then `AccountInfoState skipping due to lack of credentials`, then a second
 `429` after Combat._
 
+### Giving back missing starting units at sign-in
+
+**Verdict: not building it.** The 2013 server checked every roster at sign-in, and when it held
+fewer than six units it put back whichever starting units were missing. Ours never does.
+
+**Why not.** The game refuses to dismiss a unit when the roster holds six or fewer, so a player
+using the game's own screens cannot get below six. A changed game or a hand-made request can,
+because our retire route does not count. The worst case is an empty roster, which the game throws
+away without a word (#190) and nothing here restores. Sixteen of the eighteen units for hire cost
+nothing on this server, so a player with a few units left can rebuild.
+
+**If it is picked up.** The narrower change is to refuse a retire that would leave fewer than six,
+which is the game's own rule. Giving units back at sign-in also changes what a returning player
+finds, and should be measured in the game first.
+
+_Read from the code on 2026-11-16 (`AccountInit.java:55-80`; decompile `GuiBio.as` →
+`onDismissButtonClick`), in the review recorded in
+[`audits/2026-11-original-rules-roster.md`](./audits/2026-11-original-rules-roster.md). Not tried in
+the game._
+
 ## How something gets onto this page
 
 A review or a planning session produces three kinds of finding: defects, which get fixed; wrong

@@ -73,12 +73,12 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   Key|Value|Description
   ---|---|---|
   `completed_tutorial`|`boolean `|Indicates if the game client should start the first tutorial battle. It is the only thing **we send** that decides — the game also has two inputs of its own that beat it, both in `FactionsState.as`: its `--tutorial` launch flag is tested first, and a session running offline never plays the tutorial whatever we send. `true` for brand-new accounts since #230, so nobody is made to play it — set `SKIP_TUTORIAL=false` to hand it back to new players. Written one-way to complete by [Tutorial Completed](#tutorial-completed) below. The game reads this field for a second, unrelated purpose too: `GameConfig.checkShowNews` suppresses the "News of the Banner" popup while it is false (issue #28).
-  `daily_login_bonus`|`int`| Renown bonus corressponding to daily login streak
-  `daily_login_streak`|`int`| Number of consecutive days player logged in
+  `daily_login_bonus`|`int`| Always `1` in this server. No daily bonus is paid (#417).
+  `daily_login_streak`|`int`| The account's stored streak, which nothing updates, so `1` for every account (#417).
   `iap_sandbox`|`boolean`| Always `false` in this server — no IAP path exists.
   `login_count`| `int` | Total user login count
   `party`|`JSON`|Object containing user party data. For deatils see [`party`](./dataStructures.md#party)
-  `purchaseable_units`|`JSON`|Object containing units availbale for the player to purchase. FOr details see [`PurchasableUnitData`](./dataStructures.md#purchasableunitdata)
+  `purchasable_units`|`JSON`|Object containing units availbale for the player to purchase. FOr details see [`PurchasableUnitData`](./dataStructures.md#purchasableunitdata)
   `purchases`|`?`|Always empty in this server — no IAP path exists.
   `renown`|`int`| Amount of renown in user account
   `roster`|`JSON`|Object containing all users battle units. For details see [`roster`](./dataStructures.md#wip)
@@ -103,13 +103,13 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
 
   Note the game does **not** re-send this if it fails (`TutorialCompletedTxn` does not opt into retrying), so a completion that never reached the server means the tutorial comes back at the next sign-in. Since #230 that only matters for accounts created before the change, or on a server running `SKIP_TUTORIAL=false` — a new account is already marked complete in the database, so there is nothing for a lost message to undo. Java counterpart: `AccountTutorialSvc.java`.
 
-  ### Roster Update
+  ### Party Arrange
 
   `POST services/roster/party/arrange/{session_key}`
 
-  Handles all Proving Grounds roster mutations: hire, retire, rename, promote, stat upgrades, and barracks-row expansion.
+  Saves which units are in the player's party, and in what order. Hire, retire, rename, promote, stat purchases and barracks rows each have their own route.
 
-  **Side effects:** updates `session.accountData.roster_json` in memory and persists via `saveRoster()` to SQLite. `roster_rows` is **only** mutated by `POST /roster/unlock` (calling `expandBarracks()`), which costs 60 renown per row and rejects with `400 {"error":"barracks at max"}` once `roster_rows >= MAX_ROSTER_ROWS` (8).
+  **Side effects:** updates `session.accountData.party_ids_json` in memory and saves it with `saveParty()`. It does not tell a lobby the player is in (#419). `roster_rows` is **only** mutated by `POST /roster/unlock` (calling `expandBarracks()`), which costs 60 renown per row and rejects with `400 {"error":"barracks at max"}` once `roster_rows >= MAX_ROSTER_ROWS` (8).
 
   ### Roster Stats Purchase
 
@@ -135,7 +135,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
 
   **Per-delta bounds.** Server enforces `-20 <= delta <= 20` as a generous symmetric sanity check, plus a floor so a resulting stat value can never go below `0` (`src/services/roster.ts -> the /unit/stats/purchase validation loop`). The bound is symmetric because the AS3 panel batches both `+` and `-` clicks into one delta per stat at Confirm time — **rejecting negatives is what caused issue #118**: it `400`'d the player's entire batch, and their units silently reverted to default stats in the next battle. An earlier cap of 5 was likewise too tight for the batched-confirm flow (issue #71). The original 2013 Java reference (`UnitStatsSvc.java:88-118`) has no per-delta cap at all and never checks the sign — it validates the *resulting value* against the unit's `StatRange`.
 
-  **Why the server can't fully validate a stat purchase yet.** The real per-stat minimum and maximum live **client-side**: the class definition carries the ranges and the client validates against them (its `StatRange`, `FactionsLegend.as:252-260`) — see `bsf-client/docs/data-model.md` §3 "Class definitions are templates" ([local](../../bsf-client/docs/data-model.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/data-model.md)). Those tables are not ported server-side, so the bounds above are a sanity check, not the real ceiling. Tracked as #62.
+  **Why the server can't fully validate a stat purchase yet.** The real per-stat minimum and maximum live **client-side**: the class definition carries the ranges and the client validates against them (its `StatRange`, `FactionsLegend.as:252-260`) — see `bsf-client/docs/data-model.md` §3 "Class definitions are templates" ([local](../../bsf-client/docs/data-model.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/data-model.md)). The server has had the same ranges since 2026-11-14 (`src/classRanks.ts`, used by promotion), but this route does not read them, so the bounds above are a sanity check, not the real ceiling (#420).
 
   **No renown deduction.** Cost is computed by the client locally (see the comment above `src/services/roster.ts -> the /unit/stats/purchase handler`). Future stream: add server-side cost table to close this loop.
 
@@ -143,7 +143,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
 
   `POST services/roster/unit/stats/reset/{session_key}`
 
-  Resets a unit's stats to the factory defaults from the `purchasable_units` template. Called by the client's `ResetStatsTxn` (per `game/session/actions/ResetStatsTxn.as`).
+  Copies the numbers of the `purchasable_units` template for the unit's class over the unit's own. **Nothing in the shipped game sends this, and the 2013 server had no such route** (#418): the game has a `ResetStatsTxn` class, and the one function that would use it is never called.
 
   Request
 

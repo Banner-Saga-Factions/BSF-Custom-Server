@@ -277,3 +277,20 @@ neither side declares anything the comparison recognises.** An empty signature e
 signature is not evidence of sameness, so the headline figure is not 369 substantive matches. The
 honest doubt was real; it was just about a different thing than the retraction claimed.
 
+
+## A matching reply is not a matching rule (#409, 2026-11-16)
+
+Promotion was marked "shipped" from 2026-04-26, when the route was first written. Its address and
+its reply matched the 2013 server's. The rule that corrected a promoted unit's numbers sat one
+call below the original's handler, and ours never had it until 2026-11-14 (`c04b863`). Units
+promoted before then are #409.
+
+**Four earlier comparisons had each looked at one surface, and none read below the handlers:**
+routes against Java handlers, recorded replies against ours, what the game requires, and docs
+against topics. #304, #305, #306, #307 and #313 were the same kind of miss, each found by a
+player's report or by chance.
+
+**What changed.** A route's rules are now read against the original's one area at a time, and the
+cross-reference says in a dated note which areas have been
+([`audits/original-rules-review.md`](audits/original-rules-review.md)). The first area, roster and
+account, listed 73 rules and found four gaps nobody had recorded.
