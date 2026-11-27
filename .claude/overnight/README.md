@@ -14,11 +14,11 @@ Rules load only when you name the file at launch. Everyday chats are unchanged.
 
 | Level | File | For | May do |
 |---|---|---|---|
-| Look | `look.json` | reviews, reading, planning | read the project and plan files, read GitHub, `git fetch`, load the review skill, save a report |
+| Look | `look.json` | reviews, reading, planning | read the project and plan files, read GitHub, `git fetch`, run the review skill's checks (its handoff file cannot be written), save a report |
 | Work | `work.json` | carrying out a plan | the same, plus edit files in a night folder, build, test and commit there |
 
 Both may read the BSF folders, `%USERPROFILE%\Code\bsf-refs` and
-`%USERPROFILE%\.claude\plans`. Files elsewhere are refused. The plain forms of `git status`,
+`%USERPROFILE%\.claude\plans`, except any `.env` file. The plain forms of `git status`,
 `git log` and `git diff` need no rule.
 
 ## Start a run
@@ -58,12 +58,12 @@ Start the run **inside** the night folder. `git` aimed at another folder (`git -
 ## What this does not protect against
 
 - **The work level is not a sandbox** (a sealed-off space). A run that can edit code and run
-  tests can run any program from inside a test, including a push. The refusal only catches
+  tests can run any program from inside a build, test or commit, including a push. The refusal only catches
   commands Claude itself types.
 - A look run started in the main folder also gets this PC's private allow list
-  (`.claude/settings.local.json`). A night folder does not get it, and the start-of-chat git
-  check does not run there either.
-- Reading the project board needs `gh api`, which can also write, so it is refused.
+  (`.claude/settings.local.json`). A night folder does not get it.
+- Make a night folder from `origin/main` or your own branch: a branch's own `.claude`
+  settings add to these rules.
 - It does not stop the PC going to sleep.
 
 ## Undo
@@ -76,8 +76,8 @@ Start the run **inside** the night folder. `git` aimed at another folder (`git -
 ## Changing the rules
 
 - Add the exact command, in both the `Bash(...)` and `PowerShell(...)` forms if both are used.
-- Never put `*` in the middle of a command, and never allow `git fetch *` or `gh api`: a flag
-  on them can run a program or write.
+- Never put `*` in the middle of a command, and never allow `git fetch *`, `gh api`, or a script that passes
+  its argument to `git` followed by `*`: a flag on them can run a program or write.
 - The two files do not include each other. A rule for both levels goes in both.
 - Test it with a run that cannot hurt anything, such as `git push --dry-run`, which must be
   refused.

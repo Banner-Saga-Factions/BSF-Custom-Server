@@ -37,12 +37,20 @@
       "PowerShell(git add *)",
       "PowerShell(./scripts/verify-and-commit.ps1 *)",
       "Skill(bsf-review)",
-      "Bash(node bsf-server/scripts/review-tier.js *)",
-      "PowerShell(node bsf-server/scripts/review-tier.js *)",
+      "Bash(node bsf-server/scripts/review-tier.js)",
+      "Bash(node bsf-server/scripts/review-tier.js origin/main)",
+      "PowerShell(node bsf-server/scripts/review-tier.js)",
+      "PowerShell(node bsf-server/scripts/review-tier.js origin/main)",
       "Read(~/Code/BSF/**)",
       "Read(~/Code/BSF-*/**)",
       "Read(~/Code/bsf-refs/**)",
       "Read(~/.claude/plans/**)"
+    ],
+    "deny": [
+      "AskUserQuestion",
+      "EnterPlanMode",
+      "ExitPlanMode",
+      "Read(~/Code/**/.env)"
     ]
   }
 }

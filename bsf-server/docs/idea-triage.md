@@ -851,11 +851,11 @@ decompile) and
 
 ### Asking before every `gh` command except the read-only ones
 
-Raised on [#312](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/312): the list
+**Verdict: not building it for everyday chats (owner, 2026-11-27).** Raised on [#312](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/312): the list
 of commands that stop and ask misses many `gh` commands that change things, and a list of writing
-commands is hard to finish. **Not built for everyday chats.** An unwatched run started with the
+commands is hard to finish. An unwatched run started with the
 [overnight rules](../../.claude/overnight/README.md) refuses whatever is not on its allow list, so
-the gap there is closed. Whoever builds the everyday version needs a trial first: some reading
+the gap there is closed for commands Claude types. Whoever builds the everyday version needs a trial first: some reading
 commands take a flag that writes or runs things. *The overnight half is measured (2026-11-27); the
 everyday half is not.*
 
