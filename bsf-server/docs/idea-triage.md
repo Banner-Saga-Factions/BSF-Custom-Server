@@ -849,6 +849,16 @@ decompile) and
 2026-11-10: `status=429`, then `AccountInfoState skipping due to lack of credentials`, then a second
 `429` after Combat._
 
+### Asking before every `gh` command except the read-only ones
+
+Raised on [#312](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/312): the list
+of commands that stop and ask misses many `gh` commands that change things, and a list of writing
+commands is hard to finish. **Not built for everyday chats.** An unwatched run started with the
+[overnight rules](../../.claude/overnight/README.md) refuses whatever is not on its allow list, so
+the gap there is closed. Whoever builds the everyday version needs a trial first: some reading
+commands take a flag that writes or runs things. *The overnight half is measured (2026-11-27); the
+everyday half is not.*
+
 ## How something gets onto this page
 
 A review or a planning session produces three kinds of finding: defects, which get fixed; wrong

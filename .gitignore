@@ -4,6 +4,8 @@
 !/.claude/settings.json
 # ...and the shared skills, such as the steps for reviewing a change
 !/.claude/skills/
+# ...and the rules for a run nobody is watching, switched on only at launch
+!/.claude/overnight/
 
 # Per-user JetBrains/IntelliJ IDE settings — local to each machine, not shared
 /.idea/
