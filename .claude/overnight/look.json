@@ -44,7 +44,7 @@
       "EnterPlanMode",
       "ExitPlanMode",
       "Read(~/Code/**/.env)",
-      "Edit(~/Code/BSF-night-reports/bsf-server/**)"
+      "Edit(~/Code/BSF-night-reports/**/bsf-server/**)"
     ]
   }
 }

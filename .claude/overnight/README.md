@@ -14,7 +14,7 @@ Rules load only when you name the file at launch. Everyday chats are unchanged.
 
 | Level | File | For | May do |
 |---|---|---|---|
-| Look | `look.json` | reviews, reading, planning | read the project and plan files, read GitHub, `git fetch`, run the review skill's checks (its handoff file cannot be written), save a report |
+| Look | `look.json` | reviews, reading, planning | read the project and plan files, read GitHub, `git fetch`, run the review-tier check against `origin/main`, save a report |
 | Work | `work.json` | carrying out a plan | the same, plus edit files in a night folder, build, test and commit there |
 
 Both may read the BSF folders, `%USERPROFILE%\Code\bsf-refs` and
