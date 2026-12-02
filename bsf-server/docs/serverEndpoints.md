@@ -698,7 +698,7 @@ Key|Value|Description
 
   `200 OK`
 
-  Pushes a `ChatMessage` object to all sessions subscribed to that room; recipients receive it on their next `GET services/game/{session_key}` long-poll.
+  Pushes a `ChatMessage` object to all sessions subscribed to that room; recipients receive it on their next `GET services/game/{session_key}` long-poll. Its `user` is the sender's in-game account number, as the 2013 server sent; until #377 it was a Steam player's Steam number.
 
 ---
 
@@ -854,6 +854,12 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   `GET /health`
 
   Liveness check used by Caddy / Docker. Returns `200 OK`. Bypasses session-key middleware.
+
+  ### Privacy policy
+
+  `GET /privacy`
+
+  The privacy policy as a web page, for anyone, signed in or not (#377). The text is `data/privacy-policy.html`, read once at start-up; `503` with a short page if that file could not be read. Every other page the server shows in a browser links it at the bottom. Outside the session gate, and pinned in `test/protocol/session-required.test.ts`.
 
   ### Debug: Party Limit
 

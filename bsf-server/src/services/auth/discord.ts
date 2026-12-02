@@ -9,6 +9,8 @@ import {
     RouteBases,
 } from "discord-api-types/rest/v10";
 import { asyncRouter } from "../../http/asyncRouter";
+// The shared page layout, which links the privacy policy (#377).
+import { escapeHtml, sendPage } from "../webPage";
 import { config } from "dotenv";
 import { isValidSnowflake } from "./accountId";
 // #140: every player's stored in-game number.
@@ -187,38 +189,6 @@ DiscordLoginRouter.post("/handoff/poll", pollLimiter, (req, res) => {
 
 // ── The browser's side ───────────────────────────────────────────────────────
 
-const escapeHtml = (text: string): string =>
-    text.replace(
-        /[&<>"']/g,
-        (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string
-    );
-
-// One plain page for every answer the browser gets. `body` is HTML we wrote; anything that came
-// from outside is escaped before it is put in. No scripts, nothing loaded from elsewhere, and
-// never shown inside another site's frame, where a hidden page could trick the player into
-// pressing Continue.
-function sendPage(res: Response, status: number, title: string, body: string): void {
-    res.status(status)
-        .set({
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "no-store",
-            "X-Frame-Options": "DENY",
-            "Content-Security-Policy":
-                "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
-            // The code is in the address; do not pass it to Discord.
-            "Referrer-Policy": "no-referrer",
-        })
-        .send(
-            `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
-                `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-                `<title>${escapeHtml(title)}</title>` +
-                `<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.5}` +
-                `.code{font-size:2.5rem;font-weight:bold;letter-spacing:.15em;margin:1rem 0}` +
-                `button{font-size:1.1rem;padding:.6rem 1.4rem}</style>` +
-                `</head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`
-        );
-}
-
 const expiredPage = (res: Response): void =>
     sendPage(res, 410, "This sign-in has expired", `<p>${escapeHtml(EXPIRED_MESSAGE)}</p>`);
 
@@ -232,6 +202,8 @@ function readCookie(req: Request, name: string): string {
     );
 }
 
+// Secure: the browser sends these back only over https, never over plain http. Browsers make
+// an exception for http://localhost, so local testing still works.
 const COOKIE_PATH = "Path=/login/discord";
 
 // The page the game opens: the code, and a question.
@@ -247,7 +219,7 @@ DiscordLoginRouter.get("/", discordStartLimiter, (req, res) => {
     const confirm = crypto.randomBytes(16).toString("hex");
     res.setHeader(
         "Set-Cookie",
-        `bsf_confirm=${confirm}; HttpOnly; SameSite=Lax; ${COOKIE_PATH}; Max-Age=${OAUTH_STATE_TTL_MS / 1000}`
+        `bsf_confirm=${confirm}; HttpOnly; Secure; SameSite=Lax; ${COOKIE_PATH}; Max-Age=${OAUTH_STATE_TTL_MS / 1000}`
     );
     sendPage(
         res,
@@ -289,8 +261,8 @@ DiscordLoginRouter.post("/start", discordStartLimiter, express.urlencoded({ exte
     }
     const { url, state } = getDiscordOAuthURL(code);
     res.setHeader("Set-Cookie", [
-        `bsf_oauth_state=${state}; HttpOnly; SameSite=Lax; ${COOKIE_PATH}; Max-Age=${OAUTH_STATE_TTL_MS / 1000}`,
-        `bsf_confirm=; HttpOnly; SameSite=Lax; ${COOKIE_PATH}; Max-Age=0`,
+        `bsf_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; ${COOKIE_PATH}; Max-Age=${OAUTH_STATE_TTL_MS / 1000}`,
+        `bsf_confirm=; HttpOnly; Secure; SameSite=Lax; ${COOKIE_PATH}; Max-Age=0`,
     ]);
     // 303: the browser follows it with a GET, as Discord's page expects.
     res.redirect(303, url);

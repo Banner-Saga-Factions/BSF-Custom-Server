@@ -21,7 +21,10 @@ ChatRouter.post("/:room/:session_key", express.text(), (req, res) => {
         class: ServerClasses.CHAT_MESSAGE,
         msg: req.body,
         room: req.params.room,
-        user: session.user_id,
+        // The in-game account number, as the 2013 server sent (ChatSystem.java) and as the game
+        // expects: it marks the sender online in the friends list by this number. A Steam
+        // player's user_id is their Steam number, which every other player would see (#377).
+        user: session.account_id,
         username: session.display_name,
     };
     if (req.params.room === "global") {

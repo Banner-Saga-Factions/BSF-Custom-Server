@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### A privacy policy, and two fixes it turned up
+
+The server now shows a privacy policy at `/privacy`, in plain language: what it keeps about a
+player, who can see it, which outside services are involved, how long things last, and how to
+delete an account. Each statement is matched to the code in a new guide. The sign-in pages link it.
+
+Writing it turned up two things, both fixed. A Steam player's chat lines carried their Steam
+number, which every other player received; they now carry the in-game number, as the original
+server sent and the game expects. And the Discord sign-in cookies could be sent over plain
+http; they are now sent only over https. The server's logs are also capped by size, so they no
+longer grow without end, and the deploy check copes with that.
+
+*Technical:* `data/privacy-policy.html`, `src/services/privacy.ts`, `src/services/webPage.ts`
+(`sendPage`, `escapeHtml` moved from `auth/discord.ts`, with a footer link), `Secure` on
+`bsf_confirm` and `bsf_oauth_state`, `chat.ts` sends `account_id`; `logging` in
+`docker-compose.yml` (10 MB × 5, both services); `scripts/deploy-common.ps1` step 7 requires the
+start-up lines only from a replaced container; `docs/privacy-data-map.md`. #377.
 ## [1.2.1] - 2026-11-20
 
 Live on the server since 2026-11-20. The repair below was run on the live server the same day: 134 units in 13 accounts ([#409](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/409)).

@@ -371,7 +371,7 @@ When the server starts, the log says which state it is in, on one line starting 
 | `OFF -- ...` | No key is set. Nothing is checked. |
 | `KEY REJECTED -- ...` | Steam does not accept the key. **Every real Steam player is turned away**, and told to try again later (#391), until it is corrected. |
 
-The deploy scripts read that line. With the check on they also try a made-up proof and expect it to be refused, and warn when Steam could not be asked during the check itself (#391), or could not be reached at start-up, since the key is then not proven; with no key they print "not checked"; a rejected key fails the deploy check. Two limits are in [`security.md`](./security.md) → *What is NOT protected today*: made-up small numbers are never checked, and while Steam itself is unreachable real Steam players cannot sign in.
+When a deploy replaces the container, the deploy scripts read that line; a deploy that leaves the server running does not trust its start-up lines and prints "not checked". With the check on they also try a made-up proof and expect it to be refused, and warn when Steam could not be asked during the check itself (#391), or could not be reached at start-up, since the key is then not proven; with no key they print "not checked"; a rejected key fails the deploy check. Two limits are in [`security.md`](./security.md) → *What is NOT protected today*: made-up small numbers are never checked, and while Steam itself is unreachable real Steam players cannot sign in.
 
 Three values you do **not** need to set:
 
@@ -418,7 +418,7 @@ What good looks like:
 
 - **`docker compose ps`** → both `app` and `caddy` show **Up**.
 - **`[BOOT] NODE_ENV=production trust_proxy=1`, and *no* line reading "debug routes are ENABLED".** `trust_proxy=1` is the part that says the server is using the address Caddy forwards, so the cap of five sign-ins a minute counts each player rather than counting everybody as Caddy (#284). `trust_proxy=false` behind Caddy means every player shares one cap of five sign-ins a minute.
-- **No `[BOOT]` line at all means the app never started**, not that the log is quiet. It refuses to start when the signing key is missing, or when the proxy setting has a value it does not recognise, and that refusal happens before the `[BOOT]` line is printed. Read `docker compose logs app` without the filter — the reason is the line beginning `Error:`, above the stack trace and the closing `Node.js` version banner.
+- **No `[BOOT]` line at all, straight after a start, means the app never started**, not that the log is quiet. On a server that has been running a while it proves nothing: the log is capped at five files of 10 MB and the oldest lines, the start-up among them, are dropped (`docker-compose.yml`, #377), so check `docker compose ps` instead. It refuses to start when the signing key is missing, or when the proxy setting has a value it does not recognise, and that refusal happens before the `[BOOT]` line is printed. Read `docker compose logs app` without the filter — the reason is the line beginning `Error:`, above the stack trace and the closing `Node.js` version banner.
 - **The debug-routes line is a security check, not a health check.** Outside production the server exposes routes that cap how many units enter a battle, shorten turn clocks, and adjust renown. Two of the three require **no session at all** — not an expired one, not any — so a server booted in the wrong mode hands those controls to anonymous callers on the internet while looking completely healthy.
 - **`certificate obtained successfully`** from Caddy. The lines just before it mentioning "no account … is known to us" are normal first-run noise, not errors.
 - **`bsf.db` exists** at `/data/bsf.db`.
@@ -551,6 +551,14 @@ docker compose exec -T app rm -f /tmp/candidate.db /tmp/candidate.db-wal /tmp/ca
 - **That the health check cannot answer that question.** A database whose log is missing reports itself perfectly healthy and is silently empty. That is not hypothetical: the oldest archive in our own bucket is exactly this. Its database file is 4,096 bytes and contains **no tables at all** — all 164,832 bytes of real data are in the log beside it, and it survives only because the folder copy happened to catch that log too. Luck, not a property of the method. Measured 2026-09-02.
 
 Then swap it in, following *Restore from a backup* below.
+
+**Wipe the copies when you are done**, on whichever machine you used: after the swap, or straight away if you only checked the archive. A restored backup holds every player's data, and nothing deletes it for you ([privacy-data-map.md](./privacy-data-map.md#checks-only-the-live-server-can-answer)).
+
+```bash
+rm -f /tmp/restored.db /tmp/bsf-db_*.db.gz
+```
+
+On a test machine, also remove its database volume if it holds the restore. If that machine runs the nightly backup (`systemctl is-enabled bsf-backup.timer`), its copies in `/var/backups/bsf` and in its storage bucket hold the restore too: delete them.
 
 ---
 
@@ -807,7 +815,7 @@ A category with another name works too, if the server's `.env` sets `MOTD_DISCUS
 
 **What the server will not show.** It shows a post only from the project's owners, members and collaborators, in case the category is ever opened to everyone, and only from **this project's** discussions: there is no switch to turn it off. When GitHub cannot be reached, it keeps the last message it read while the server is running; after a restart there is none until the first read succeeds. It reads without signing in to GitHub, which allows 60 requests an hour from one address. The server uses about 18, plus up to 3 each time it starts, so do not run anything else from the server machine that reads GitHub without signing in.
 
-To check what the server is showing, look for the latest `[MOTD]` line in `docker compose logs app` ([`observability.md`](observability.md#log-channels)).
+To check what the server is showing, look for the latest `[MOTD]` line in `docker compose logs app` ([`observability.md`](observability.md#log-channels)). The log is capped by size (#377), so on a busy server that line may have been dropped; it is printed again at the next read that finds a change, or at the next start.
 
 *Technical:* `src/services/messageOfTheDay.ts` (`refreshMessage`, `startMessageRefresh` from `src/index.ts`, `sendMessageOfTheDay` from both sign-in routes); `GET /repos/Banner-Saga-Factions/BSF-Custom-Server/discussions`, which lists oldest first, so the server reads the last page (measured 2026-10-14; this list is not in GitHub's published API, so the order could change without notice); the notice is `tbs.srv.util.SystemMsg`, cleared with an empty one. #269.
 
@@ -821,7 +829,7 @@ Units promoted before #410 kept the numbers of the class they came from. A Stron
 
 Every command below runs **on the server machine's bash, in `~/BSF-Custom-Server/bsf-server`** (the folder holding `docker-compose.yml`), and runs the script inside the app's container, where the image has it at `/app/tools/repairUnitStats.js`. The database is the live one in the `bsf-server_db-data` volume, at `/data/bsf.db`.
 
-**1. Rehearse on the test machine.** Restore the newest production backup on `bsf-guide-test` (see [Restore from a backup](#restore-from-a-backup)), run steps 2 to 6 there, and note the counts. The count printed at the start of step 5 should equal the count from step 2; that shows `docker compose run` found the live database from `docker-compose.yml`, as it did on 2026-11-20.
+**1. Rehearse on the test machine.** Restore the newest production backup on `bsf-guide-test` (see [Restore from a backup](#restore-from-a-backup)), run steps 2 to 6 there, and note the counts. Check there that `docker compose run` picks up `DB_PATH` from `docker-compose.yml`: the count printed at the start of step 5 should equal the count from step 2. **When the rehearsal is done, wipe the restored copy**, following *Wipe the copies when you are done* in [Step 7](#step-7-back-up-off-the-machine).
 
 **2. Count (reads the live database, writes nothing).** Post this report on #409.
 
@@ -854,7 +862,7 @@ docker compose start app
 docker compose exec -T app node tools/repairUnitStats.js --account <account number>
 ```
 
-**7. Clean up.** Once the next nightly backup has uploaded, delete the snapshot: `docker compose exec -T app rm /data/before-unit-repair-<UTC time>.db`.
+**7. Clean up.** Once the next nightly backup has uploaded, delete the snapshot: `docker compose exec -T app rm /data/before-unit-repair-<UTC time>.db`. It holds every account until you do.
 
 *Technical:* `src/tools/repairUnitStats.ts`, built to `build/tools/repairUnitStats.js`, which the `Dockerfile` copies to `/app/tools/` with the rest of `build/`. The rule is `planUnitRepair` in `src/unitStats.ts`, built on the promotion rules `statsForClass` and `withAbilityRanks` beside it and the ranges in `src/classRanks.ts`. The snapshot is `VACUUM INTO`, checked with `PRAGMA quick_check` and an account count; the write is one `BEGIN IMMEDIATE` transaction that reads every roster again first and refuses if the result differs from the count. Tests: `src/unitStats.test.ts`, `test/tools/repairUnitStats.test.ts`. #409.
 

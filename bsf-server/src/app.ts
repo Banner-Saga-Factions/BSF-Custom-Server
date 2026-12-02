@@ -11,6 +11,7 @@ import { AccountRouter, renownMessage } from "./services/account";
 import { RosterRouter } from "./services/roster";
 import { LobbyRouter } from "./services/lobby";
 import { DiscordLoginRouter } from "./services/auth/discord";
+import { PrivacyRouter } from "./services/privacy";
 import { addRenown } from "./db/account";
 import { trustProxy } from "./const";
 
@@ -59,6 +60,8 @@ app.get("/health", (_req, res) => {
 
 app.use("/services", ServiceRouter);
 app.use("/login/discord", DiscordLoginRouter);
+// #377: the privacy policy, for anyone, so outside the session gate.
+app.use("/privacy", PrivacyRouter);
 
 // Debug-only: blocked in production (C-3 — unauthenticated, game-integrity risk)
 if (process.env.NODE_ENV !== "production") {
