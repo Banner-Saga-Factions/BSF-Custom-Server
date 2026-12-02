@@ -28,16 +28,16 @@ The evidence behind every statement in the privacy policy (`data/privacy-policy.
 | Everyone signed in is on every friends screen, no opt-out | `src/services/friends.ts`: "everyone signed in right now, except you", with no stored list and no setting |
 | Anyone running the game can be another player | A made-up number of 1 to 2^31 − 1 signs in with no proof (`steamRouteIdKind` in `src/services/auth/accountId.ts`; `steamSignInRefusal` in `auth.ts`) |
 | The player number narrows a Steam account to about 16 | `accountIdFromSteamId` (`accountId.ts`) subtracts a fixed base from the Steam number as a plain JavaScript number, which steps by 16 at that size. The number is sent to every player in a battle and on the friends screen. Discord numbers keep only the low 30 bits (`accountIdFromSnowflake`), so they cannot be turned back |
-| Chat names the sender by player number | `chat.ts` sends `session.account_id` since #377. Before it sent `session.user_id`, which for a Steam player is the Steam number (`addSession` in `auth.ts`) |
+| (Not on the page yet: chat names the sender by player number) | `chat.ts` sends `session.account_id` since #377. Before it sent `session.user_id`, which for a Steam player is the Steam number (`addSession` in `auth.ts`) |
 
 ## Outside services
 
 | Policy says | Where it is true |
 |---|---|
-| Steam is sent the Steam number and sign-in proof | `checkSteamTicket` (`src/services/auth/steamTicket.ts`) calls Steam's `AuthenticateUserTicket` with the proof, and compares the Steam number it answers with the one claimed. Only when the server has a Steam key (`steamWebApiKey`); the deploy script reads the start-up `[CONFIG] Steam proof check:` line to say whether it does |
+| Steam is sent the sign-in proof, and tells us which account it belongs to | `checkSteamTicket` (`src/services/auth/steamTicket.ts`) calls Steam's `AuthenticateUserTicket` with the key, the app number and the proof only, and compares the Steam number Steam answers with the one claimed. Only when the server has a Steam key (`steamWebApiKey`); the deploy script reads the start-up `[CONFIG] Steam proof check:` line to say whether it does |
 | Discord gives the user number and username | `getDiscordUser` (`discord.ts`) |
 | Google Cloud, United States | The machine is in `us-central1-a` and the backup bucket in `us-central1` (`docs/Deployment.md`) |
-| The original game asks Stoic for news | The client's `GameConfig` asks `stoicstudio.com` on launch (`bsf-client/docs/driving-the-client.md` ([local](../../bsf-client/docs/driving-the-client.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/driving-the-client.md)), the news-fetch error); Wave 2 of #377 removes the request from our rebuilt game. **Until Wave 2 ships, "our rebuilt version does not make it" is a promise, not a fact** |
+| The original game asks Stoic for news | The client's `GameConfig` asks `stoicstudio.com` on launch (`bsf-client/docs/driving-the-client.md` ([local](../../bsf-client/docs/driving-the-client.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/driving-the-client.md)), the news-fetch error); Wave 2 of #377 removes the request from our rebuilt game. The page says only "we plan to remove this request", and that the web site is still online (checked 2026-12-02: the host answers, the news file gives 404), so it receives the player's address. **Until Wave 2 ships, nothing may say the request is gone** |
 | No advertising, tracking or analytics | The only outside calls in `src/` are the Steam check, the two Discord calls, and the message of the day, which reads public GitHub discussions and sends nothing about any player (`src/services/messageOfTheDay.ts`) |
 
 ## Logs and backups
@@ -68,3 +68,5 @@ The deletion paragraph describes Waves 3 and 4 of #412, which are not built yet.
 ## Checks only the live server can answer
 
 Run read-only on production before the policy goes live (the plan's Release step): the Docker log driver and its options for both containers, the backup bucket's lifecycle rule, the number of accounts by kind (Steam, Discord, made-up), and the number of proxy log lines that carry an address.
+
+**Copies of production data that must not exist at Release** (the page says backups are kept 14 days and nothing else holds the data): on the test machine, any restored production backup and its download in `/tmp`; on the production volume, any `/data/before-unit-repair-<time>.db`; in the home folder of either machine, any `~/bsf-backups/*.tgz` recovery archive. List each, and delete what is left. The runbooks wipe them after each rehearsal ([#409 repair](./Deployment.md), step 1 and step 7).

@@ -371,7 +371,7 @@ When the server starts, the log says which state it is in, on one line starting 
 | `OFF -- ...` | No key is set. Nothing is checked. |
 | `KEY REJECTED -- ...` | Steam does not accept the key. **Every real Steam player is turned away**, and told to try again later (#391), until it is corrected. |
 
-The deploy scripts read that line. With the check on they also try a made-up proof and expect it to be refused, and warn when Steam could not be asked during the check itself (#391), or could not be reached at start-up, since the key is then not proven; with no key they print "not checked"; a rejected key fails the deploy check. Two limits are in [`security.md`](./security.md) → *What is NOT protected today*: made-up small numbers are never checked, and while Steam itself is unreachable real Steam players cannot sign in.
+The deploy scripts read that line. With the check on they also try a made-up proof and expect it to be refused, and warn when Steam could not be asked during the check itself (#391), or could not be reached at start-up, since the key is then not proven; with no key they print "not checked"; a rejected key fails the deploy check (only when the deploy replaced the container; a deploy that leaves the server running does not read the start-up log). Two limits are in [`security.md`](./security.md) → *What is NOT protected today*: made-up small numbers are never checked, and while Steam itself is unreachable real Steam players cannot sign in.
 
 Three values you do **not** need to set:
 
@@ -821,7 +821,7 @@ Units promoted before #410 kept the numbers of the class they came from. A Stron
 
 Every command below runs **on the server machine's bash, in `~/BSF-Custom-Server/bsf-server`** (the folder holding `docker-compose.yml`), and runs the script inside the app's container, where the image has it at `/app/tools/repairUnitStats.js`. The database is the live one in the `bsf-server_db-data` volume, at `/data/bsf.db`.
 
-**1. Rehearse on the test machine.** Restore the newest production backup on `bsf-guide-test` (see [Restore from a backup](#restore-from-a-backup)), run steps 2 to 6 there, and note the counts. Check there that `docker compose run` picks up `DB_PATH` from `docker-compose.yml`: the count printed at the start of step 5 should equal the count from step 2.
+**1. Rehearse on the test machine.** Restore the newest production backup on `bsf-guide-test` (see [Restore from a backup](#restore-from-a-backup)), run steps 2 to 6 there, and note the counts. Check there that `docker compose run` picks up `DB_PATH` from `docker-compose.yml`: the count printed at the start of step 5 should equal the count from step 2. **When the rehearsal is done, wipe the restored copy and its download** (`rm /tmp/restored.db /tmp/bsf-db_*.db.gz`, and remove the test machine's database volume if it holds the restore): a restored production backup holds every player's data, and nothing deletes it for you ([privacy-data-map.md](./privacy-data-map.md), *Checks only the live server can answer*).
 
 **2. Count (reads the live database, writes nothing).** Post this report on #409.
 
@@ -854,7 +854,7 @@ docker compose start app
 docker compose exec -T app node tools/repairUnitStats.js --account <account number>
 ```
 
-**7. Clean up.** Once the next nightly backup has uploaded, delete the snapshot: `docker compose exec -T app rm /data/before-unit-repair-<UTC time>.db`.
+**7. Clean up.** Once the next nightly backup has uploaded, delete the snapshot: `docker compose exec -T app rm /data/before-unit-repair-<UTC time>.db`. It holds every account until you do.
 
 *Technical:* `src/tools/repairUnitStats.ts`, built to `build/tools/repairUnitStats.js`, which the `Dockerfile` copies to `/app/tools/` with the rest of `build/`. The rule is `planUnitRepair` in `src/unitStats.ts`, built on the promotion rules `statsForClass` and `withAbilityRanks` beside it and the ranges in `src/classRanks.ts`. The snapshot is `VACUUM INTO`, checked with `PRAGMA quick_check` and an account count; the write is one `BEGIN IMMEDIATE` transaction that reads every roster again first and refuses if the result differs from the count. Tests: `src/unitStats.test.ts`, `test/tools/repairUnitStats.test.ts`. #409.
 
