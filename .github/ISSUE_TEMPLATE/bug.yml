@@ -30,4 +30,4 @@ body:
     id: notes
     attributes:
       label: Anything else
-      description: Logs, screenshots, the time it happened, related issues. If AI helped write this issue, say so here. Optional.
+      description: Logs, screenshots, the time it happened, related issues. Optional.

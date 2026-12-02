@@ -61,10 +61,6 @@ Some claims cannot be settled by reading code or running tests — anything abou
 - Continue running short, low-output commands directly: `sqlite3` queries, `git status`/`git log`, file edits, single-file `Read`/`Grep`, etc.
 - **Say where every command you hand over runs.** Open each command block with one line naming the machine (this PC, the production server, the test server), the shell (PowerShell, the server's bash, or inside the app's container), the folder, and which database it touches and whether it writes. Never hand over bare SQL: the production server has no `sqlite3` tool, so its database is read through the app's container, opened read-only (`deploy/inspect-db.mjs` in `bsf-server` shows how).
 
-## Say When AI Helped
-
-Anything a Claude session writes for other people to read must say so, in plain words: "Drafted with Claude (Anthropic); reviewed by <name>." That covers GitHub issues, issue and pull-request comments, pull-request descriptions (the template has the line), wiki pages and public web pages (docs and commits already carry the `Co-Authored-By` line). Put the line at the end of a comment or issue body. Never strip one that is already there.
-
 ## Plain Language
 
 Write **all prose** so a non-programmer can follow it — documentation, READMEs, PR titles and descriptions, commit and changelog bodies, code comments, and doc-index lines. Lead with the plain-English what/why; when a technical term is unavoidable, gloss it on first use (e.g. "long-poll — the server holds the request open until it has something to send", "idempotent — safe to run twice", "serialization — packaging data to send over the network"). Keep function names, file paths, and library terms out of subject lines and prose; put that detail in a trailing technical note where a developer can still grep for it. This applies in **both repos** (`bsf-server` and `bsf-client`) and to every Claude session and contributor.
