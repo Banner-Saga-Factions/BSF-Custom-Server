@@ -199,6 +199,21 @@ describe("POST /login/discord/start (Continue)", () => {
         expect(flow.location).toContain(`state=${flow.state}`);
     });
 
+    it("sets both of its cookies Secure, like the page's own (#377)", async () => {
+        const h = await newHandoff();
+        const page = await request(app).get(`/login/discord/?code=${h.code}`);
+        const confirmCookie = page.headers["set-cookie"][0].match(/bsf_confirm=([a-f0-9]+)/)?.[1] ?? "";
+        const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        const start = await request(app)
+            .post("/login/discord/start")
+            .type("form")
+            .set("Cookie", `bsf_confirm=${confirmCookie}`)
+            .send({ code: h.code, confirm });
+        const cookies = start.headers["set-cookie"] as unknown as string[];
+        expect(cookies).toHaveLength(2);
+        for (const c of cookies) expect(c).toContain("Secure");
+    });
+
     it("refuses a Continue the page did not send: no cookie, or a different value", async () => {
         const h = await newHandoff();
         const noCookie = await request(app)
