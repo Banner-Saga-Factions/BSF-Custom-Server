@@ -26,6 +26,9 @@ longer grow without end, and the deploy check copes with that.
 `bsf_confirm` and `bsf_oauth_state`, `chat.ts` sends `account_id`; `logging` in
 `docker-compose.yml` (10 MB × 5, both services); `scripts/deploy-common.ps1` step 7 requires the
 start-up lines only from a replaced container; `docs/privacy-data-map.md`. #377.
+## [1.2.1] - 2026-11-20
+
+Live on the server since 2026-11-20. The repair below was run on the live server the same day: 134 units in 13 accounts ([#409](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/409)).
 
 ### A one-time repair for units promoted before the promotion fix
 

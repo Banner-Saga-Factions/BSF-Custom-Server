@@ -111,6 +111,11 @@ replacement would have put back the claim the first round had removed. The next 
 client's hook install with the server's older copy of the hook library, and reported a failure the
 client's own version does not have. Both checked a stand-in for the thing that runs.
 
+Once more on #312 (2026-11-27). The refuter said an overnight run could hang on `git add -e`, because
+git's editor setting on this PC is Notepad, which waits until someone closes it. It confirmed that with
+a stand-in editor. Running the command under Claude Code showed otherwise: Claude Code's own shells tell
+git to use an editor that does nothing (`GIT_EDITOR=true`), so the command returns at once.
+
 ### Ideas keep their reasoning only when they have an issue (#149)
 
 Measured on the #149 community review (2026-08-26): every idea that left that session **with an
