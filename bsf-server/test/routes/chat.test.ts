@@ -63,6 +63,22 @@ describe("POST /services/chat/global/:session_key", () => {
     });
 });
 
+describe("Who a chat line says it is from (#377)", () => {
+    it("names a Steam player by their in-game number, never their Steam number", async () => {
+        const steamId = "76561198000000123";
+        const a = await loginPlayer(steamId);
+        const sessionA = sessionHandler.getSession("session_key", a.session_key)!;
+        sessionA.data = [];
+
+        await request(app).post(`/services/chat/global/${a.session_key}`).set("Content-Type", "text/plain").send("hi");
+
+        // The number sign-in gave the game, which is what it compares against.
+        expect(sessionA.data[0]).toMatchObject({ user: a.user_id });
+        expect(a.user_id).toBe(sessionA.account_id);
+        expect(String(sessionA.data[0].user)).not.toBe(String(Number(steamId)));
+    });
+});
+
 describe("POST /services/chat/:room/:session_key (battle room)", () => {
     it("delivers the message only to battle participants", async () => {
         const a = await loginPlayer("603");

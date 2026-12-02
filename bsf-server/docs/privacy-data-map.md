@@ -1,0 +1,70 @@
+# Privacy data map
+
+The evidence behind every statement in the privacy policy (`data/privacy-policy.html`, served at `/privacy`, #377). Each row says what the policy claims and where in the code, or on the live server, that is true.
+
+**Change the two together.** A new stored field, a new log line that prints who someone is, or a new call to an outside service needs a row here and, if it changes what a player should know, a line in the policy. Rebuilt from the code on 2026-11-20; the earlier list was lost with the chat that made it.
+
+**How it was built:** the tables from `src/db/migrations/` (not `src/db/schema.sql`, which lists only `accounts`), the log lines from a search of `src/` for `console.` lines that print an id, a name or an address, and the outside calls from a search of `src/` for `fetch(`.
+
+## What is stored
+
+| Policy says | Where it is true |
+|---|---|
+| A Steam or Discord number | `accounts.user_id` holds the exact id text (`002_tutorial_default_flip.sql` rebuilt the table with it as text); `account_numbers.external_id` and `provider` (`006_account_numbers.sql`) |
+| The name, refreshed at every sign-in | `accounts.username`, overwritten on every sign-in by `upsertAccount` (`src/db/account.ts`, `ON CONFLICT ... username = excluded.username`). Steam: the name the game sends, cut to 32 characters (`displayNameFrom`, `src/services/auth/auth.ts`). Discord: the `username` Discord returns (`finishDiscordStep`, `src/services/auth/discord.ts`) |
+| An in-game player number | `account_numbers.account_id` (`006_account_numbers.sql`); handed out by `accountNumberFor` (`src/db/accountNumbers.ts`) |
+| Units and their names, party, renown, unlocks, tutorial | `accounts.roster_json`, `party_ids_json`, `renown`, `roster_rows`, `completed_tutorial`; table `unlocks` (`004_unlocks.sql`) |
+| When you play | `accounts.created_at`, `updated_at`, `login_count`, `daily_login_streak`, `last_sign_in_at` (`005_activity_totals.sql`) |
+| Matches and ranking | table `battle` (`001_ranking_and_battle.sql`): times, scene, turns, renown, kills, ratings, `winner_account_id`, `loser_account_id`, `battle_victor_team`, and `parties_json`, which holds each side's units with their names and the player's `user` and `team`. Table `ranking`: wins, losses, rating, streaks, friend battles |
+| Hourly counts that say nothing about who | table `activity_hourly` (`005_activity_totals.sql`): counts only, no ids |
+| No email, password, Discord messages or servers | Discord is asked for the `identify` scope only (`getDiscordOAuthURL`, `discord.ts`), which carries no email. No table has an email or password column. The game's password field carries only a one-time Discord hand-off key (`discordKeyFrom`, `auth.ts`), which is never stored |
+| Chat is passed on, not stored | `src/services/chat.ts` pushes each line to the sessions that should see it and writes nothing to the database or the log |
+
+## Who can see it
+
+| Policy says | Where it is true |
+|---|---|
+| Other players see names, matches, units, leaderboards | The leaderboard (`src/db/leaderboard.ts`), battle messages carrying both parties (`src/services/battle/Battle.ts`) |
+| Everyone signed in is on every friends screen, no opt-out | `src/services/friends.ts`: "everyone signed in right now, except you", with no stored list and no setting |
+| Anyone running the game can be another player | A made-up number of 1 to 2^31 − 1 signs in with no proof (`steamRouteIdKind` in `src/services/auth/accountId.ts`; `steamSignInRefusal` in `auth.ts`) |
+| The player number narrows a Steam account to about 16 | `accountIdFromSteamId` (`accountId.ts`) subtracts a fixed base from the Steam number as a plain JavaScript number, which steps by 16 at that size. The number is sent to every player in a battle and on the friends screen. Discord numbers keep only the low 30 bits (`accountIdFromSnowflake`), so they cannot be turned back |
+| Chat names the sender by player number | `chat.ts` sends `session.account_id` since #377. Before it sent `session.user_id`, which for a Steam player is the Steam number (`addSession` in `auth.ts`) |
+
+## Outside services
+
+| Policy says | Where it is true |
+|---|---|
+| Steam is sent the Steam number and sign-in proof | `checkSteamTicket` (`src/services/auth/steamTicket.ts`) calls Steam's `AuthenticateUserTicket` with the proof, and compares the Steam number it answers with the one claimed. Only when the server has a Steam key (`steamWebApiKey`); the deploy script reads the start-up `[CONFIG] Steam proof check:` line to say whether it does |
+| Discord gives the user number and username | `getDiscordUser` (`discord.ts`) |
+| Google Cloud, United States | The machine is in `us-central1-a` and the backup bucket in `us-central1` (`docs/Deployment.md`) |
+| The original game asks Stoic for news | The client's `GameConfig` asks `stoicstudio.com` on launch (`bsf-client/docs/driving-the-client.md` ([local](../../bsf-client/docs/driving-the-client.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/driving-the-client.md)), the news-fetch error); Wave 2 of #377 removes the request from our rebuilt game. **Until Wave 2 ships, "our rebuilt version does not make it" is a promise, not a fact** |
+| No advertising, tracking or analytics | The only outside calls in `src/` are the Steam check, the two Discord calls, and the message of the day, which reads public GitHub discussions and sends nothing about any player (`src/services/messageOfTheDay.ts`) |
+
+## Logs and backups
+
+| Policy says | Where it is true |
+|---|---|
+| Logs hold Steam and Discord numbers, player numbers and names | For example `[SESSION] ... user_id=`, `[AUTH] Steam sign-in refused for <id>`, `[DISCORD] Discord step finished for <id>`, `[BATTLE] User <id> (account_id=...)`, `[GAME-POLL] START: <name>` (all in `src/`); the channels are listed in [`observability.md`](observability.md#log-channels) |
+| No IP address on purpose | No `console.` line in `src/` prints `req.ip` or a socket address |
+| The proxy may note an address when a connection fails | Caddy writes no access log (`Caddyfile` has no `log` line), but its own error lines can carry the visitor's address. **Not measured; the Release step counts such lines on production** |
+| Sign-in attempts remembered per address for a minute, in memory | `loginLimiter` (`auth.ts`) and the three Discord limiters (`discord.ts`): `express-rate-limit` with `windowMs` of one minute and its built-in memory store |
+| Logs capped by size | `logging` on both services in `docker-compose.yml`: five files of 10 MB each, oldest dropped. Docker cannot cap by time |
+| The game keeps logs on the player's PC | The client writes its log files under `%APPDATA%\TheBannerSagaFactions\Local Store\logs\` (the same guide, its log-file table), outside the install folder; the installer (client `installer/bsf-factions.iss`) has no `[UninstallDelete]` section, so uninstalling does not remove them. Not measured |
+| Daily backup, kept 14 days | `deploy/bsf-backup.sh` on `bsf-backup.timer` (03:15 UTC); the bucket's lifecycle rule deletes after 14 days (`docs/Deployment.md`, backup section), and the machine keeps its three newest copies (`KEEP=3`). **Confirm the lifecycle rule on production before publishing** |
+
+## Deleting
+
+The deletion paragraph describes Waves 3 and 4 of #412, which are not built yet. Wave 4 re-reads it against what it built.
+
+| Policy says | Where it will be true |
+|---|---|
+| Removes account, units, progress, unlocks, ranking, player number | Wave 3: `accounts`, `unlocks`, `account_numbers`, every `ranking` row |
+| Matches kept with that side's number and names removed | Wave 3: in each `battle` row, that side of `winner_account_id`, `loser_account_id`, `battle_victor_team`, and in `parties_json` its `display_name`, `user`, `team` and every unit name |
+| Signing in again starts a new account | Wave 3 keeps no list of deleted ids |
+| Cannot be signed in to the game at the same time | Wave 3 refuses while the account has a session |
+| Made-up numbers cannot be deleted on the page | Wave 4: no proof exists for them. The operator tool for these is its own issue |
+| Leaderboards show 2013 names deletion cannot reach | `data/lboard.json`, the original game's baseline, read by `src/db/leaderboard.ts` |
+
+## Checks only the live server can answer
+
+Run read-only on production before the policy goes live (the plan's Release step): the Docker log driver and its options for both containers, the backup bucket's lifecycle rule, the number of accounts by kind (Steam, Discord, made-up), and the number of proxy log lines that carry an address.

@@ -2,7 +2,7 @@
 
 ## Co-Authored-By: Claude <noreply@anthropic.com>
 
-**Start here rather than searching.** There are 24 documents under `docs/` — about three quarters of a megabyte of reading. This page says which one answers which question, so you can open one instead of searching through all of them.
+**Start here rather than searching.** There are 25 documents under `docs/` — about three quarters of a megabyte of reading. This page says which one answers which question, so you can open one instead of searching through all of them.
 
 Four files **inside this server folder** are read **automatically**, without anyone asking for them, and only one of them is unconditional: [`../CLAUDE.md`](../CLAUDE.md), how we work here, which arrives as soon as a session opens anything in this folder. (The repository's own guide one level up, about 12,000 bytes, is read for every session in the whole project and is not counted below.) The other three narrow themselves, in their own opening lines, to the work they apply to — [`../.claude/rules/gotchas.md`](../.claude/rules/gotchas.md) (deep protocol, security and persistence traps) to `src/`, `test/`, `data/` and the settings files; [`../.claude/rules/ops.md`](../.claude/rules/ops.md) (deployment and command-block traps) to `deploy/` and `scripts/`, to the deployment guide and container files it names, and to any PowerShell or batch script anywhere in this folder; [`../.claude/rules/db.md`](../.claude/rules/db.md) to work touching `src/db/`. That is why they are meant to be short, and why a fact belongs in a document below rather than in one of them — moving something *into* an automatically-read file costs every future session, whether or not it needed to know.
 
@@ -65,6 +65,7 @@ The four openings that day all agree with it: `Dockerfile`, `start-server.bat` a
 | Deploy, back up, restore, or move the server machine | [`Deployment.md`](Deployment.md) |
 | Read the logs or the weekly player numbers, or unstick a battle, a queue, or a player who stopped receiving updates | [`observability.md`](observability.md) |
 | Know what the server protects against, and — honestly — what it does not | [`security.md`](security.md) |
+| Check that the privacy policy still matches what the server keeps, shows and sends, before adding a stored field, a log line that names a player, or an outside call | [`privacy-data-map.md`](privacy-data-map.md) |
 
 ## Decisions, history, and what is missing
 

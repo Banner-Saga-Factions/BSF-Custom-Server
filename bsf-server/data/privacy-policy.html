@@ -1,0 +1,183 @@
+<!--
+  The body of the page at /privacy (#377). src/services/privacy.ts wraps it in the site's plain
+  page layout, so this file holds no <html>, <head> or <h1>. Scripts and outside files are
+  blocked by the page's security settings, so do not add any.
+
+  Every statement below is matched to the code in docs/privacy-data-map.md. Change the two
+  together, and change "Last updated".
+-->
+<p><strong>Last updated: 2 December 2026.</strong></p>
+<p>
+  <em>How this page was made:</em> an AI assistant (Claude, made by Anthropic) helped draft this page and check it
+  against the server's code. A project volunteer read and approved it.
+</p>
+
+<p>
+  This page explains what the Banner Saga Factions community server keeps about you, who can see it, how long it
+  stays, and how to delete it. We tried to write it plainly. If something here is unclear, ask us (see
+  <a href="#contact">Contact us</a>).
+</p>
+
+<h2>Who we are</h2>
+<p>
+  "We" means <strong>The Banner Saga Factions community project</strong>: a group of volunteers who run a replacement
+  server so the game <em>The Banner Saga Factions</em> can be played again after its original servers closed. We
+  are not Stoic, the studio that made the game, and we make no money from it.
+</p>
+
+<h2>What we keep, and why</h2>
+<p>When you sign in to play, the server keeps:</p>
+<ul>
+  <li>
+    <strong>Who you are on Steam or Discord.</strong> Your Steam account number, or your Discord user number,
+    depending on how you signed in. We need it to know it is you next time you launch the game.
+  </li>
+  <li>
+    <strong>Your username.</strong> The username the game shows for you. With Steam, it is your Steam profile username. With Discord, it is your Discord username. Your username is updated each time you sign in.
+  </li>
+  <li>
+    <strong>An in-game player number</strong> that the game uses for you instead of your Steam or Discord number.
+  </li>
+  <li>
+    <strong>Your game progress:</strong> your units and what you named them, your chosen party, your renown, and whether you finished the tutorial.
+  </li>
+  <li>
+    <strong>When you play:</strong> when your account was made, when you last signed in, how many times you have
+    signed in, and how many days in a row you signed in.
+  </li>
+  <li>
+    <strong>Your matches and ranking:</strong> each match you play (when, which map, who won, kills, renown, rating
+    before and after, and the units each side brought, with their unit names), and your wins, losses, streaks and
+    rating.
+  </li>
+</ul>
+<p>
+  We also keep hour-by-hour <strong>counts</strong> (how many people signed in, played, or searched for a match).
+  Those are only numbers and say nothing about who signed in.
+</p>
+<p>
+  We do <strong>not</strong> keep your email address, your password, your Discord messages or servers, your Steam
+  friends, or chat messages. Chat messages are passed on to the players who should see them and are not stored.
+</p>
+
+<h2>Who can see it</h2>
+<ul>
+  <li>
+    <strong>Other players</strong> see your username, your matches, your units in a match, and your place on the
+    leaderboards. Everyone signed in appears on every other player's friends screen while they are online. 
+  </li>
+  <li>
+    "Other players" means anyone running the game. Accounts can be made without a Steam or Discord account (created and used primarily for testing), so we cannot tell you who they are.
+  </li>
+  <li>
+    Your in-game player number is worked out from your Steam number. Anyone who sees it can narrow your Steam
+    account down to about 16 possibilities. (This does not apply to Discord accounts.)
+  </li>
+  <li>
+    <strong>The volunteers who run the server</strong> can see everything listed on this page, including the
+    server's logs.
+  </li>
+</ul>
+
+<h2>Other companies involved</h2>
+<ul>
+  <li>
+    <strong>Steam (Valve).</strong> When you sign in with Steam, the server sends your Steam number and the sign-in
+    proof the game gives it to Steam, which tells us whether the proof is real and is yours.
+  </li>
+  <li>
+    <strong>Discord.</strong> When you sign in with Discord, we ask Discord only for your basic profile. Discord tells
+    us your user number and username. We get no email address, messages or list of servers.
+  </li>
+  <li>
+    <strong>Google Cloud.</strong> The server and its backups run on Google Cloud, in the United States.
+  </li>
+  <li>
+    <strong>The original game asks an old Stoic web page for news</strong> every time the game starts, which shows
+    your IP address to that old Stoic web page. That old Stoic web page does not exist. We plan to remove this link
+    to the old Stoic web page in a later update of the game.
+  </li>
+</ul>
+<p>We do not sell anything about you, show advertising, or use tracking or analytics services.</p>
+
+<h2>Logs</h2>
+<p>
+  The server writes a log of what happens, which we read to fix problems. It includes Steam and Discord numbers,
+  player numbers and usernames, alongside events such as signing in, matches and errors. It does not record your IP
+  address on purpose. The part of the server that handles secure connections may note an IP address when a
+  connection fails.
+</p>
+<p>
+  To limit how often anyone can try to sign in, the server remembers each IP address that tries for about a minute,
+  in memory only.
+</p>
+<p>
+  The logs are capped by size, not by time: once they reach their limit, the oldest lines are thrown away. On a
+  quiet server that can take many weeks.
+</p>
+<p>
+  The game also keeps its own log files on your computer, in the folder
+  <code>%APPDATA%\TheBannerSagaFactions</code>. Removing the game does not remove them; delete that folder yourself
+  if you want them gone.
+</p>
+
+<h2>How long we keep it</h2>
+<p>
+  Your account stays until you delete it. The server makes a backup of everything once a day. Each backup is kept
+  for 14 days and then deleted.
+</p>
+
+<h2>Deleting your account</h2>
+<p>
+  You can delete your account yourself at <a href="/account/delete">/account/delete</a>. To prove the account is
+  yours, you sign in there with the same Steam or Discord account you play with. You cannot be signed in to the
+  game at the same time, so close it first.
+</p>
+<p>Deleting:</p>
+<ul>
+  <li>removes your account, units, progress, unlocks, ranking and player number;</li>
+  <li>
+    keeps your past matches on record, so that your opponents' histories stay correct, but removes your number and
+    every username from your side of each one;
+  </li>
+  <li>cannot be undone. If you sign in again afterwards, you start a new account from the beginning.</li>
+</ul>
+<p>
+  Deleting cannot reach lines already in the server's logs, or the daily backups, until those age out as described
+  above. If we ever have to restore the server from a backup, an account deleted after that backup was made would
+  come back; delete it again if that happens.
+</p>
+<p>
+  If you signed in with a made-up number rather than Steam or Discord, there is no way to prove the account is
+  yours, so it cannot be deleted on that page. Such an account holds only the username you chose and your game
+  progress. Ask us if you want it removed.
+</p>
+<p>
+  The leaderboards also show usernames from the original 2013 game. They belong to no account here, and deleting
+  cannot remove them.
+</p>
+
+<h2>Children</h2>
+<p>The server is not meant for children under 13, and we do not knowingly keep anything about them.</p>
+
+<h2 id="contact">Contact us</h2>
+<p>We have no email address. You can reach us in two places, both public:</p>
+<ul>
+  <li>
+    the project's GitHub issues page:
+    <a href="https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues"
+      >github.com/Banner-Saga-Factions/BSF-Custom-Server/issues</a
+    >
+  </li>
+  <li>the community Discord: <a href="https://discord.gg/Jf3FNpV8gv">discord.gg/Jf3FNpV8gv</a></li>
+</ul>
+<p>
+  Because both are public, <strong>do not post your Steam or Discord number or anything private there</strong>. Say
+  what you need, and we will reply within 30 days and arrange the rest in a private message on Discord.
+</p>
+
+<h2>Changes to this policy</h2>
+<p>
+  When this policy changes, we update the date at the top of this page and say what changed in the project's
+  announcements on GitHub.
+</p>

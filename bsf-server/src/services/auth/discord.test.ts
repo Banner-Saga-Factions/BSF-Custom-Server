@@ -161,6 +161,10 @@ describe("GET /login/discord/ (the page the game opens)", () => {
         const setCookie = res.headers["set-cookie"][0];
         expect(setCookie).toContain("HttpOnly");
         expect(setCookie).toContain("SameSite=Lax");
+        // Sent back only over https (#377).
+        expect(setCookie).toContain("Secure");
+        // Every page links the privacy policy.
+        expect(res.text).toContain('<a href="/privacy">');
     });
 
     it("says the sign-in has expired for a code it does not know, and shows nothing it was sent", async () => {
