@@ -11,13 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Four automatic checks now fail a pull request instead of only reporting
 
-Over 34 pull requests, these checks caught real problems and never raised a false alarm, so they
-now fail the pull request: code layout, new ESLint warnings beyond what `main` already has, a
+Over 48 runs each, these checks caught real problems and never raised a false alarm, so they now
+fail the pull request: code layout, new ESLint warnings beyond what the base branch already has, a
 changelog entry over 120 words or a description over 250, and a change over the size alarm whose
 description does not say why. A tier-2 pull request also fails without its five-line review
 record. Each failure says how to fix it. The record's heading can no longer hide extra words. The
-tier is now worked out from the base branch's own copy of the list. Changes to CI and the review
-rules now count as tier 2.
+tier is now worked out from the base branch's own copy of the list. Changes to CI, the files its
+checks read and the review tiers now count as tier 2.
 
 *Technical:* `.github/workflows/quality-report.yml` (`gate` and `report` jobs), `review-tier.yml`, `.github/review-tiers.json`, `scripts/check-word-caps.js`, new `scripts/check-pr-size.js`, `scripts/review-tier.js`; the counts are on #347.
 

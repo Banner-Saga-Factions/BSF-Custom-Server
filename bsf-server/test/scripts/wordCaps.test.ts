@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { spawnSync } from "child_process";
-import { resolve } from "path";
+import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join, resolve } from "path";
 
 // Runs the real script with a pull-request description supplied, comparing HEAD with itself so the
 // changelog half has nothing to report. Only the description's word count is under test here.
@@ -34,6 +36,18 @@ describe("the word count of a pull-request description", () => {
 
     it("leaves out the template's hidden comments", () => {
         expect(bodyLine(`## Summary\n<!--\n${words(300)}\n-->\n${words(40)}`)).toMatch(/: 42 words/);
+    });
+
+    it("counts words between comment marks shown as `code`, which the page shows", () => {
+        expect(bodyLine(`## Summary\nstart \`<!--\` ${words(300)} end \`-->\``)).toMatch(/306 words, cap 250/);
+    });
+
+    it("counts words between comment marks inside a ``` fence", () => {
+        expect(bodyLine(`## Summary\n\`\`\`\n<!--\n${words(40)}\n-->\n\`\`\``)).toMatch(/: 46 words/);
+    });
+
+    it("leaves out everything after a line that opens a comment and never closes it, as the page does", () => {
+        expect(bodyLine(`## Summary\n${words(40)}\n<!-- forgot\n${words(300)}`)).toMatch(/: 42 words/);
     });
 
     it("leaves out the review record's heading and five lines, and resumes at the next heading", () => {
@@ -71,6 +85,24 @@ describe("whether the check fails", () => {
 
     it("passes a description at the cap", () => {
         expect(check(`## Summary\n${words(248)}`).status).toBe(0);
+    });
+
+    it("fails a new changelog entry over its cap, and says what to do", () => {
+        // A throwaway repository whose second commit adds a 130-word entry.
+        const repo = mkdtempSync(join(tmpdir(), "word-caps-"));
+        const git = (...args: string[]) =>
+            spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo });
+        const top = "# Changelog\n\n## [Unreleased]\n\n";
+        git("init", "-q");
+        writeFileSync(join(repo, "CHANGELOG.md"), `${top}## [1.0.0]\n`);
+        git("add", ".");
+        git("commit", "-qm", "base");
+        writeFileSync(join(repo, "CHANGELOG.md"), `${top}### Too long\n\n${words(130)}\n\n## [1.0.0]\n`);
+        git("commit", "-qam", "entry");
+        const run = spawnSync(process.execPath, [script, "HEAD~1"], { encoding: "utf8", cwd: repo });
+        rmSync(repo, { recursive: true, force: true });
+        expect(run.stdout).toMatch(/Changelog entry "Too long": 130 words, cap 120\.\*\* Shorten it/);
+        expect(run.status).toBe(1);
     });
 
     it("fails, saying it did not run, when it cannot compare with the base", () => {

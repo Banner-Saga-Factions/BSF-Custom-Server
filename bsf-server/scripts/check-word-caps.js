@@ -10,7 +10,8 @@
 //
 // Usage: node scripts/check-word-caps.js [base-ref]     (base-ref defaults to origin/main)
 // The pull-request body comes from the PR_BODY environment variable; with none, that part is skipped.
-// Its hidden comments and the five lines of its review record are not counted.
+// Its hidden comments, the review record's heading and the first 25 words of each of its five lines
+// are not counted.
 // Prints Markdown for the job summary. Exits 1 when something is over its cap, 2 when it could not run.
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -67,6 +68,15 @@ function proseOf(bodyLines) {
     return prose.join("\n");
 }
 
+// Drops what GitHub hides: an HTML comment, and everything after a line that opens one and never
+// closes it. Comment marks inside `code` or a ``` fence show on the page as text, so they stay.
+// The same function is copied in check-pr-size.js and review-tier.js (that file says why).
+const stripHidden = (body) =>
+    body.replace(
+        /(```[\s\S]*?```|`[^`\n]*`)|<!--[\s\S]*?-->|(?:^|\n) {0,3}<!--(?![\s\S]*-->)[\s\S]*$/g,
+        (match, code) => code ?? ""
+    );
+
 // The review record (issue #344): five fixed lines of counts, not prose. review-tier.js reads the
 // heading the same way.
 const RECORD_LINES = ["Tier:", "Checker:", "Refuter:", "Acceptance criteria", "Left open:"];
@@ -80,7 +90,7 @@ function bodyProse(body) {
     const prose = [];
     let inRecord = false;
     const free = new Set(RECORD_LINES);
-    for (const line of body.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/)) {
+    for (const line of stripHidden(body).split(/\r?\n/)) {
         if (/^#{1,3} /.test(line)) {
             inRecord = RECORD_HEADING.test(line);
             if (inRecord) continue;
@@ -110,7 +120,10 @@ function main() {
         const words = countWords(proseOf(entry.body));
         if (words > CHANGELOG_CAP) {
             over = true;
-            out.push(`- **Changelog entry "${entry.title}": ${words} words, cap ${CHANGELOG_CAP}.**`);
+            out.push(
+                `- **Changelog entry "${entry.title}": ${words} words, cap ${CHANGELOG_CAP}.** ` +
+                    "Shorten it, or move the detail to the issue."
+            );
         }
     }
 

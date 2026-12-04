@@ -229,11 +229,12 @@ of the repository, which GitHub reads on its own, so its blame view skips that
 commit.
 
 On a pull request, the `quality-report / gate` check **fails** when code is not
-in that layout, when `yarn lint` finds more of a kind of warning than `main`
-has (functions too long or too tangled, a `let` never reassigned, lines over
-120 columns), when a new changelog entry is over 120 words or the description
-over 250, or when the change is over 12 files or 400 lines and the description
-has no line starting "Over the size alarm:" that says why. Its summary page
+in that layout, when `yarn lint` finds more of a kind of warning than the base
+branch has (functions too long or too tangled, a `let` never reassigned, lines
+over 120 columns), when a new changelog entry is over 120 words or the
+description over 250, or when the change is over 12 files or 400 lines and the
+description has no line starting "Over the size alarm:" with five or more words
+of reason. Its summary page
 says what to fix. `yarn knip` (unused files and packages) and `yarn dupes`
 (copied blocks) only report. `scripts/verify-and-commit.ps1` prints a quick
 ESLint and Prettier line for the staged files; it does not stop the commit.
@@ -319,8 +320,8 @@ branch into `main`. The PR is also where code review happens.
 A PR template (`.github/pull_request_template.md`) pre-fills these as
 checkboxes when you open a PR — tick each box honestly. It also asks for
 acceptance criteria (how we know the change is done; point at the issue if
-they are written there) and leaves a place for a review record, which a
-maintainer fills in if a review ran before the PR opened.
+they are written there) and leaves a place for a review record. A tier-2 PR
+fails without one.
 
 ### Linking PRs to issues (closing keywords)
 

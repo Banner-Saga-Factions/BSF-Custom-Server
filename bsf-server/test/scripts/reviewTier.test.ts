@@ -58,6 +58,12 @@ describe("the review tier a set of changed files lands in", () => {
         ["the script that sorts by it", ["bsf-server/scripts/review-tier.js"], "2"],
         ["a CI workflow", [".github/workflows/ci.yml"], "2"],
         ["the commit script", ["bsf-server/scripts/verify-and-commit.ps1"], "2"],
+        ["the word-cap check", ["bsf-server/scripts/check-word-caps.js"], "2"],
+        ["the size check", ["bsf-server/scripts/check-pr-size.js"], "2"],
+        ["the ESLint rules both sides are linted with", ["bsf-server/eslint.config.mjs"], "2"],
+        ["the layout rules", ["bsf-server/.prettierrc"], "2"],
+        ["the files the layout check skips", ["bsf-server/.prettierignore"], "2"],
+        ["the package list, which names what each check runs", ["bsf-server/package.json"], "2"],
         ["which commands ask first, at the top", [".claude/settings.json"], "2"],
         ["which commands ask first, in the server folder", ["bsf-server/.claude/settings.json"], "2"],
         ["a settings file someone keeps for themselves", [".claude/settings.local.json"], "1"],
@@ -66,7 +72,7 @@ describe("the review tier a set of changed files lands in", () => {
         ["documents only", ["bsf-server/docs/idea-triage.md", "README.md"], "0"],
         ["a README inside a risky folder", ["bsf-server/src/services/battle/README.md"], "0"],
         ["documents plus one risky file", ["bsf-server/docs/idea-triage.md", "bsf-server/src/services/roster.ts"], "2"],
-        ["documents plus one ordinary file", ["bsf-server/CHANGELOG.md", "bsf-server/package.json"], "1"],
+        ["documents plus one ordinary file", ["bsf-server/CHANGELOG.md", "bsf-server/src/db/account.ts"], "1"],
     ])("%s", (_name, files, expected) => {
         expect(tierOf(...files)).toBe(expected);
     });
@@ -111,6 +117,16 @@ describe("the review record in a pull-request description", () => {
     it("is not found in an untouched template, whose example sits inside a comment", () => {
         const untouched = ["## Review record", "", "<!--", ...record.slice(1), "-->", "", "## Dependencies"].join("\n");
         expect(runWithBody(untouched, risky)).toMatch(/\*\*No review record/);
+    });
+
+    it("is not found after a line that opens a comment and never closes it, which hides the rest", () => {
+        const hidden = ["## Summary", "<!-- forgot to close", ...record].join("\n");
+        expect(runWithBody(hidden, risky)).toMatch(/\*\*No review record/);
+    });
+
+    it("is found when the description shows comment marks as `code`", () => {
+        const body = ["## Summary", "Drops `<!--` comments.", ...record, "Ends at `-->`."].join("\n");
+        expect(runWithBody(body, risky)).toMatch(/Review record: found/);
     });
 
     it("names the lines that are missing from a partial one", () => {

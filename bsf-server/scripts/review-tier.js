@@ -93,10 +93,20 @@ const RECORD_LINES = ["Tier:", "Checker:", "Refuter:", "Acceptance criteria", "L
 // "###" and other capitals are accepted too. check-word-caps.js reads the heading the same way.
 const RECORD_HEADING = /^#{2,3} +review record\s*$/i;
 
+// Drops what GitHub hides: an HTML comment, and everything after a line that opens one and never
+// closes it. Comment marks inside `code` or a ``` fence show on the page as text, so they stay.
+// Copied, not shared, from check-word-caps.js: CI runs the base branch's copy of this file alone, so
+// it must not load another file the pull request could change.
+const stripHidden = (body) =>
+    body.replace(
+        /(```[\s\S]*?```|`[^`\n]*`)|<!--[\s\S]*?-->|(?:^|\n) {0,3}<!--(?![\s\S]*-->)[\s\S]*$/g,
+        (match, code) => code ?? ""
+    );
+
 // Which of the five are missing from a pull-request description. The template shows an example
 // inside an HTML comment; comments are dropped first, so an untouched template has no record.
 function missingRecordLines(body) {
-    const lines = body.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/);
+    const lines = stripHidden(body).split(/\r?\n/);
     const start = lines.findIndex((line) => RECORD_HEADING.test(line));
     if (start === -1) return RECORD_LINES;
     const rest = lines.slice(start + 1);

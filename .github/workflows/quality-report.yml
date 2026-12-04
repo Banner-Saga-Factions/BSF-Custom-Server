@@ -1,19 +1,21 @@
 # Code checks on every pull request, in two jobs (issues #343, #347).
 #
-# "gate" fails the pull request. Wave 7 (#347) counted each check over 34 pull requests and kept the
-# ones that caught real problems and never gave a false alarm: code layout (Prettier), new ESLint
+# "gate" fails the pull request. Wave 7 (#347) counted each check over 48 runs and kept the ones
+# that caught several real problems and never gave a false alarm: code layout (Prettier), new ESLint
 # warnings, the word caps, and the size alarm when the description gives no reason. Each step writes
 # what it found, and how to fix it, to the job's summary page and the log.
 #
 # "report" never fails: knip (unused files and packages) and jscpd (copied blocks) only report,
-# because in that sample neither found anything new to judge them by. Its setup steps may fail too,
-# so a package-registry outage is not a red mark on a job that only reports.
+# because in that sample knip found one real problem and jscpd none: too few to judge them by. Its
+# setup steps may fail too, so a package-registry outage is not a red mark on a job that only
+# reports. Only its ten-minute time limit can still turn it red.
 #
 # A CHECK THAT CRASHED MUST NOT LOOK LIKE A CHECK THAT FOUND NOTHING. In "report" a crashed tool
 # says "TOOL DID NOT RUN"; in "gate" it says so and fails.
 #
-# This file runs as the pull request has it, so a pull request could edit a check away. That is why
-# .github/workflows/** is on the tier-2 list: such a change gets the full review.
+# This file, the scripts it calls and the ESLint and Prettier settings run as the pull request has
+# them, so a pull request could edit a check away. That is why all of them are on the tier-2 list:
+# such a change gets the full review.
 
 name: quality-report
 on:
@@ -159,6 +161,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        continue-on-error: true
 
       - uses: actions/setup-node@v6
         continue-on-error: true
