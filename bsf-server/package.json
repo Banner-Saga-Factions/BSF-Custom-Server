@@ -26,6 +26,7 @@
   "author": "Pieloaf",
   "license": "ISC",
   "dependencies": {
+    "is-number": "7.0.0",
     "async-mqtt": "^2.6.3",
     "discord-api-types": "^0.37.61",
     "dotenv": "^16.3.1",
