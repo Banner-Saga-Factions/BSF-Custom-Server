@@ -862,27 +862,27 @@ everyday half is not.*
 ### Three limits the review of #347 left in the blocking checks
 
 **Verdict: all three dismissed by the owner on 2026-12-04, as known limits.** Re-open one if it is
-ever seen on a real pull request.
+ever seen on a real pull request. *Measured: each was shown with a made-up description or change
+during the review; none has been seen on a real pull request.*
 
-**The new-warnings check compares one total per rule across the server.** A pull request that fixes
-one old warning and adds a new one of the same kind elsewhere passes. Comparing file by file was not
-built, because moving code from one file to another would then look like new warnings.
+**The check for new ESLint warnings (the server's code-style tool) compares one total for each kind
+of warning.** A pull request that fixes one old warning and adds a new one of the same kind
+elsewhere passes. Comparing file by file was not built: moving code between files would then look
+like new warnings.
 
 **The description checks read a few rare layouts differently from GitHub:** a comment opened
 mid-sentence and closed paragraphs later, a code block made by indenting four spaces, and words
-inside HTML attributes or link titles. The last two count words the page hides, so they can only
-fail an honest pull request, and the failure shows the count. Not built: a full Markdown reader, in
-three scripts that must each stand alone.
+inside the hidden parts of an HTML tag or a link. These can let a long description through, hide a
+review record or a size reason the page shows, or count words the page hides. Not built: a full
+Markdown reader.
 
 **The review-record check reads only the format.** Five lines with nothing after their labels, or a
-record shown inside a code block, count as complete. The check exists to catch a forgotten record;
+record inside a fenced code block, count as complete. The check exists to catch a forgotten record;
 a reviewer reads what the record says.
 
 _Technical: the per-rule total is the `per_rule` filter in `.github/workflows/quality-report.yml`;
 the description reading is `stripHidden` in `scripts/check-word-caps.js`, `check-pr-size.js` and
-`review-tier.js`, and the record check is `missingRecordLines` in `review-tier.js`. Each limit was
-shown with a crafted description or change by the review's agents; none is measured on a real
-pull request._
+`review-tier.js`, and the record check is `missingRecordLines` in `review-tier.js`._
 
 ## How something gets onto this page
 

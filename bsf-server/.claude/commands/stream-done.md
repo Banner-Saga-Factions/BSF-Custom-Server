@@ -4,11 +4,11 @@ Complete the post-stream workflow in strict order. Do not skip or reorder steps.
 
 Ask: "Do you want a review before the pull request opens?"
 
-If yes, follow the `bsf-review` skill (`.claude/skills/bsf-review/SKILL.md` at the top of the repository). If this chat wrote the work, the skill ends the chat here with a line for the user to paste into a new one. If this chat started from that line, the answer is already yes: finish the review and the fixes the skill describes before Step 2. If the changes do not alter how the game or server behaves, say so, and say whether any further testing is needed.
+If yes, follow the `bsf-review` skill (`.claude/skills/bsf-review/SKILL.md` at the top of the repository). If this chat wrote the work, the skill ends the chat here with a line for the user to paste into a new one. If this chat started from that line, the answer is already yes: finish the review and the fixes the skill describes before Step 2. If the changes do not alter how the game or server behaves, say so.
 
 ## Step 2: Ask for a Manual Test, Only When One Is Needed
 
-If the build and tests passed through `scripts/verify-and-commit.ps1` and nothing needs checking by hand, say so in one line and go on. Ask the user only when something can be settled only by hand, such as launching the game to see a screen or play a battle: "These changes need a manual test: <what to try>. Describe what you tested and confirm it passed before we continue." Then wait for that confirmation.
+The build and tests run through `scripts/verify-and-commit.ps1`, when the work is committed or at Step 6. If nothing else needs checking by hand, say so in one line and go on. Ask the user only when something can be settled only by hand, such as launching the game to see a screen or play a battle: "These changes need a manual test: <what to try>. Describe what you tested and confirm it passed before we continue." Then wait for that confirmation.
 
 ## Step 3: Surface What Changed
 

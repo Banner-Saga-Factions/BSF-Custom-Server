@@ -74,8 +74,8 @@ A pre-commit hook runs `yarn build && yarn test` automatically — commits are b
 ## After Completing Changes
 
 After finishing any bug fix, stream, or feature, follow this order — do not skip steps:
-1. Prompt user to manually test the changes and wait for confirmation.
-2. Only after the user confirms, ask: "Do you want me to update the documentation to reflect these changes?"
+1. If only a hand check, such as launching the game, can settle something, ask the user to run it and wait.
+2. Then ask: "Do you want me to update the documentation to reflect these changes?"
 3. Only after docs are updated (or skipped), ask: "Do you want me to create a commit?" If yes, stage the intended files by name and run `scripts/verify-and-commit.ps1 -Message "..."` — it builds and tests once and then commits, instead of a separate `yarn test` round-trip followed by a commit that silently re-runs the same check. If it reports a build or test failure, fix the regression and try again before committing. Give that call a 10-minute timeout (`timeout: 600000`, the most the command tool allows) instead of the default 2 minutes. This helper is the exception to the root guide's "ask the user to run `yarn build`/`yarn test`" rule, which exists to keep their long output out of the chat — the helper already does that.
 
 Do not update docs or commit automatically. Always prompt first.
