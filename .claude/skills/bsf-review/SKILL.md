@@ -125,7 +125,7 @@ For each one the user picks: fix it, file an issue, or dismiss it. The pull requ
 
 ## 6. The review record
 
-Put these five lines in the pull-request body under `## Review record`, in place of the template's comment, and add the heading when the body did not start from the template. **The line starts are fixed**: CI fails a tier-2 pull request without all five. Each line is free of the 250-word cap up to 25 words; anything else under the heading counts.
+Put these five lines in the pull-request body under `## Review record`, in place of the template's comment. **The line starts are fixed**: CI fails a tier-2 pull request without all five.
 
 ```
 ## Review record
@@ -140,7 +140,7 @@ Put these five lines in the pull-request body under `## Review record`, in place
 - A lowered tier reads `- Tier: 1, lowered from 2 by the user (layout only), rounds: 1`.
 - `Left open` says what the user chose for each item from section 5: `1 filed as #360, 1 dismissed`.
 
-CI also sets a `tier-0`, `tier-1` or `tier-2` label on the pull request from the path list as the base branch has it, so a change to the list counts only from the next pull request. The label is what the paths say, so it differs from the record when the user lowered the tier.
+CI also sets a `tier-0`, `tier-1` or `tier-2` label on the pull request from the base branch's copy of the path list. The label is what the paths say, so it differs from the record when the user lowered the tier.
 
 ## 7. Before the pull request opens
 

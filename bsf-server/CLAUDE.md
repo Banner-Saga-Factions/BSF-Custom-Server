@@ -22,7 +22,7 @@ A custom server reimplementing the backend for **The Banner Saga Factions** (a d
 
 **This section steers what a session tries; the `ask` rules in the settings files are what Claude Code enforces.** They make the common REACH commands prompt even in auto mode, so do not trim them to save a prompt.
 
-**Write shorter, in the same plain voice.** A new `CHANGELOG.md` entry gets about **120 words** plus its existing `*Technical:*` line; anything longer goes on the issue instead. A new pull-request body gets about **250 words**. The cap exists because new prose written to correct `docs/client-contract.md` brought about **3.8 errors per 100 lines** whatever its format, so length is a source of errors, not only a cost to the reader. Existing entries and bodies are not rewritten to fit. **Never write a *because* you have not traced into the code, and fix a wrong explanation by deleting it rather than rewriting it.**
+**Write shorter, in the same plain voice.** CI fails a new `CHANGELOG.md` entry over **120 words** (its `*Technical:*` line does not count) and a pull-request body over **250**; anything longer goes on the issue. New prose correcting `docs/client-contract.md` brought about **3.8 errors per 100 lines**, so length is a source of errors. Existing entries and bodies are not rewritten to fit. **Never write a *because* you have not traced into the code, and fix a wrong explanation by deleting it rather than rewriting it.**
 
 ## The backlog, and how work moves
 
