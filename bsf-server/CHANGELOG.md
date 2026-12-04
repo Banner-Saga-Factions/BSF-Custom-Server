@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-11-20
+
+Live on the server since 2026-11-20. The repair below was run on the live server the same day: 134 units in 13 accounts ([#409](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/409)).
+
+### A one-time repair for units promoted before the promotion fix
+
+Units promoted before #410 kept the numbers of the class they came from: a Strongarm promoted
+from a Shieldbanger still had a `RANGE` of 1 where a Strongarm is allowed 2 to 4. The game corrects
+these when it loads a unit, so play was not affected, but it writes an error line to the player's
+log for each one at every sign-in, which buries real problems. A new script brings the saved numbers up to what the game expects, using the same rule as a promotion.
+It only counts unless told to repair, never lowers a number or changes a rank, and lists every unit
+it leaves alone. It must run with the server stopped; the deployment guide has the steps.
+
+*Technical:* `src/tools/repairUnitStats.ts` (`--apply`, `--account`), `planUnitRepair` in the new
+`src/unitStats.ts`, where `statsForClass` and `withAbilityRanks` moved unchanged from
+`src/services/roster.ts`; `docs/Deployment.md` → *Repairing saved units (#409)*. #409.
+
+## [1.2.0] - 2026-11-18
+
+Announced to players in [Community Update #421](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/discussions/421). *Every player keeps one number of their own* was already live from an earlier update that was not announced; it is listed here because #421 is the first time players were told.
+
 ### A player who leaves the queue no longer goes on showing as waiting
 
 Several of the ways a player leaves the queue told nobody: when their game had gone by the time a
@@ -130,6 +151,10 @@ account keeps it and its record. A Steam sign-in can no longer open a Discord pl
 *Technical:* migration `006_account_numbers.sql`, `src/db/accountNumbers.ts`,
 `src/db/accountNumberSeed.ts` (run from `connection.ts`), `auth.ts`, `discord.ts`,
 `leaderboard.ts`. #140, #159, #166, #375.
+
+## [1.1.0] - 2026-10-15
+
+Announced to players in [Community Update #373](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/discussions/373).
 
 ### Every "download the game" link now leads to the working client
 

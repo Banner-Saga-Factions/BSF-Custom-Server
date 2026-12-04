@@ -111,6 +111,11 @@ replacement would have put back the claim the first round had removed. The next 
 client's hook install with the server's older copy of the hook library, and reported a failure the
 client's own version does not have. Both checked a stand-in for the thing that runs.
 
+Once more on #312 (2026-11-27). The refuter said an overnight run could hang on `git add -e`, because
+git's editor setting on this PC is Notepad, which waits until someone closes it. It confirmed that with
+a stand-in editor. Running the command under Claude Code showed otherwise: Claude Code's own shells tell
+git to use an editor that does nothing (`GIT_EDITOR=true`), so the command returns at once.
+
 ### Ideas keep their reasoning only when they have an issue (#149)
 
 Measured on the #149 community review (2026-08-26): every idea that left that session **with an
@@ -294,3 +299,29 @@ player's report or by chance.
 cross-reference says in a dated note which areas have been
 ([`audits/original-rules-review.md`](audits/original-rules-review.md)). The first area, roster and
 account, listed 73 rules and found gaps nobody had recorded; the record lists them.
+
+## A deploy nobody announced (2026-11-18)
+
+On 2026-11-18 the deploy script's pre-flight showed production at `b05d6a9` (#379, merged
+2026-10-18), not at the build announced on 2026-10-15 in Community Update #373. A later deploy had
+put it there, and nothing recorded it. The changelog had no heading for either update: everything
+since 1.0.0 still sat under *Unreleased*, `package.json` still said 1.0.0, and players had never
+been told about the change that deploy carried (one number per player). Working out which entries
+had gone live when took a pass of `git log -S` over every changelog heading (PR #422).
+
+**The lesson:** a release's record is cheapest to make in the session that ships it, while the
+commit that went live is on screen. So the deploy session cuts the changelog heading and drafts the
+announcement before it ends.
+
+## A fix to how data is written leaves the rows already written (#409, 2026-11-16)
+
+The promotion fix (#305, pull request #410) made a unit that changes class take the numbers its
+new class allows. It did nothing about the units promoted before it. A Strongarm promoted from a
+Shieldbanger kept the Shieldbanger's `RANGE` of 1, where a Strongarm is allowed 2 to 4, and the
+game logged an error line for it at every sign-in. Those units needed an issue of their own (#409),
+a plan, a repair script and a stop of the live server.
+
+**The lesson:** a fix that changes how data is written should ask, in the same plan, about the rows
+already written. Repair them, leave them with a reason written down, or show that none exist.
+Asking costs a sentence while the fix is being planned; answering it later costs a second piece of
+work.
