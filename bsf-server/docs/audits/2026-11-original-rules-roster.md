@@ -146,7 +146,7 @@ and `cost`. #190's last step, a test that keeps the shape honest, was still open
 |---|---|
 | #95, #99, #118, #306, #307 | Guarded: a test names it |
 | #119, #304, #305, #317, #388 | Guarded: a comment on a test in `test/routes/roster.test.ts` names it |
-| #313 | Closed as not needed on 2026-11-16, and that holds: the game's stat price list is still all zeros |
+| #313 | Closed as not needed (2026-09-25), and that holds, re-read 2026-11-16: the game's stat price list is still all zeros |
 
 ## The attempt to disprove
 
