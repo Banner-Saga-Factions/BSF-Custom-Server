@@ -2,7 +2,7 @@
 
 ## Co-Authored-By: Claude <noreply@anthropic.com>
 
-**Start here rather than searching.** There are 24 documents under `docs/` — about three quarters of a megabyte of reading. This page says which one answers which question, so you can open one instead of searching through all of them.
+**Start here rather than searching.** There are 26 documents under `docs/` — about three quarters of a megabyte of reading. This page says which one answers which question, so you can open one instead of searching through all of them.
 
 Four files **inside this server folder** are read **automatically**, without anyone asking for them, and only one of them is unconditional: [`../CLAUDE.md`](../CLAUDE.md), how we work here, which arrives as soon as a session opens anything in this folder. (The repository's own guide one level up, about 12,000 bytes, is read for every session in the whole project and is not counted below.) The other three narrow themselves, in their own opening lines, to the work they apply to — [`../.claude/rules/gotchas.md`](../.claude/rules/gotchas.md) (deep protocol, security and persistence traps) to `src/`, `test/`, `data/` and the settings files; [`../.claude/rules/ops.md`](../.claude/rules/ops.md) (deployment and command-block traps) to `deploy/` and `scripts/`, to the deployment guide and container files it names, and to any PowerShell or batch script anywhere in this folder; [`../.claude/rules/db.md`](../.claude/rules/db.md) to work touching `src/db/`. That is why they are meant to be short, and why a fact belongs in a document below rather than in one of them — moving something *into* an automatically-read file costs every future session, whether or not it needed to know.
 
@@ -83,6 +83,8 @@ The four openings that day all agree with it: `Dockerfile`, `start-server.bat` a
 |---|---|
 | Read the 2026-05-11 performance and memory audit of the 1 GB instance | [`audits/2026-05-11-perf-audit.md`](audits/2026-05-11-perf-audit.md) |
 | See the plan written to fix that audit's high-severity findings | [`audits/2026-05-11-perf-audit-high-severity-plan.md`](audits/2026-05-11-perf-audit-high-severity-plan.md) |
+| Find out whether an area's rules have been compared with the 2013 server's, and how that comparison is done | [`audits/original-rules-review.md`](audits/original-rules-review.md) |
+| Read what the 2013 server did beneath the roster and account routes, rule by rule, and where ours differs | [`audits/2026-11-original-rules-roster.md`](audits/2026-11-original-rules-roster.md) |
 
 ---
 

@@ -39,7 +39,7 @@ An array of JSON objects, each with an x and y field denoting a units position o
   - `class`: `tbs.srv.data.PurchasableUnitData` Indicates Data Type
   - `cost`: `int` Unit purchase cost in renwon
   - `def`: `JSON` EntityDef JSON object describing the unit [see EnitityDef](#entitydef)
-  - `limit`: `int` Indicates how many times the unit can be purchased
+  - `limit`: `int` `0` on every unit. Nothing on this server reads it when a unit is hired.
 
 e.g.
 ```JSON
@@ -80,7 +80,7 @@ e.g.
       - **`RANK` is stored one above the number players see.** The game shows a unit's *power*, which it works out as `RANK` minus 1, so a new Archer is stored at 1 and shown as 0, and a fully promoted unit is stored at 4 and shown as 3. The unit's details page labels the shown number "Rank"; the players who reported #388 called it the unit's level. Promotion prices and the kills a promotion needs are both looked up by the stored number. `[source: decompiled client, Stats.as → GetTotalPower; GuiCharacterIconSlot.as → powerText; GuiPgDetails.as → populateCharacterElements; 2013 server, EntityDef.java → getPower]`
       - **`RANGE` is not how far a unit can hit.** Each attack and special move carries its own reach in its own file: an ordinary melee attack reaches 1 tile, and the Strongarm's Battering Ram is used from 1 tile away and pushes its target 1 to 4 tiles. The game's code never reads a unit's `RANGE` number by name. It only keeps the number inside the class's range when it loads the unit, and logs an error when it had to move it. `[source: the game's ability files abl_melee_str and abl_batteringram (rangeMin, rangeMax, minResultDistance, maxResultDistance); decompiled client, EntityDef.as → clampStats; StatType.RANGE appears only where it is declared]`
     - `value`: `int` The value of the given stat
-- `start_date`: `int` Epoch timestamp of the date the unit was first added to the players roster,
+- `start_date`: `int` In the original, the time the unit joined the roster, in milliseconds; the game's "Days in service" counts from it. This server never sets it: a hired unit keeps the template's `0` and a starting unit keeps a fixed 2015 date (#332).
 - `appearance_index`: `int` Which colour this unit is currently wearing. `0` is the default; the twelve colourable classes also have `1` and `2`, and every other class has only `0`.
 - `appearance_acquires`: `int` The set of colours this unit has **already unlocked**, packed one bit per colour (`1 << appearance_index`). It is why a colour is only ever paid for once: the game checks this before it checks anything else, so a colour already in the set is free forever after. Confirmed on the wire by capture `data/game_captures/extracted/raw/0058_s.txt`, which carries `"appearance_acquires": 2` with `"appearance_index": 1` — bit 1 set, colour 1 worn.
 

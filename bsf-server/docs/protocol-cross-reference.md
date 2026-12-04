@@ -14,6 +14,8 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 - **missing** — the client calls it and the original server had it, but `bsf-server` doesn't answer it yet. Distinct from *n/a*: this one is a gap, not a design difference.
 - **n/a** — exists only on one side, deliberately.
 
+**"Shipped" says the route and its reply match. It does not say the rules beneath were compared.** A table whose rules have been read against the original's says so in a dated note below it; the method and the list of areas read are in [`audits/original-rules-review.md`](./audits/original-rules-review.md).
+
 ## Auth
 
 | `bsf-server` route | Java handler | Status |
@@ -30,6 +32,12 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 | `GET /services/account/info/:session_key?` | `tbs/srv/web/svc/account/info/AccountSvc.java` | shipped |
 | `POST /services/account/tutorial/:session_key` | `tbs/srv/web/svc/account/tutorial/AccountTutorialSvc.java` | shipped 2026-05-21 (M3a) |
 
+> **Rules read 2026-11-16** for both routes and for `AccountInit`:
+> [`audits/2026-11-original-rules-roster.md`](./audits/2026-11-original-rules-roster.md). The new-account note
+> below covers the roster, the party and the renown only. `AccountInit` also stamped each starting
+> unit's start date, gave back missing starting units at sign-in and kept the daily streak, and we
+> do none of those; the record says where each went.
+>
 > **New-account setup runs at login on both sides, and we ported two thirds of it.** `AccountInit`
 > sits in the Java package named after `/account/info`, but its only caller is the login route
 > (`tbs/srv/web/svc/auth/login/LoginSvc.java:279`), so the original set a first-time player up in the
@@ -60,9 +68,15 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 | `POST /services/roster/unit/rename/:session_key?` | `tbs/srv/web/svc/roster/unit/rename/UnitRenameSvc.java` | shipped |
 | `POST /services/roster/unit/retire/:session_key?` | `tbs/srv/web/svc/roster/unit/retire/UnitRetireSvc.java` | shipped — refunds the renown spent promoting the unit, never its hire price (#95); diverges from Java, which refunded nothing |
 | `POST /services/roster/unit/stats/purchase/:session_key?` | `tbs/srv/web/svc/roster/unit/stats/UnitStatsSvc.java` (purchase path) | shipped |
-| `POST /services/roster/unit/stats/reset/:session_key?` | `tbs/srv/web/svc/roster/unit/stats/UnitStatsSvc.java` (reset path) | shipped (plan's M4 / Blocker #7 is already closed at `roster.ts -> the /unit/stats/reset handler`) |
+| `POST /services/roster/unit/stats/reset/:session_key?` | none: `UnitStatsSvc.java` has only the purchase route | **n/a** — ours only, added 2026-05-09 for #58. Nothing in the shipped game sends it (#418) |
 | `POST /services/roster/unit/variation/:session_key/:unit_id/:variation/:lobby_id` | `tbs/srv/web/svc/roster/unit/variation/UnitVariationSvc.java` | **shipped** 2026-08-29 (#98/#72/#119/#188) — the unit-appearance route. Two things the port had to handle, and both are done: the address does not *end* at the session key (three parts follow it, as in the Java original), so `src/app.ts` matches this route's exact shape to find the key rather than reading the last segment; and the route had to land in the same change as that fix, because a corrected read against a missing route would have produced a `404` the client retries for ever (see R5). **Three deliberate divergences from the original:** it charges nothing (every colour is granted, so the game asks for no payment and the two must agree); an unknown unit answers `400` as the original did, but a *repeat* answers `200` where the original answered `400` "already using variation"; and it does not yet notify the lobby (`LobbySystem.notifyVariation`). Client caller: `UnitVariationTxn`. |
 | `POST /services/roster/unlock/:session_key?` | `tbs/srv/web/svc/roster/unlock/RosterRowUnlockSvc.java` | shipped |
+
+> **Rules read 2026-11-16** for all eight original handlers and the unit rules beneath them:
+> [`audits/2026-11-original-rules-roster.md`](./audits/2026-11-original-rules-roster.md). Differences
+> it found that the rows above do not carry: a hired unit gets no start date (#332), a unit's
+> battles are never counted (#416), a party change is not told to the lobby (#419), and a stat
+> purchase is not held to the game's own limits (#420).
 
 ## Battle
 
