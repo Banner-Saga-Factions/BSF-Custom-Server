@@ -99,6 +99,12 @@ Crashed runs out of 20 unless marked. The file names are `test/protocol/permanen
 
 **To measure it again**, run `scripts/repeat-test.ps1` from `bsf-server` in `powershell.exe`. It repeats a run, keeps every run's output in `logs/`, and prints only a tally of crashed, failed, clean and did-not-run. With `-Diagnose`, it also records each worker's exit code through `scripts/worker-exit-probe.cjs`, because vitest's own message leaves the code out.
 
+### Tests that make their own git repository
+
+Some script tests build a small git repository in the temp folder and commit to it. When `git commit` runs the commit hook in a worktree (a second checkout folder), git hands the hook two settings, `GIT_DIR` and `GIT_INDEX_FILE`, with full paths to the real repository. A test that passes them on to its own `git` commands commits into the real branch instead of the throwaway one. In a main checkout the second setting is a relative path, which is why this stayed hidden.
+
+The #347 review found it on 2026-12-04 by running the two such tests with a worktree's settings: the branch gained three stray commits and five staged files. `test/scripts/throwawayRepo.ts` now gives those tests an environment with every `GIT_*` variable left out, with signing and hooks off, and fails loudly if a setup command fails. Use it for any new test of this kind.
+
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File scripts\repeat-test.ps1 -Label battle -Files test/routes/battle.test.ts
 powershell.exe -ExecutionPolicy Bypass -File scripts\repeat-test.ps1 -Label full -Diagnose -VitestArgs --reporter=verbose
