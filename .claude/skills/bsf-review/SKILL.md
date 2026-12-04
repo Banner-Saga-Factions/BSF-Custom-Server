@@ -9,7 +9,7 @@ description: Review a BSF change before its pull request opens — a checker age
 
 | Tier | The change touches | Agents | The user reads |
 |---|---|---|---|
-| **2** | sign-in, battles, any address the game calls, the wire format, the shape of stored data, or deployment | checker (Opus) and refuter (Sonnet) | the diff of those files |
+| **2** | sign-in, battles, any address the game calls, the wire format, the shape of stored data, deployment, or how changes are checked (CI, the tier list, the commit script, which commands ask first) | checker (Opus) and refuter (Sonnet) | the diff of those files |
 | **1** | anything else | checker | the summary |
 | **0** | documents only | checker, with most of its effort on the prose | the summary |
 
@@ -67,12 +67,12 @@ Agent({ subagent_type: "general-purpose", description: "Checker",
   over 120 columns that holds no string, template, URL or regex (yarn lint); unused
   files and packages (yarn knip); copied blocks in src/ (yarn dupes). Report one only
   if the tool's own output is wrong. NO tool covers scripts/, .mjs, .ps1, .yml or
-  Markdown files, unused exports, or the word caps and size alarm (they run only in CI,
-  after the pull request opens). This list does NOT cover passes A and B: whether a
+  Markdown files, or unused exports. The word caps and the size alarm run only in CI,
+  after the pull request opens. This list does NOT cover passes A and B: whether a
   sentence is true still takes reading the code it describes." })
 ```
 
-**Why the list is this short:** the W1 audit found 3 of 66 review corrections were mechanical and 65% were prose that needed the code read ([the audit](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/341)). The tools are report-only until wave 7 ([#347](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/347)), so the handoff gives their counts and the checker does not repeat what they found. Keep the list to checks a program really runs; naming one that nothing runs teaches the checker to skip it.
+**Why the list is this short:** the W1 audit found 3 of 66 review corrections were mechanical and 65% were prose that needed the code read ([the audit](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/341)). The handoff gives the tools' counts, so the checker does not repeat what they found. Keep the list to checks a program really runs; naming one that nothing runs teaches the checker to skip it.
 
 **The server checklist**, for pass C: unhandled promise rejections, missing input validation, type mismatches, auth bypasses, edge cases in matchmaking/battle logic, and protocol compliance with the Fiddler captures under `data/game_captures/extracted/` (a fresh clone holds only `0058_s.txt` there — the rest come from the [`reference-captures` release](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/releases/tag/reference-captures)).
 
@@ -125,7 +125,7 @@ For each one the user picks: fix it, file an issue, or dismiss it. The pull requ
 
 ## 6. The review record
 
-Put these five lines in the pull-request body under `## Review record`, in place of the template's comment. **The line starts are fixed**: a check in CI looks for them, and wave 7 ([#347](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/347)) reads these records to decide which checks to keep.
+Put these five lines in the pull-request body under `## Review record`, in place of the template's comment, and add the heading when the body did not start from the template. **The line starts are fixed**: CI fails a tier-2 pull request without all five. Each line is free of the 250-word cap up to 25 words; anything else under the heading counts.
 
 ```
 ## Review record
@@ -140,7 +140,7 @@ Put these five lines in the pull-request body under `## Review record`, in place
 - A lowered tier reads `- Tier: 1, lowered from 2 by the user (layout only), rounds: 1`.
 - `Left open` says what the user chose for each item from section 5: `1 filed as #360, 1 dismissed`.
 
-CI also sets a `tier-0`, `tier-1` or `tier-2` label on the pull request from the same path list. The label is what the paths say, so it differs from the record when the user lowered the tier.
+CI also sets a `tier-0`, `tier-1` or `tier-2` label on the pull request from the path list as the base branch has it, so a change to the list counts only from the next pull request. The label is what the paths say, so it differs from the record when the user lowered the tier.
 
 ## 7. Before the pull request opens
 

@@ -8,9 +8,11 @@
 //        node scripts/review-tier.js --files a b c   changed files are named directly, each from the
 //                                                    top of the repository with no leading "./"
 // Prints Markdown for the job summary. In CI it also writes "tier=N" to the file GITHUB_OUTPUT names,
-// which is how the workflow learns the answer. Always exits 0: nothing blocks until wave 7 (#347).
-// When the pull-request description is supplied in the PR_BODY environment variable, it also says
-// whether the description carries a review record.
+// which is how the workflow learns the answer. When the pull-request description is supplied in the
+// PR_BODY environment variable, it also says whether the description carries a review record, and
+// writes "record=complete", "incomplete" or "none". Always exits 0: the workflow decides what fails
+// (#347). The workflow runs this script and the list as the base branch has them, so a pull request
+// that edits either one is still sorted by the old copies.
 //
 // Given no files it prints TOOL DID NOT RUN and no tier: "nothing to look at" must never read as
 // "lowest risk".
@@ -88,27 +90,43 @@ function staleTier2Paths(list) {
 
 // The five lines of a review record, as the review skill writes them under "## Review record".
 const RECORD_LINES = ["Tier:", "Checker:", "Refuter:", "Acceptance criteria", "Left open:"];
+// "###" and other capitals are accepted too. check-word-caps.js reads the heading the same way.
+const RECORD_HEADING = /^#{2,3} +review record\s*$/i;
 
 // Which of the five are missing from a pull-request description. The template shows an example
 // inside an HTML comment; comments are dropped first, so an untouched template has no record.
 function missingRecordLines(body) {
     const lines = body.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/);
-    const start = lines.findIndex((line) => /^## Review record\s*$/.test(line));
+    const start = lines.findIndex((line) => RECORD_HEADING.test(line));
     if (start === -1) return RECORD_LINES;
     const rest = lines.slice(start + 1);
-    const end = rest.findIndex((line) => /^## /.test(line));
+    const end = rest.findIndex((line) => /^#{1,3} /.test(line));
     const section = end === -1 ? rest : rest.slice(0, end);
     return RECORD_LINES.filter((label) => !section.some((line) => line.startsWith(`- ${label}`)));
 }
 
-function recordReport(body, tier) {
+// Spelled out in full: a description written with `gh pr create --body`, `--fill` or a tool never
+// started from the template, so its author has not seen the example.
+const RECORD_HOW =
+    "a heading `## Review record` and under it five lines starting " +
+    RECORD_LINES.map((label) => `\`- ${label}\``).join(", ") +
+    ". Editing the description runs this check again.";
+
+function recordState(body) {
     const missing = missingRecordLines(body);
-    if (missing.length === 0) return "Review record: found, all five lines.";
-    if (missing.length < RECORD_LINES.length) {
-        return `**Review record is incomplete:** no line starting ${missing.map((m) => `"${m}"`).join(", ")}.`;
+    if (missing.length === 0) return { state: "complete", missing };
+    return { state: missing.length < RECORD_LINES.length ? "incomplete" : "none", missing };
+}
+
+function recordReport({ state, missing }, tier) {
+    if (state === "complete") return "Review record: found, all five lines.";
+    const fails = tier === 2 ? ", so this tier-2 pull request fails" : "";
+    if (state === "incomplete") {
+        const absent = missing.map((m) => `"${m}"`).join(", ");
+        return `**Review record is incomplete${fails}.** No line starting ${absent}. A record is ${RECORD_HOW}`;
     }
     if (tier < 2) return "Review record: none.";
-    return "**No review record.** A tier-2 pull request should carry one; the pull-request template shows its five lines. Nothing blocks yet.";
+    return `**No review record${fails}.** Add ${RECORD_HOW}`;
 }
 
 function main() {
@@ -144,7 +162,8 @@ function main() {
         out.push(`${count}, all of them documents.`);
     }
 
-    if (process.env.PR_BODY !== undefined) out.push("", recordReport(process.env.PR_BODY, tier));
+    const record = process.env.PR_BODY === undefined ? null : recordState(process.env.PR_BODY);
+    if (record) out.push("", recordReport(record, tier));
 
     if (!named) {
         for (const glob of staleTier2Paths(list)) {
@@ -156,7 +175,9 @@ function main() {
     }
 
     console.log(out.join("\n"));
-    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `tier=${tier}\n`);
+    if (process.env.GITHUB_OUTPUT) {
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, `tier=${tier}\n${record ? `record=${record.state}\n` : ""}`);
+    }
 }
 
 try {

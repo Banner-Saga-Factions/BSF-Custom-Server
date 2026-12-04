@@ -1,8 +1,8 @@
-// Report-only check (issue #343): flags new prose that is longer than the guide allows.
+// Fails a pull request whose new prose is longer than the guide allows (issues #343, #347).
 //
 // The cap exists because errors track the number of words written (bsf-server/CLAUDE.md, "Write
-// shorter"): about 120 words for a CHANGELOG entry (the *Technical:* paragraph does not count) and
-// about 250 for a pull-request body.
+// shorter"): 120 words for a CHANGELOG entry (the *Technical:* paragraph does not count) and 250 for
+// a pull-request body.
 //
 // Limits: it reads git's diff, so an entry that was only moved may or may not count as new; a
 // *Technical:* note must be one paragraph (a second paragraph counts as prose); only entries under
@@ -10,8 +10,8 @@
 //
 // Usage: node scripts/check-word-caps.js [base-ref]     (base-ref defaults to origin/main)
 // The pull-request body comes from the PR_BODY environment variable; with none, that part is skipped.
-// Its hidden comments and its review record are not counted.
-// Prints Markdown for the job summary. Always exits 0: nothing blocks until wave 7 (#347).
+// Its hidden comments and the five lines of its review record are not counted.
+// Prints Markdown for the job summary. Exits 1 when something is over its cap, 2 when it could not run.
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 
@@ -67,21 +67,38 @@ function proseOf(bodyLines) {
     return prose.join("\n");
 }
 
-// The part of a pull-request body the cap applies to. Left out: the template's hidden comments,
-// which nobody reads on the page, and the "## Review record" section (issue #344), which is five
-// fixed lines of counts and not prose.
+// The review record (issue #344): five fixed lines of counts, not prose. review-tier.js reads the
+// heading the same way.
+const RECORD_LINES = ["Tier:", "Checker:", "Refuter:", "Acceptance criteria", "Left open:"];
+const RECORD_HEADING = /^#{2,3} +review record\s*$/i;
+const RECORD_LINE_WORDS = 25;
+
+// The part of a pull-request body the cap applies to. Left out: the hidden comments, which nobody
+// reads on the page, and the record's heading and its five lines, up to 25 words each. Anything else
+// under that heading counts, so the heading cannot hide prose (#347).
 function bodyProse(body) {
     const prose = [];
     let inRecord = false;
+    const free = new Set(RECORD_LINES);
     for (const line of body.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/)) {
-        if (/^## /.test(line)) inRecord = /^## Review record\s*$/.test(line);
-        if (!inRecord) prose.push(line);
+        if (/^#{1,3} /.test(line)) {
+            inRecord = RECORD_HEADING.test(line);
+            if (inRecord) continue;
+        }
+        const label = inRecord ? [...free].find((l) => line.startsWith(`- ${l}`)) : undefined;
+        if (label) {
+            free.delete(label);
+            prose.push(line.split(/\s+/).filter(Boolean).slice(RECORD_LINE_WORDS).join(" "));
+        } else {
+            prose.push(line);
+        }
     }
     return prose.join("\n");
 }
 
 function main() {
     const out = [];
+    let over = false;
     const lines = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
     const added = addedLineNumbers();
     const entries = unreleasedEntries(lines);
@@ -91,7 +108,10 @@ function main() {
     out.push(`Checked ${touched.length} new or changed changelog entr${touched.length === 1 ? "y" : "ies"}.`);
     for (const entry of touched) {
         const words = countWords(proseOf(entry.body));
-        if (words > CHANGELOG_CAP) out.push(`- Changelog entry "${entry.title}": ${words} words, cap ${CHANGELOG_CAP}.`);
+        if (words > CHANGELOG_CAP) {
+            over = true;
+            out.push(`- **Changelog entry "${entry.title}": ${words} words, cap ${CHANGELOG_CAP}.**`);
+        }
     }
 
     if (outside.length > 0) {
@@ -102,17 +122,20 @@ function main() {
         out.push("No pull-request body was supplied, so its length was not checked.");
     } else {
         const words = countWords(bodyProse(process.env.PR_BODY));
+        if (words > PR_BODY_CAP) over = true;
         out.push(
             words > PR_BODY_CAP
-                ? `- Pull-request body: ${words} words, cap ${PR_BODY_CAP}. Anything longer goes on the issue.`
+                ? `- **Pull-request body: ${words} words, cap ${PR_BODY_CAP}.** Anything longer goes on the issue. Editing the description runs this check again.`
                 : `Pull-request body: ${words} words (cap ${PR_BODY_CAP}).`
         );
     }
     console.log(out.join("\n"));
+    return over ? 1 : 0;
 }
 
 try {
-    main();
+    process.exitCode = main();
 } catch (error) {
     console.log(`TOOL DID NOT RUN: ${error.message}`);
+    process.exitCode = 2;
 }

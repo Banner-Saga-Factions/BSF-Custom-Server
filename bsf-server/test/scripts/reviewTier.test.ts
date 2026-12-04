@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "child_process";
-import { resolve } from "path";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join, resolve } from "path";
 
 // Runs the real script the way CI and the review skill do, but with the changed files named
 // directly instead of read from git. The list it sorts by is .github/review-tiers.json.
@@ -52,8 +54,14 @@ describe("the review tier a set of changed files lands in", () => {
         ["database query code", ["bsf-server/src/db/account.ts"], "1"],
         ["a guide that is loaded into every session", ["bsf-server/CLAUDE.md"], "1"],
         ["the review skill itself", [".claude/skills/bsf-review/SKILL.md"], "1"],
-        ["the tier list itself", [".github/review-tiers.json"], "1"],
-        ["a CI workflow", [".github/workflows/ci.yml"], "1"],
+        ["the tier list itself", [".github/review-tiers.json"], "2"],
+        ["the script that sorts by it", ["bsf-server/scripts/review-tier.js"], "2"],
+        ["a CI workflow", [".github/workflows/ci.yml"], "2"],
+        ["the commit script", ["bsf-server/scripts/verify-and-commit.ps1"], "2"],
+        ["which commands ask first, at the top", [".claude/settings.json"], "2"],
+        ["which commands ask first, in the server folder", ["bsf-server/.claude/settings.json"], "2"],
+        ["a settings file someone keeps for themselves", [".claude/settings.local.json"], "1"],
+        ["the pull-request template, which holds the record's heading", [".github/pull_request_template.md"], "1"],
         ["the changelog alone", ["bsf-server/CHANGELOG.md"], "0"],
         ["documents only", ["bsf-server/docs/idea-triage.md", "README.md"], "0"],
         ["a README inside a risky folder", ["bsf-server/src/services/battle/README.md"], "0"],
@@ -83,12 +91,26 @@ describe("the review record in a pull-request description", () => {
     });
 
     it("is reported missing on a tier-2 change that has none", () => {
-        expect(runWithBody("## Summary\nText.", risky)).toMatch(/\*\*No review record\.\*\*/);
+        expect(runWithBody("## Summary\nText.", risky)).toMatch(
+            /\*\*No review record, so this tier-2 pull request fails\.\*\*/
+        );
+    });
+
+    it("tells a description that never saw the template what to add, heading and all", () => {
+        // `gh pr create --body`, `--fill` and /ship all skip the template.
+        const out = runWithBody("Fixes the queue count.", risky);
+        expect(out).toMatch(/`## Review record`/);
+        expect(out).toMatch(/`- Tier:`, `- Checker:`, `- Refuter:`, `- Acceptance criteria`, `- Left open:`/);
+    });
+
+    it("is found under a ### heading or in other capitals", () => {
+        const body = ["### review Record", ...record.slice(1)].join("\n");
+        expect(runWithBody(body, risky)).toMatch(/Review record: found/);
     });
 
     it("is not found in an untouched template, whose example sits inside a comment", () => {
         const untouched = ["## Review record", "", "<!--", ...record.slice(1), "-->", "", "## Dependencies"].join("\n");
-        expect(runWithBody(untouched, risky)).toMatch(/\*\*No review record\.\*\*/);
+        expect(runWithBody(untouched, risky)).toMatch(/\*\*No review record/);
     });
 
     it("names the lines that are missing from a partial one", () => {
@@ -99,7 +121,7 @@ describe("the review record in a pull-request description", () => {
 
     it("does not count lines that sit under a different heading", () => {
         const elsewhere = ["## Summary", ...record.slice(1), "", "## Review record", ""].join("\n");
-        expect(runWithBody(elsewhere, risky)).toMatch(/\*\*No review record\.\*\*/);
+        expect(runWithBody(elsewhere, risky)).toMatch(/\*\*No review record/);
     });
 
     it("is not demanded below tier 2", () => {
@@ -110,5 +132,35 @@ describe("the review record in a pull-request description", () => {
 
     it("is not mentioned when no description was supplied", () => {
         expect(run(risky)).not.toMatch(/[Rr]eview record/);
+    });
+});
+
+// The workflow fails a tier-2 pull request by reading these two answers, so they are tested as written.
+describe("the answer the workflow reads", () => {
+    const answers = (body: string | undefined, ...files: string[]) => {
+        const folder = mkdtempSync(join(tmpdir(), "review-tier-"));
+        const file = join(folder, "output");
+        writeFileSync(file, "");
+        try {
+            execFileSync(process.execPath, [script, "--files", ...files], {
+                encoding: "utf8",
+                env: { ...surroundings(body), GITHUB_OUTPUT: file },
+            });
+            return readFileSync(file, "utf8");
+        } finally {
+            rmSync(folder, { recursive: true, force: true });
+        }
+    };
+
+    it.each([
+        ["a full record", record.join("\n"), "record=complete"],
+        ["three of the five lines", record.slice(0, 3).join("\n"), "record=incomplete"],
+        ["no record", "## Summary\nText.", "record=none"],
+    ])("gives the tier and the record's state for %s", (_name, body, state) => {
+        expect(answers(body, risky)).toBe(`tier=2\n${state}\n`);
+    });
+
+    it("gives only the tier when no description was supplied", () => {
+        expect(answers(undefined, risky)).toBe("tier=2\n");
     });
 });

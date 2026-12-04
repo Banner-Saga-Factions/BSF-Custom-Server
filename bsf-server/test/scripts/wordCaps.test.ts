@@ -1,21 +1,31 @@
 import { describe, it, expect } from "vitest";
-import { execFileSync } from "child_process";
+import { spawnSync } from "child_process";
 import { resolve } from "path";
 
 // Runs the real script with a pull-request description supplied, comparing HEAD with itself so the
 // changelog half has nothing to report. Only the description's word count is under test here.
 const script = resolve(__dirname, "../../scripts/check-word-caps.js");
 const serverFolder = resolve(__dirname, "../..");
-const bodyLine = (body: string) => {
-    const out = execFileSync(process.execPath, [script, "HEAD"], {
+const check = (body: string) => {
+    const run = spawnSync(process.execPath, [script, "HEAD"], {
         encoding: "utf8",
         cwd: serverFolder,
         env: { ...process.env, PR_BODY: body },
     });
-    return out.split("\n").find((line) => line.includes("Pull-request body")) ?? out;
+    const line = run.stdout.split("\n").find((l) => l.includes("Pull-request body")) ?? run.stdout;
+    return { line, status: run.status };
 };
+const bodyLine = (body: string) => check(body).line;
 
 const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
+const record = [
+    "## Review record",
+    "- Tier: 2 by path (services/auth), rounds: 2",
+    "- Checker: 7 findings, 5 fixed, 2 dismissed",
+    "- Refuter: 9 claims, 2 refuted, 7 survived, 0 unresolved",
+    "- Acceptance criteria (#246): 4 of 4 met",
+    "- Left open: none",
+];
 
 describe("the word count of a pull-request description", () => {
     it("counts ordinary prose", () => {
@@ -26,19 +36,50 @@ describe("the word count of a pull-request description", () => {
         expect(bodyLine(`## Summary\n<!--\n${words(300)}\n-->\n${words(40)}`)).toMatch(/: 42 words/);
     });
 
-    it("leaves out the review record, and resumes at the next heading", () => {
-        const body = [
-            "## Summary",
-            words(40),
-            "## Review record",
-            `- Tier: ${words(300)}`,
-            "## Dependencies",
-            words(5),
-        ];
+    it("leaves out the review record's heading and five lines, and resumes at the next heading", () => {
+        const body = ["## Summary", words(40), ...record, "## Dependencies", words(5)];
         expect(bodyLine(body.join("\r\n"))).toMatch(/: 49 words/);
     });
 
-    it("still flags a description whose prose is over the cap", () => {
-        expect(bodyLine(`## Summary\n${words(260)}`)).toMatch(/262 words, cap 250/);
+    it("counts anything else written under the review record's heading", () => {
+        const body = ["## Summary", words(40), ...record, words(300)];
+        expect(bodyLine(body.join("\n"))).toMatch(/342 words, cap 250/);
+    });
+
+    it("counts a record line's words past the 25th", () => {
+        const body = ["## Review record", `- Tier: ${words(123)}`];
+        expect(bodyLine(body.join("\n"))).toMatch(/: 100 words/);
+    });
+
+    it("frees each of the five lines once, so repeating one does not hide prose", () => {
+        const body = ["## Review record", ...Array.from({ length: 10 }, () => `- Tier: ${words(20)}`)];
+        expect(bodyLine(body.join("\n"))).toMatch(/: 198 words/);
+    });
+
+    it("reads a ### heading and other capitals as the record too", () => {
+        const body = ["### review Record", ...record.slice(1)];
+        expect(bodyLine(body.join("\n"))).toMatch(/: 0 words/);
+    });
+});
+
+describe("whether the check fails", () => {
+    it("fails a description over the cap", () => {
+        const { line, status } = check(`## Summary\n${words(260)}`);
+        expect(line).toMatch(/262 words, cap 250/);
+        expect(status).toBe(1);
+    });
+
+    it("passes a description at the cap", () => {
+        expect(check(`## Summary\n${words(248)}`).status).toBe(0);
+    });
+
+    it("fails, saying it did not run, when it cannot compare with the base", () => {
+        const run = spawnSync(process.execPath, [script, "no-such-branch"], {
+            encoding: "utf8",
+            cwd: serverFolder,
+            env: { ...process.env, PR_BODY: "Short." },
+        });
+        expect(run.stdout).toMatch(/TOOL DID NOT RUN/);
+        expect(run.status).toBe(2);
     });
 });

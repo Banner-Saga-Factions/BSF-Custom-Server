@@ -1,6 +1,7 @@
-// Report-only code checks (issue #343). Every rule is a warning: nothing here blocks a commit or a
-// pull request until wave 7 (#347) decides which ones earned trust. Thresholds come from the W1 audit
-// on issue #341. Layout is Prettier's job (`yarn format:check`), type problems are tsc's.
+// Code checks (issues #343, #347). Every rule is a warning, so a commit is never stopped; a pull
+// request fails only when it raises a rule's count above the base branch's (quality-report.yml).
+// Thresholds come from the W1 audit on issue #341. Layout is Prettier's job (`yarn format:check`),
+// type problems are tsc's.
 //
 // Parser only, no type-aware rules: they would need a full TypeScript program per run and the
 // commit-time check has to stay fast.

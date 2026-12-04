@@ -6,9 +6,13 @@
 # bsf-server/scripts/review-tier.js, and what each tier means is in
 # .claude/skills/bsf-review/SKILL.md.
 #
-# NOTHING HERE CAN FAIL A PULL REQUEST. The job writes the tier to its summary page, sets one of the
-# labels tier-0 / tier-1 / tier-2, and says whether the description carries a review record. Wave 7
-# (#347) decides whether a tier-2 pull request without a record should block.
+# The job writes the tier to its summary page, sets one of the labels tier-0 / tier-1 / tier-2, and
+# says whether the description carries a review record. It FAILS a tier-2 pull request whose record
+# is missing or incomplete (#347); editing the description runs it again.
+#
+# THE BASE BRANCH DECIDES THE TIER. The sorting script and the path list are read as the base branch
+# has them, so a pull request that edits either one is still sorted by the old copies (#347). This
+# file itself runs as the pull request has it, which is why .github/workflows/** is on the tier-2 list.
 #
 # THE LABEL IS WHAT THE PATHS SAY. A person may lower a tier and says so in the review record; this
 # job does not read that, so the label and the record can differ on purpose.
@@ -54,6 +58,8 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          # Only the working files change; the changed-file list still comes from the commits.
+          git checkout "origin/$BASE_REF" -- .github/review-tiers.json bsf-server/scripts/review-tier.js
           {
             echo "### Review tier"
             node bsf-server/scripts/review-tier.js "origin/$BASE_REF"
@@ -99,3 +105,28 @@ jobs:
             echo
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit 0
+
+      # The only step that can fail. The sorting step above already said what is missing and how to add it.
+      - name: Fail a tier-2 pull request with no complete review record
+        env:
+          TIER: ${{ steps.sort.outputs.tier }}
+          RECORD: ${{ steps.sort.outputs.record }}
+        run: |
+          case "$TIER" in
+            0 | 1) exit 0 ;;
+            2) ;;
+            *)
+              echo "**TOOL DID NOT RUN** (no tier was worked out), so this fails." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+          esac
+          case "$RECORD" in
+            complete) exit 0 ;;
+            none | incomplete)
+              echo "Tier 2 with a review record that is $RECORD: this fails until the description carries all five lines." | tee -a "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "**TOOL DID NOT RUN** (the sorting script gave no answer about the record), so this fails." | tee -a "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac
+          exit 1

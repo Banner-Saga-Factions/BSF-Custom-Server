@@ -28,9 +28,20 @@
                 "bsf-server/docker-compose.yml",
                 "bsf-server/Caddyfile"
             ]
+        },
+        {
+            "why": "how changes are checked: CI, the review tiers, the commit script and which commands ask first",
+            "paths": [
+                ".github/workflows/**",
+                ".github/review-tiers.json",
+                "bsf-server/scripts/review-tier.js",
+                "bsf-server/scripts/verify-and-commit.ps1",
+                ".claude/settings.json",
+                "bsf-server/.claude/settings.json"
+            ]
         }
     ],
     "tier2Except": ["**/*.test.ts", "**/README.md"],
     "tier0": ["**/*.md"],
-    "tier0Except": ["**/CLAUDE.md", "**/.claude/**"]
+    "tier0Except": ["**/CLAUDE.md", "**/.claude/**", ".github/pull_request_template.md"]
 }
