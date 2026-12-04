@@ -124,6 +124,11 @@ describe("the review record in a pull-request description", () => {
         expect(runWithBody(hidden, risky)).toMatch(/\*\*No review record/);
     });
 
+    it("is not found after an unclosed comment, even with a stray ``` before and after it", () => {
+        const hidden = ["intro ```", "<!--", ...record, "```"].join("\n");
+        expect(runWithBody(hidden, risky)).toMatch(/\*\*No review record/);
+    });
+
     it("is found when the description shows comment marks as `code`", () => {
         const body = ["## Summary", "Drops `<!--` comments.", ...record, "Ends at `-->`."].join("\n");
         expect(runWithBody(body, risky)).toMatch(/Review record: found/);

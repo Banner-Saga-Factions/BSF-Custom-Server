@@ -321,7 +321,7 @@ A PR template (`.github/pull_request_template.md`) pre-fills these as
 checkboxes when you open a PR — tick each box honestly. It also asks for
 acceptance criteria (how we know the change is done; point at the issue if
 they are written there) and leaves a place for a review record. A tier-2 PR
-fails without one.
+fails without all five lines.
 
 ### Linking PRs to issues (closing keywords)
 

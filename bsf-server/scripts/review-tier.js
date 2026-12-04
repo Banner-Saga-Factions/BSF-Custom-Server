@@ -94,12 +94,12 @@ const RECORD_LINES = ["Tier:", "Checker:", "Refuter:", "Acceptance criteria", "L
 const RECORD_HEADING = /^#{2,3} +review record\s*$/i;
 
 // Drops what GitHub hides: an HTML comment, and everything after a line that opens one and never
-// closes it. Comment marks inside `code` or a ``` fence show on the page as text, so they stay.
+// closes it. Comment marks inside `code` or a ``` or ~~~ fence show on the page as text, so they stay.
 // Copied, not shared, from check-word-caps.js: CI runs the base branch's copy of this file alone, so
 // it must not load another file the pull request could change.
 const stripHidden = (body) =>
     body.replace(
-        /(```[\s\S]*?```|`[^`\n]*`)|<!--[\s\S]*?-->|(?:^|\n) {0,3}<!--(?![\s\S]*-->)[\s\S]*$/g,
+        /((?:^|\n) {0,3}(`{3,}|~{3,})[\s\S]*?(?:\n {0,3}\2|$)|``[^\n]*?``|`[^`\n]+`)|<!--[\s\S]*?-->|(?:^|\n) {0,3}<!--(?![\s\S]*-->)[\s\S]*$/g,
         (match, code) => code ?? ""
     );
 

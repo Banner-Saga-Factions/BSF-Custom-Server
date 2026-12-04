@@ -69,11 +69,11 @@ function proseOf(bodyLines) {
 }
 
 // Drops what GitHub hides: an HTML comment, and everything after a line that opens one and never
-// closes it. Comment marks inside `code` or a ``` fence show on the page as text, so they stay.
+// closes it. Comment marks inside `code` or a ``` or ~~~ fence show on the page as text, so they stay.
 // The same function is copied in check-pr-size.js and review-tier.js (that file says why).
 const stripHidden = (body) =>
     body.replace(
-        /(```[\s\S]*?```|`[^`\n]*`)|<!--[\s\S]*?-->|(?:^|\n) {0,3}<!--(?![\s\S]*-->)[\s\S]*$/g,
+        /((?:^|\n) {0,3}(`{3,}|~{3,})[\s\S]*?(?:\n {0,3}\2|$)|``[^\n]*?``|`[^`\n]+`)|<!--[\s\S]*?-->|(?:^|\n) {0,3}<!--(?![\s\S]*-->)[\s\S]*$/g,
         (match, code) => code ?? ""
     );
 

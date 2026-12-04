@@ -3,8 +3,8 @@
 // The alarm: more than 12 changed files or 400 changed lines, counted over the whole repository with
 // yarn.lock files left out (one added package rewrites a thousand lines of one).
 // The reason: a line of the description, outside hidden comments, that starts "Over the size alarm"
-// (bold, a heading, a list item or plain) and goes on for at least five more words. Big is allowed;
-// unexplained is not.
+// (bold, a heading, a list, numbered or task item, or plain) and goes on for at least five more
+// words. Big is allowed; unexplained is not.
 //
 // Usage: node scripts/check-pr-size.js [base-ref]          (base-ref defaults to origin/main)
 //        node scripts/check-pr-size.js --counts FILES LINES (for tests: skips git)
@@ -33,11 +33,11 @@ function counts(base) {
 }
 
 // Drops what GitHub hides: an HTML comment, and everything after a line that opens one and never
-// closes it. Comment marks inside `code` or a ``` fence show on the page as text, so they stay.
+// closes it. Comment marks inside `code` or a ``` or ~~~ fence show on the page as text, so they stay.
 // The same function is copied in check-word-caps.js and review-tier.js (that file says why).
 const stripHidden = (body) =>
     body.replace(
-        /(```[\s\S]*?```|`[^`\n]*`)|<!--[\s\S]*?-->|(?:^|\n) {0,3}<!--(?![\s\S]*-->)[\s\S]*$/g,
+        /((?:^|\n) {0,3}(`{3,}|~{3,})[\s\S]*?(?:\n {0,3}\2|$)|``[^\n]*?``|`[^`\n]+`)|<!--[\s\S]*?-->|(?:^|\n) {0,3}<!--(?![\s\S]*-->)[\s\S]*$/g,
         (match, code) => code ?? ""
     );
 
@@ -45,7 +45,7 @@ function hasReason(body) {
     return stripHidden(body)
         .split(/\r?\n/)
         .some((line) => {
-            const match = /^[\s>*_#-]*(?:\d+[.)]\s*)?over the size alarm\b(.*)$/i.exec(line);
+            const match = /^[\s>*_#+-]*(?:\d+[.)]\s*)?(?:\[[ x]\]\s*)?[*_]*over the size alarm(?![a-z0-9])(.*)$/i.exec(line);
             if (!match) return false;
             const words = match[1].split(/\s+/).filter((w) => /[a-z]/i.test(w));
             return words.length >= REASON_WORDS;

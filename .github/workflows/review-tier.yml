@@ -1,8 +1,8 @@
 # Sorts each pull request into a review tier and labels it (issue #344).
 #
 # The tier says how deep a review the change needs: tier 2 touches sign-in, battles, the addresses
-# the game calls, stored data, deployment or how changes are checked, and gets the full review; tier 0 is documents only;
-# everything else is tier 1. The paths are in .github/review-tiers.json, the sorting is
+# the game calls, stored data, deployment or how changes are checked, and gets the full review;
+# tier 0 is documents only; everything else is tier 1. The paths are in .github/review-tiers.json, the sorting is
 # bsf-server/scripts/review-tier.js, and what each tier means is in
 # .claude/skills/bsf-review/SKILL.md.
 #

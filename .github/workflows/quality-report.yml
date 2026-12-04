@@ -8,7 +8,7 @@
 # "report" never fails: knip (unused files and packages) and jscpd (copied blocks) only report,
 # because in that sample knip found one real problem and jscpd none: too few to judge them by. Its
 # setup steps may fail too, so a package-registry outage is not a red mark on a job that only
-# reports. Only its ten-minute time limit can still turn it red.
+# reports.
 #
 # A CHECK THAT CRASHED MUST NOT LOOK LIKE A CHECK THAT FOUND NOTHING. In "report" a crashed tool
 # says "TOOL DID NOT RUN"; in "gate" it says so and fails.

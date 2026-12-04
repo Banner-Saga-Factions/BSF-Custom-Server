@@ -1,14 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { spawnSync } from "child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
-import { tmpdir } from "os";
+import { mkdirSync, writeFileSync } from "fs";
 import { join, resolve } from "path";
+import { cleanEnv, throwawayRepo } from "./throwawayRepo";
 
 // Runs the real script with the counts named directly, so only the alarm and the reason are tested.
 const script = resolve(__dirname, "../../scripts/check-pr-size.js");
 const check = (files: number, lines: number, body?: string) => {
-    const env = { ...process.env };
-    delete env.PR_BODY;
+    const env = cleanEnv();
     if (body !== undefined) env.PR_BODY = body;
     const run = spawnSync(process.execPath, [script, "--counts", String(files), String(lines)], {
         encoding: "utf8",
@@ -45,6 +44,9 @@ describe("the size alarm", () => {
         ["five words", "Over the size alarm: one route and its tests.", 0],
         ["a heading", "## Over the size alarm: one route and its tests", 0],
         ["a numbered line", "1. Over the size alarm: one route and its tests", 0],
+        ["bold after a number", "1. **Over the size alarm:** one route and its tests", 0],
+        ["a task-list item", "- [ ] Over the size alarm: one route and its tests", 0],
+        ["underscore bold", "__Over the size alarm__: one route and its tests", 0],
         ["a longer word that only starts the same", "Over the size alarmingly big, one route and tests", 1],
     ])("with a reason of %s", (_name, body, status) => {
         expect(check(17, 722, body).status).toBe(status);
@@ -70,29 +72,27 @@ describe("the size alarm", () => {
     });
 
     it("counts files and lines over the whole repository, leaving out every yarn.lock", () => {
-        // A throwaway repository, run from a subfolder as CI runs it from bsf-server.
-        const repo = mkdtempSync(join(tmpdir(), "pr-size-"));
-        const git = (...args: string[]) =>
-            spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo });
-        mkdirSync(join(repo, "server"));
-        writeFileSync(join(repo, "README.md"), "start\n");
-        git("init", "-q");
-        git("add", ".");
-        git("commit", "-qm", "base");
-        const lock = Array.from({ length: 500 }, (_, i) => `line ${i}`).join("\n");
-        writeFileSync(join(repo, "yarn.lock"), lock);
-        writeFileSync(join(repo, "server", "yarn.lock"), lock);
-        writeFileSync(join(repo, "server", "a.js"), "one\ntwo\n");
-        writeFileSync(join(repo, "README.md"), "start\nmore\n");
-        git("add", ".");
-        git("commit", "-qm", "change");
-        const env = { ...process.env };
-        delete env.PR_BODY;
-        const cwd = join(repo, "server");
-        const run = spawnSync(process.execPath, [script, "HEAD~1"], { encoding: "utf8", cwd, env });
-        rmSync(repo, { recursive: true, force: true });
-        expect(run.stdout).toMatch(/^2 files changed, 3 lines added or removed/);
-        expect(run.status).toBe(0);
+        // Run from a subfolder, as CI runs it from bsf-server.
+        const repo = throwawayRepo("pr-size-");
+        try {
+            mkdirSync(join(repo.dir, "server"));
+            writeFileSync(join(repo.dir, "README.md"), "start\n");
+            repo.git("init", "-q");
+            repo.git("add", ".");
+            repo.git("commit", "-qm", "base");
+            const lock = Array.from({ length: 500 }, (_, i) => `line ${i}`).join("\n");
+            writeFileSync(join(repo.dir, "yarn.lock"), lock);
+            writeFileSync(join(repo.dir, "server", "yarn.lock"), lock);
+            writeFileSync(join(repo.dir, "server", "a.js"), "one\ntwo\n");
+            writeFileSync(join(repo.dir, "README.md"), "start\nmore\n");
+            repo.git("add", ".");
+            repo.git("commit", "-qm", "change");
+            const run = repo.runScript(script, ["HEAD~1"], join(repo.dir, "server"));
+            expect(run.stdout).toMatch(/^2 files changed, 3 lines added or removed/);
+            expect(run.status).toBe(0);
+        } finally {
+            repo.remove();
+        }
     });
 
     it("fails, saying it did not run, when it cannot compare with the base", () => {
