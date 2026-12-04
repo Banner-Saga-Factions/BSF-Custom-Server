@@ -33,7 +33,7 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 | `POST /services/account/tutorial/:session_key` | `tbs/srv/web/svc/account/tutorial/AccountTutorialSvc.java` | shipped 2026-05-21 (M3a) |
 
 > **Rules read 2026-11-16** for both routes and for `AccountInit`:
-> [`audits/2026-11-original-rules-roster.md`](./audits/2026-11-original-rules-roster.md). The note
+> [`audits/2026-11-original-rules-roster.md`](./audits/2026-11-original-rules-roster.md). The new-account note
 > below covers the roster, the party and the renown only. `AccountInit` also stamped each starting
 > unit's start date, gave back missing starting units at sign-in and kept the daily streak, and we
 > do none of those; the record says where each went.

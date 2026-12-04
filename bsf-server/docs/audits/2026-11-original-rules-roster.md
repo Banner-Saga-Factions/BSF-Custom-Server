@@ -24,15 +24,15 @@ Java paths are under `%USERPROFILE%\Code\bsf-refs\server-2013-java\src\main\java
 | Findings from the game's side, the docs and our own data | 4 more (C4, C5, C9, C10) |
 | Refuted by the second reviewer | none of the ten; C6 was corrected |
 
-Two rows stand for a group: promotion's eleven rules are one line, and "the rest" of the colour
-route is one line.
+The numbers above count rules, not table lines: many lines below merge several rules (promotion's
+eleven are one line), so the count cannot be re-made by counting lines. The C-numbers are findings, not rows.
 
 ## Findings
 
 | # | What differs | Evidence | History | Where it went |
 |---|---|---|---|---|
-| C1 | **Days in service is wrong for every unit.** The original stamped the date at hire and when it created the account. Ours never sets it. A hired unit keeps the hire template's `0`, which the game shows as about 20,700 days after the next sign-in; a starting unit keeps a fixed 2015 date, about 4,250 days. A new hire looks right until then, because the game stamps its own copy. | `web/svc/roster/unit/hire/UnitHireSvc.java:67`, `web/svc/account/info/AccountInit.java:76`; ours: the hire handler in `src/services/roster.ts` copies the template, `data/acc.json`; decompile `GuiBio.as` → `setupBio` | Never built | Answers the question in [#332](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/332) |
-| C2 | **A unit's Battles count never goes up.** The original added one to each unit after a battle that ended without a surrender. Ours never writes it. | `battle/BattleMonitor.java:820-827` → `data/EntityDef.java:530`; ours: nothing writes `BATTLES`; decompile `GuiBio.as` → `battlesCount` | Never built | #416 |
+| C1 | **Days in service is wrong for every unit.** The original stamped the date at hire and when it created the account. Ours never sets it. A hired unit keeps the hire template's `0`, which the game shows as about 20,800 days after the next sign-in; a starting unit keeps a fixed 2015 date, about 4,250 days. A new hire looks right until then, because the game stamps its own copy. | `web/svc/roster/unit/hire/UnitHireSvc.java:67`, `web/svc/account/info/AccountInit.java:76`; ours: the hire handler in `src/services/roster.ts` copies the template, `data/acc.json`; decompile `GuiBio.as` → `setupBio` | Never built | Answers the question in [#332](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/332) |
+| C2 | **A unit's Battles count never goes up.** The original added one to each unit after a finished battle the player did not surrender. Ours never writes it. | `battle/BattleMonitor.java:820-827` → `data/EntityDef.java:530`; ours: nothing writes `BATTLES`; decompile `GuiBio.as` → `battlesCount` | Never built | #416 |
 | C3 | **The game is told a daily streak of 1 and a bonus of 1 at every sign-in, and neither is real.** The streak comes from a column nothing updates; the bonus is a fixed 1; no bonus is paid. The game's code shows a "Days Logged In / Bonus Renown Remaining" pop-up from these two numbers, except during the tutorial. Not yet seen on screen. | ours `src/services/account.ts` → the `/info` reply; decompile `game/cfg/GameConfig.as:872-903` → `checkLoginStreakAlert`; original `db/models/UserData.java:799-827` | Bonus fixed at 1 since `e3720cb` (2026-04-19); streak never built | #417 |
 | C4 | **The stat-reset route has no original and nothing in the shipped game sends it.** The 2013 stat handler has one route, purchase. The game has a function that would send a reset, and nothing calls it. Our route copies a hire template's numbers over the unit's, which is not a rule the original had, and six of the seven starting units' classes have no template, so they get `404`. | `web/svc/roster/unit/stats/UnitStatsSvc.java`; decompile `FactionsLegend.as` → `setStatsToMinimum`; ours `/unit/stats/reset` | Added `cdc9d3e` (2026-05-09) for #58, whose text says the game calls it | #418 |
 | C5 | **Six hire templates carry an ability number of 0, outside their class's 1 to 3,** and a hire stores it. The original corrected its templates at start-up. Nothing looks wrong on screen, because the game corrects the number when it loads the unit; the cost is a database that disagrees with the rules, and new such rows after #409's one-time repair. The same six cost 0 in the file where #62 plans 25 and 100. | `data/acc.json` (`skystriker_base`, `provoker_base`, `warleader_base`, `axemaster_base`, `warhawk_base`, `strongarm_base`); `data/PurchasableUnitData.java:28-36` → `data/EntityDef.java:143-163,202-258` | Templates added `4c7c8b0` (2026-05-09) | Comment on [#409](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/409) |
@@ -58,14 +58,14 @@ optional.
 | (not sent) `server_time` | optional | passes |
 
 A unit may carry `id` and `entityClass` (required) and `name`, `stats`, `autoLevel`, `class`,
-`start_date`, `appearance_acquires`, `appearance_index` (optional). Ours carry no other key. A
+`start_date`, `appearance_acquires`, `appearance_index` (optional). Ours carry only these. A
 stat whose name the game does not know also fails the unit. A hire template needs `def`, `limit`
-and `cost`. #190's last step, a test that keeps the shape honest, is still open.
+and `cost`. #190's last step, a test that keeps the shape honest, was still open on 2026-11-16.
 
 ## Smaller differences, written down and not filed
 
 - **Too little renown answers `402` where the original said `400`.** The game counts `401` and
-  above towards its network-trouble notice (decompile `HttpCommunicator.as:43`).
+  above towards its network-trouble notice (decompile `HttpCommunicator.as:53`).
 - **Names must be 1 to 32 characters;** the original accepted anything. The game's own field
   limit was not read.
 - **Rename:** the original charged 10 renown even for a unit that did not exist; ours refuses.
@@ -146,7 +146,7 @@ and `cost`. #190's last step, a test that keeps the shape honest, is still open.
 |---|---|
 | #95, #99, #118, #306, #307 | Guarded: a test names it |
 | #119, #304, #305, #317, #388 | Guarded: a comment on a test in `test/routes/roster.test.ts` names it |
-| #313 | Closed as not needed, and that holds: the game's stat price list is still all zeros |
+| #313 | Closed as not needed on 2026-11-16, and that holds: the game's stat price list is still all zeros |
 
 ## The attempt to disprove
 
