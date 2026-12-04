@@ -3,8 +3,8 @@
 ## Co-Authored-By: Claude <noreply@anthropic.com>
 
 **What this is.** A route can match the original server's address and reply and still be missing
-a rule the original ran one call further down. Issue #409 was that: promotion answered correctly
-for six months while never correcting the unit's numbers, because every earlier comparison stopped
+a rule the original ran one call further down. Issue #409 was that: promotion's address and reply
+matched for six months while it never correcting the unit's numbers, because every earlier comparison stopped
 at the route handler. This review reads the original's rules below each route we ship, one area at
 a time. It finds and files; it changes no server code. The parent issue is
 [#415](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/415).

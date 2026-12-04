@@ -287,7 +287,7 @@ honest doubt was real; it was just about a different thing than the retraction c
 
 Promotion was written on 2026-04-26 and marked "shipped" by 2026-05-17. Its address and
 its reply matched the 2013 server's. The rule that corrected a promoted unit's numbers sat one
-call below the original's handler, and ours never had it until 2026-11-14 (`c04b863`). Units
+call below the original's handler, and ours never had it until 2026-11-14 (`c04b863`, `c5ab26a`). Units
 promoted before then are #409.
 
 **Four earlier comparisons had each looked at one surface, and none read below the handlers:**
