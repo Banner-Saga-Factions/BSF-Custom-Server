@@ -264,6 +264,7 @@ describe("POST /login/discord/start (Continue)", () => {
         const h = await newHandoff();
         const page = await request(app).get(`/login/discord/?code=${h.code}`);
         const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        expect(confirm).toMatch(/^[a-f0-9]{32}$/);
         vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 1000);
         const res = await request(app)
             .post("/login/discord/start")
@@ -277,6 +278,7 @@ describe("POST /login/discord/start (Continue)", () => {
         const h = await newHandoff();
         const page = await request(app).get(`/login/discord/?code=${h.code}`);
         const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        expect(confirm).toMatch(/^[a-f0-9]{32}$/);
         const res = await request(app)
             .post("/login/discord/start")
             .type("form")
