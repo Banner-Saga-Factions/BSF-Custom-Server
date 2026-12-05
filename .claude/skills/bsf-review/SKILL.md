@@ -144,6 +144,6 @@ CI also sets a `tier-0`, `tier-1` or `tier-2` label on the pull request from the
 
 ## 7. Before the pull request opens
 
-- **Count the body's words:** `node -e "console.log(require('fs').readFileSync(process.argv[1],'utf8').split(/\s+/).filter(Boolean).length)" <file>`. CI fails a pull-request body over 250 words and a changelog entry over 120; anything longer goes on the issue. Hidden comments and the record's five lines (up to 25 words each) do not count, so count the body without them.
+- **Count the body's words with CI's own counter**, in `bsf-server`: `PR_BODY="$(cat <file>)" node scripts/check-word-caps.js origin/main` (Git Bash). It prints the pull-request body's count and checks the changelog entries too. CI fails a body over 250 words and a changelog entry over 120; anything longer goes on the issue. A plain word count disagrees with CI's: #439 counted 259 by hand and 281 in CI.
 - **Route the third kind of finding** — what the review taught that is not a code change — using the table in `bsf-server/CLAUDE.md` under *Code Review*.
 - Push and open the pull request only after the user's `y`.
