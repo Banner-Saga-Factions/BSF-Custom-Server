@@ -113,6 +113,12 @@ export default { ...base, test: { ...base.test, execArgv: [] } };
 
 *Technical:* the verbose reporter names each finished test, so comparing a crashed run's per-file counts with a clean run's shows which file the dead worker was in.
 
+### Tests that make their own git repository
+
+Two tests of the pull-request check scripts build a small git repository in the temp folder and commit to it. A plain `git commit` here first runs the commit hook (a step git runs before every commit), which builds the server and runs every test. In a worktree (a second checkout folder), git hands that hook two settings, `GIT_DIR` and `GIT_INDEX_FILE`, holding full paths to the real repository. A test that passes them on to its own `git` commands commits into the real branch instead of the throwaway one. In a main checkout git passes only `GIT_INDEX_FILE`, as a relative path, which is why this stayed hidden.
+
+The #347 review found it on 2026-12-04 by running those tests with a worktree's settings: the branch gained stray commits. `test/scripts/throwawayRepo.ts` now gives such tests an environment with every `GIT_*` setting left out, turns commit signing and hooks off, and stops the test with git's own message if a setup command fails. Use it for any new test of this kind.
+
 ### Manual Testing
 
 > **Path note for contributors:** Commands in this section use `$env:USERPROFILE\Code\BSF\bsf-server` as the server root. If you cloned elsewhere, replace that part with your actual path (e.g. `C:\Users\yourname\projects\bsf-server`).

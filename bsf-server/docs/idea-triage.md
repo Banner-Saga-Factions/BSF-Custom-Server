@@ -879,6 +879,31 @@ the gap there is closed for commands Claude types. Whoever builds the everyday v
 commands take a flag that writes or runs things. *The overnight half is measured (2026-11-27); the
 everyday half is not.*
 
+### Three limits the review of #347 left in the blocking checks
+
+**Verdict: all three dismissed by the owner on 2026-12-04, as known limits.** Re-open one if it is
+ever seen on a real pull request. *Measured: each was shown with a made-up description or change
+during the review; none has been seen on a real pull request.*
+
+**The check for new ESLint warnings (the server's code-style tool) compares one total for each kind
+of warning.** A pull request that fixes one old warning and adds a new one of the same kind
+elsewhere passes. Comparing file by file was not built: moving code between files would then look
+like new warnings.
+
+**The description checks read a few rare layouts differently from GitHub:** a comment opened
+mid-sentence and closed paragraphs later, a code block made by indenting four spaces, and words
+inside the hidden parts of an HTML tag or a link. These can let a long description through, hide a
+review record or a size reason the page shows, or count words the page hides. Not built: a full
+Markdown reader.
+
+**The review-record check reads only the format.** Five lines with nothing after their labels, or a
+record inside a fenced code block, count as complete. The check exists to catch a forgotten record;
+a reviewer reads what the record says.
+
+_Technical: the per-rule total is the `per_rule` filter in `.github/workflows/quality-report.yml`;
+the description reading is `stripHidden` in `scripts/check-word-caps.js`, `check-pr-size.js` and
+`review-tier.js`, and the record check is `missingRecordLines` in `review-tier.js`._
+
 ## How something gets onto this page
 
 A review or a planning session produces three kinds of finding: defects, which get fixed; wrong

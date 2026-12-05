@@ -22,7 +22,7 @@ A custom server reimplementing the backend for **The Banner Saga Factions** (a d
 
 **This section steers what a session tries; the `ask` rules in the settings files are what Claude Code enforces.** They make the common REACH commands prompt even in auto mode, so do not trim them to save a prompt.
 
-**Write shorter, in the same plain voice.** A new `CHANGELOG.md` entry gets about **120 words** plus its existing `*Technical:*` line; anything longer goes on the issue instead. A new pull-request body gets about **250 words**. The cap exists because new prose written to correct `docs/client-contract.md` brought about **3.8 errors per 100 lines** whatever its format, so length is a source of errors, not only a cost to the reader. Existing entries and bodies are not rewritten to fit. **Never write a *because* you have not traced into the code, and fix a wrong explanation by deleting it rather than rewriting it.**
+**Write shorter, in the same plain voice.** CI fails a new `CHANGELOG.md` entry over **120 words** (its `*Technical:*` line does not count) and a pull-request body over **250**; anything longer goes on the issue. New prose correcting `docs/client-contract.md` brought about **3.8 errors per 100 lines**, so length is a source of errors. Existing entries and bodies are not rewritten to fit. **Never write a *because* you have not traced into the code, and fix a wrong explanation by deleting it rather than rewriting it.**
 
 ## The backlog, and how work moves
 
@@ -74,8 +74,8 @@ A pre-commit hook runs `yarn build && yarn test` automatically — commits are b
 ## After Completing Changes
 
 After finishing any bug fix, stream, or feature, follow this order — do not skip steps:
-1. Prompt user to manually test the changes and wait for confirmation.
-2. Only after the user confirms, ask: "Do you want me to update the documentation to reflect these changes?"
+1. If only a hand check, such as launching the game, can settle something, ask the user to run it and wait.
+2. Then ask: "Do you want me to update the documentation to reflect these changes?"
 3. Only after docs are updated (or skipped), ask: "Do you want me to create a commit?" If yes, stage the intended files by name and run `scripts/verify-and-commit.ps1 -Message "..."` — it builds and tests once and then commits, instead of a separate `yarn test` round-trip followed by a commit that silently re-runs the same check. If it reports a build or test failure, fix the regression and try again before committing. Give that call a 10-minute timeout (`timeout: 600000`, the most the command tool allows) instead of the default 2 minutes. This helper is the exception to the root guide's "ask the user to run `yarn build`/`yarn test`" rule, which exists to keep their long output out of the chat — the helper already does that.
 
 Do not update docs or commit automatically. Always prompt first.

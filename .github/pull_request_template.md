@@ -2,6 +2,7 @@
 
 <!--
 Plain-English: what changed and why. Aim for clear and easy for humans to understand. Avoid function names and file paths in the summary itself — put those in commit bodies.
+Over 12 files or 400 lines? Add a line starting "Over the size alarm:" and five or more words on why it cannot be split, or the check fails.
 -->
 
 ## Acceptance criteria
@@ -21,8 +22,8 @@ With no issue, list them here: one statement per line that somebody could check,
 ## Review record
 
 <!--
-If a review ran before this pull request opened, replace this comment with its five lines.
-Leave the comment as it is if none ran. The lines must start as shown: a check counts them.
+If a review ran before this pull request opened, replace this comment with its five lines,
+starting as shown. A tier-2 pull request fails without all five.
 
 - Tier: 2 by path (services/auth), rounds: 2
 - Checker: 7 findings, 5 fixed, 2 dismissed

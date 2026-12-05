@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Four automatic checks now fail a pull request instead of only reporting
+
+Over 48 runs each, these checks caught real problems and never raised a false alarm, so they now
+fail the pull request: code layout, new ESLint warnings beyond what the base branch already has, a
+changelog entry over 120 words or a description over 250, and a change over the size alarm whose
+description does not say why. A tier-2 pull request also fails without its five-line review
+record. Each failure says how to fix it. The record's heading can no longer hide extra words. The
+tier is now worked out from the base branch's own copy of the list. Changes to CI, the files its
+checks read and the review tiers now count as tier 2.
+
+*Technical:* `.github/workflows/quality-report.yml` (`gate` and `report` jobs), `review-tier.yml`, `.github/review-tiers.json`, `scripts/check-word-caps.js`, new `scripts/check-pr-size.js`, `scripts/review-tier.js`; the counts are on #347.
+
 ## [1.2.1] - 2026-11-20
 
 Live on the server since 2026-11-20. The repair below was run on the live server the same day: 134 units in 13 accounts ([#409](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/409)).

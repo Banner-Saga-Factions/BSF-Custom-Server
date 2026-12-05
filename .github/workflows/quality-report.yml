@@ -1,30 +1,33 @@
-# Report-only code checks (issue #343). Nothing here can fail a pull request: each tool's
-# findings are written to the job's summary page (and echoed into the log with tee, so a terminal
-# can read them) and the job always ends green. Wave 7 (#347) reads these reports and decides which
-# checks earned the right to block.
+# Code checks on every pull request, in two jobs (issues #343, #347).
 #
-# Thresholds come from the W1 audit, the comment on issue #341. The type checks (unused names, the
-# test code) are not here: they are part of `yarn build` and `yarn test`, and already block.
+# "gate" fails the pull request. Wave 7 (#347) counted each check over 48 runs and kept the ones
+# that caught several real problems and never gave a false alarm: code layout (Prettier), new ESLint
+# warnings, the word caps, and the size alarm when the description gives no reason. Each step writes
+# what it found, and how to fix it, to the job's summary page and the log.
 #
-# A CHECK THAT CRASHED MUST NOT LOOK LIKE A CHECK THAT FOUND NOTHING. Every section below says
-# "TOOL DID NOT RUN" when its tool exited with a crash code, examined nothing or printed something
-# that is not a finding (ESLint says so separately for files it could not parse). context-budget.yml
-# has the same lesson: a check that finds nothing passes green having checked nothing.
+# "report" never fails: knip (unused files and packages) and jscpd (copied blocks) only report,
+# because in that sample knip found one real problem and jscpd none: too few to judge them by. Its
+# setup steps may fail too, so a package-registry outage is not a red mark on a job that only
+# reports.
 #
-# Every run reports the whole of src and test, not only the changed files: the same baseline shows on
-# every pull request, so a change that adds a warning shows as a change in the count (decision, #343).
+# A CHECK THAT CRASHED MUST NOT LOOK LIKE A CHECK THAT FOUND NOTHING. In "report" a crashed tool
+# says "TOOL DID NOT RUN"; in "gate" it says so and fails.
+#
+# This file, the scripts it calls and the ESLint and Prettier settings run as the pull request has
+# them, so a pull request could edit a check away. That is why all of them are on the tier-2 list:
+# such a change gets the full review.
 
 name: quality-report
 on:
   pull_request:
-    # "edited" so that shortening a pull-request description re-runs the word cap.
+    # "edited" so that changing a pull-request description re-runs the word cap and the size check.
     types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
 
 jobs:
-  report:
+  gate:
     runs-on: ubuntu-latest
     timeout-minutes: 10 # a hung tool would otherwise run to the six-hour default
     defaults:
@@ -34,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 0 # the size alarm and the changelog check compare against the base branch
+          fetch-depth: 0 # ESLint, the size check and the changelog check compare with the base branch
 
       - uses: actions/setup-node@v6
         with:
@@ -44,42 +47,11 @@ jobs:
 
       - run: yarn install --frozen-lockfile
 
-      - name: ESLint - complexity, function length, const, line width
-        continue-on-error: true
+      # Every check below runs even when one before it failed, so one push shows every problem.
+      - name: Prettier - code layout
+        if: success() || failure()
         run: |
           mkdir -p logs
-          code=0
-          yarn -s eslint src test -f json -o logs/eslint.json || code=$?
-          {
-            echo "### ESLint (warnings only, nothing blocks)"
-            examined=$(jq 'length' logs/eslint.json 2>/dev/null || echo 0)
-            # A file ESLint could not parse comes back as a "fatal" message with no rule name.
-            unparsed=$(jq '[.[].messages[] | select(.fatal == true)] | length' logs/eslint.json 2>/dev/null || echo 0)
-            if [ "$code" -ge 2 ] || [ "${examined:-0}" -eq 0 ]; then
-              echo "**TOOL DID NOT RUN** (exit code $code, $examined files examined)."
-            else
-              total=$(jq '[.[].messages[] | select(.fatal != true)] | length' logs/eslint.json)
-              echo "$examined files examined, $total warnings."
-              if [ "${unparsed:-0}" -gt 0 ]; then
-                echo
-                echo "**$unparsed file(s) could not be parsed, so ESLint did not check them.**"
-              fi
-              echo
-              echo '| Rule | Warnings |'
-              echo '|---|---|'
-              jq -r '[.[].messages[] | select(.fatal != true) | .ruleId] | group_by(.) | map({r: .[0], n: length}) | sort_by(-.n)[] | "| \(.r) | \(.n) |"' logs/eslint.json
-              echo
-              echo 'Ten files with the most warnings:'
-              echo
-              jq -r --arg root "$PWD/" '[.[] | {f: (.filePath | ltrimstr($root)), n: (.messages | map(select(.fatal != true)) | length)}] | map(select(.n > 0)) | sort_by(-.n) | .[:10][] | "- `\(.f)`: \(.n)"' logs/eslint.json
-            fi
-            echo
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-          exit 0
-
-      - name: Prettier - code layout
-        continue-on-error: true
-        run: |
           code=0
           yarn -s format:check --no-color > logs/prettier.txt 2>&1 || code=$?
           {
@@ -87,25 +59,130 @@ jobs:
             if [ "$code" -eq 0 ]; then
               echo "Every checked file is in the standard layout."
             elif [ "$code" -eq 1 ] && grep -q '^\[warn\] ' logs/prettier.txt; then
-              echo "These files are not in the standard layout. Run \`yarn format\` in \`bsf-server\`."
+              echo "**These files are not in the standard layout, so this fails.** Run \`yarn format\` in \`bsf-server\` and commit."
               echo
               grep '^\[warn\] ' logs/prettier.txt | grep -v 'Code style issues' | sed 's/^\[warn\] /- `/; s/$/`/'
             else
-              echo "**TOOL DID NOT RUN** (exit code $code)."
+              echo "**TOOL DID NOT RUN** (exit code $code), so this fails."
             fi
             echo
           } | tee -a "$GITHUB_STEP_SUMMARY"
-          exit 0
+          [ "$code" -eq 0 ]
+
+      # Fails only when the pull request raises a rule's warning count above the base branch's, so the
+      # warnings already on main do not block. Both sides are linted with this pull request's rules.
+      - name: ESLint - no new warnings
+        if: success() || failure()
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          mkdir -p logs
+          base="$RUNNER_TEMP/base"
+          code=0
+          yarn -s eslint src test -f json -o logs/eslint-head.json || code=$?
+          bcode=0
+          if git worktree add -q --detach "$base" "origin/$BASE_REF"; then
+            cp eslint.config.mjs "$base/bsf-server/eslint.config.mjs"
+            ln -s "$PWD/node_modules" "$base/bsf-server/node_modules"
+            (cd "$base/bsf-server" && yarn -s eslint src test -f json -o "$OLDPWD/logs/eslint-base.json") || bcode=$?
+          else
+            bcode=9
+          fi
+          per_rule='[.[].messages[] | select(.fatal != true) | .ruleId] | group_by(.) | map({key: .[0], value: length}) | from_entries'
+          {
+            echo "### ESLint (fails when a rule has more warnings than on the base branch)"
+            examined=$(jq 'length' logs/eslint-head.json 2>/dev/null || echo 0)
+            based=$(jq 'length' logs/eslint-base.json 2>/dev/null || echo 0)
+            if [ "$code" -ge 2 ] || [ "$bcode" -ge 2 ] || [ "${examined:-0}" -eq 0 ] || [ "${based:-0}" -eq 0 ]; then
+              echo "**TOOL DID NOT RUN** (exit code $code here and $bcode on origin/$BASE_REF; $examined and $based files examined), so this fails."
+              echo
+              exit 1
+            fi
+            head_counts=$(jq -c "$per_rule" logs/eslint-head.json)
+            base_counts=$(jq -c "$per_rule" logs/eslint-base.json)
+            rose=$(jq -nc --argjson h "$head_counts" --argjson b "$base_counts" '[$h | keys[] | select($h[.] > ($b[.] // 0))]')
+            unparsed=$(jq '[.[].messages[] | select(.fatal == true)] | length' logs/eslint-head.json)
+            echo "$examined files examined."
+            echo
+            echo "| Rule | origin/$BASE_REF | this pull request |"
+            echo "|---|---|---|"
+            jq -nr --argjson h "$head_counts" --argjson b "$base_counts" '($h + $b) | keys[] as $r | "| \($r) | \($b[$r] // 0) | \($h[$r] // 0) |"'
+            echo
+            fail=0
+            if [ "$unparsed" -gt 0 ]; then
+              echo "**$unparsed file(s) could not be parsed, so ESLint did not check them, and this fails.**"
+              echo
+              fail=1
+            fi
+            if [ "$rose" != "[]" ]; then
+              echo "**More warnings than on origin/$BASE_REF, so this fails.** Every warning of those rules in the files this pull request changes, old ones included:"
+              echo
+              changed=$(git diff --name-only --relative "origin/$BASE_REF...HEAD" | jq -R . | jq -sc .)
+              jq -r --arg root "$PWD/" --argjson changed "$changed" --argjson rose "$rose" '.[] | (.filePath | ltrimstr($root)) as $f | select($changed | index([$f])) | .messages[] | .ruleId as $r | select(.fatal != true and ($rose | index([$r]))) | "- `\($f):\(.line)` \(.message) (\(.ruleId))"' logs/eslint-head.json
+              fail=1
+            else
+              echo "No rule has more warnings than on origin/$BASE_REF."
+            fi
+            echo
+            exit "$fail"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${PIPESTATUS[0]}"
+
+      - name: Word caps
+        if: success() || failure()
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          mkdir -p logs
+          code=0
+          node scripts/check-word-caps.js "origin/$BASE_REF" > logs/word-caps.txt || code=$?
+          { echo "### Length of new writing"; cat logs/word-caps.txt; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: Size alarm
+        if: success() || failure()
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          mkdir -p logs
+          code=0
+          node scripts/check-pr-size.js "origin/$BASE_REF" > logs/pr-size.txt || code=$?
+          { echo "### Size of this pull request"; cat logs/pr-size.txt; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: bsf-server
+
+    steps:
+      - uses: actions/checkout@v6
+        continue-on-error: true
+
+      - uses: actions/setup-node@v6
+        continue-on-error: true
+        with:
+          node-version: '24'
+          cache: 'yarn'
+          cache-dependency-path: bsf-server/yarn.lock
+
+      - run: yarn install --frozen-lockfile
+        continue-on-error: true
 
       - name: knip - unused files and packages
         continue-on-error: true
         run: |
+          mkdir -p logs
           code=0
           yarn -s knip > logs/knip.raw 2>&1 || code=$?
           # The runner can force colour codes into the text; strip them before looking for headings.
           sed 's/\x1b\[[0-9;]*m//g' logs/knip.raw > logs/knip.txt
           {
-            echo "### Unused files and packages (knip)"
+            echo "### Unused files and packages (knip, report only)"
             if [ "$code" -eq 0 ]; then
               echo "None found."
             elif [ "$code" -eq 1 ] && grep -qE '^(Unused|Unlisted) ' logs/knip.txt; then
@@ -122,11 +199,12 @@ jobs:
       - name: jscpd - copy-pasted code in src/
         continue-on-error: true
         run: |
+          mkdir -p logs
           code=0
           yarn -s dupes > logs/jscpd.txt 2>&1 || code=$?
           report=logs/jscpd/jscpd-report.json
           {
-            echo "### Copy-pasted code (jscpd, production code only)"
+            echo "### Copy-pasted code (jscpd, production code only, report only)"
             sources=$(jq '.statistics.total.sources' "$report" 2>/dev/null || echo 0)
             if [ "$code" -ge 2 ] || [ "${sources:-0}" -eq 0 ]; then
               echo "**TOOL DID NOT RUN** (exit code $code, $sources files examined)."
@@ -137,34 +215,6 @@ jobs:
               echo
               jq -r '[.duplicates[] | {a: (.firstFile.name | gsub("\\\\"; "/")), b: (.secondFile.name | gsub("\\\\"; "/")), n: (.firstFile.end - .firstFile.start + 1)}] | sort_by(-.n) | .[:10][] | "- \(.n) lines: `\(.a)` and `\(.b)`"' "$report"
             fi
-            echo
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-          exit 0
-
-      - name: Size alarm and word caps
-        continue-on-error: true
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          {
-            echo "### Size of this pull request"
-            # Taken from the top of the repository, so changes outside bsf-server count too.
-            # The lock file is left out: one added package rewrites a thousand lines of it.
-            if stats=$(git -C "$GITHUB_WORKSPACE" diff --numstat "origin/$BASE_REF...HEAD" -- ':/' ':(exclude,glob)**/yarn.lock'); then
-              files=$(printf '%s\n' "$stats" | grep -c . || true)
-              lines=$(printf '%s\n' "$stats" | awk '$1 != "-" { n += $1 + $2 } END { print n + 0 }')
-              echo "$files files changed, $lines lines added or removed (yarn.lock files left out)."
-              if [ "$files" -gt 12 ] || [ "$lines" -gt 400 ]; then
-                echo
-                echo "**Over the alarm** (about 12 files or 400 lines). The pull request should say why it cannot be split. Nothing checks that yet."
-              fi
-            else
-              echo "**TOOL DID NOT RUN** (could not compare with origin/$BASE_REF)."
-            fi
-            echo
-            echo "### Length of new writing"
-            node scripts/check-word-caps.js "origin/$BASE_REF"
             echo
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit 0
