@@ -825,7 +825,7 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   `303` to Discord's Authorize page, always with `prompt=consent`. `400` page when the `confirm` value
   does not match the cookie (a press another site forged), was not handed out for this code, is used
   or over 5 minutes old, or when the cookie comes twice (#385); each value works once, so a refused
-  press needs the page reopened, `410` for an expired code, `429` once
+  press needs the page reopened. `410` for an expired code, `429` once
   10,000 Discord states are waiting (#301).
 
   ### Back from Discord (browser)

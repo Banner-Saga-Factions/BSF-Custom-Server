@@ -249,6 +249,7 @@ describe("POST /login/discord/start (Continue)", () => {
         const b = await newHandoff();
         const page = await request(app).get(`/login/discord/?code=${a.code}`);
         const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        expect(confirm).toMatch(/^[a-f0-9]{32}$/);
         const res = await request(app)
             .post("/login/discord/start")
             .type("form")

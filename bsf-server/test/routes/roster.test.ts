@@ -1525,7 +1525,7 @@ describe("POST /debug/renown", () => {
 
     // #384: a body that is not the right kind of value is refused, not looked up.
     it.each([
-        ["session_key an object", { session_key: { toString: "x" }, amount: 5 }],
+        ["session_key an object", { session_key: { toString: "x" }, amount: 1 }],
         ["session_key a number", { session_key: 7, amount: 5 }],
         ["account_id an object", { account_id: { valueOf: "x", toString: "y" }, amount: 1 }],
         ["account_id a list", { account_id: [1], amount: 5 }],
