@@ -801,7 +801,7 @@ its class floor.
 **For whoever measures next.** Pick a value no other unit in the battle can show, change two stats at
 once, and tie the frame to the unit by its identifier rather than by reading a name off the screen.
 
-## Signing in through Discord — what the patched game must do (#251)
+## Signing in through Discord — what the patched game does (#251)
 
 Not a requirement the stock game places on us: the stock game has no Discord step at all. This is the
 other way round — what the **patched** game (BSF-Client #2, built in BSF-Client #89) does to use the
@@ -809,8 +809,10 @@ server's Discord hand-off.
 Routes and replies in full: [`serverEndpoints.md`](./serverEndpoints.md) → *Discord sign-in (hand-off)
 Endpoints*.
 
-1. **When Steam fails in any way** — it will not start, gives an empty proof, or its proof is refused —
-   ask `POST /login/discord/handoff`. Keep `key`; show `code`; open `url` in the browser. A `409` on
+1. **When Steam fails** — it will not start, gives an empty proof, or its proof is refused — show
+   "Couldn't sign in with Steam"; when the player chooses Discord, ask `POST /login/discord/handoff`.
+   When Discord is already chosen (earlier in this run, at an earlier launch, or with `--steam false`),
+   skip Steam and the dialog and ask straight away. Keep `key`; show `code`; open `url` in the browser. A `409` on
    the Steam sign-in is not a refusal (#391), and the player's Steam account is still theirs to use
    later.
 2. **Tell the player to look at their browser**, which may have opened behind a full-screen game. Offer
@@ -824,12 +826,14 @@ Endpoints*.
    and `steam_id` is ignored. The key works once. A refusal comes back as plain text, `401` or `400`.
    It must not start a new hand-off by itself: that would open the browser a second time.
 5. **Keep the key out of the game's log.** The game writes a JSON reply to its log at debug level
-   (`GameFsm.as:488-492`) unless the request has marked it as handled, so the patched requests do.
+   (`GameFsm.as:488-492`) unless the request has marked it as handled (the check is in
+   `HttpAction.as`), so the patched requests do.
    The mod bridge hides `password` and the quoted `key` field (`ModBridge.as`).
 6. **Keep the server's build number the same as the game's.** After a Discord sign-in the game treats
    a different `build_number` as final: it enters its build-mismatch state, and the only way out
-   closes the game. A Steam player's first sign-in passes that check without stopping. Read from the
-   client code (`AuthState.as`, `AuthBuildMismatchState.as`, `LoginPage.as`), not run.
+   closes the game. A Steam sign-in passes that check without stopping, unless the game has already
+   reached the menu signed out earlier in that run. Read from the client code (`AuthState.as`,
+   `DiscordSignIn.as`, the stock `FactionsState.as`, `AuthBuildMismatchState.as`, `LoginPage.as`), not run.
 
 ## Keeping this current
 
