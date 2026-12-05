@@ -93,6 +93,12 @@ if (process.env.NODE_ENV !== "production") {
                 res.status(400).json({ error: "amount must be a number" });
                 return;
             }
+            const keyOk = session_key === undefined || typeof session_key === "string";
+            const idOk = account_id === undefined || typeof account_id === "number" || typeof account_id === "string";
+            if (!keyOk || !idOk) {
+                res.status(400).json({ error: "session_key must be text; account_id a number or text" });
+                return;
+            }
             const session = session_key
                 ? sessionHandler.getSession("session_key", session_key)
                 : sessionHandler.getSession("account_id", Number(account_id));

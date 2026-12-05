@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### The Discord sign-in page now checks that its Continue button is its own
+
+The page asks "is this the code shown in your game?" and its Continue button carries a secret value that must match a cookie. Until now the server never checked that it had made that value, so anyone who could plant a cookie could pair it with a made-up value. The server now remembers each value it hands out, for that page's code only, accepts it once, lets it time out after five minutes, and holds at most 10,000 (beyond that the page answers "Too busy"). A request carrying the cookie twice is refused. The test-only renown route now answers 400 when its session key is not text or its account number is neither a number nor text.
+
+*Technical:* `discord.ts` (`pendingConfirms`, `newConfirmValue`, `countCookie`, GET `/` and POST `/start`), `app.ts` (`/debug/renown`); #385, #384.
+
 ### Four automatic checks now fail a pull request instead of only reporting
 
 Over 48 runs each, these checks caught real problems and never raised a false alarm, so they now

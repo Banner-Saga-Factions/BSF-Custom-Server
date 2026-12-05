@@ -217,6 +217,90 @@ describe("POST /login/discord/start (Continue)", () => {
         expect(empty.headers.location).toBeUndefined();
     });
 
+    // #385: a matching pair the server never handed out is not enough.
+    it("refuses a made-up Continue value even when the cookie matches it", async () => {
+        const h = await newHandoff();
+        const made = "c".repeat(32);
+        const res = await request(app)
+            .post("/login/discord/start")
+            .type("form")
+            .set("Cookie", `bsf_confirm=${made}`)
+            .send({ code: h.code, confirm: made });
+        expect(res.status).toBe(400);
+        expect(res.headers.location).toBeUndefined();
+    });
+
+    it("accepts a Continue value once only", async () => {
+        const h = await newHandoff();
+        const page = await request(app).get(`/login/discord/?code=${h.code}`);
+        const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        const press = () =>
+            request(app)
+                .post("/login/discord/start")
+                .type("form")
+                .set("Cookie", `bsf_confirm=${confirm}`)
+                .send({ code: h.code, confirm });
+        expect((await press()).status).toBe(303);
+        expect((await press()).status).toBe(400);
+    });
+
+    it("refuses a Continue value handed out for a different sign-in code", async () => {
+        const a = await newHandoff();
+        const b = await newHandoff();
+        const page = await request(app).get(`/login/discord/?code=${a.code}`);
+        const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        expect(confirm).toMatch(/^[a-f0-9]{32}$/);
+        const res = await request(app)
+            .post("/login/discord/start")
+            .type("form")
+            .set("Cookie", `bsf_confirm=${confirm}`)
+            .send({ code: b.code, confirm });
+        expect(res.status).toBe(400);
+        expect(res.headers.location).toBeUndefined();
+    });
+
+    it("refuses a Continue value that has timed out", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const h = await newHandoff();
+        const page = await request(app).get(`/login/discord/?code=${h.code}`);
+        const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        expect(confirm).toMatch(/^[a-f0-9]{32}$/);
+        vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 1000);
+        const res = await request(app)
+            .post("/login/discord/start")
+            .type("form")
+            .set("Cookie", `bsf_confirm=${confirm}`)
+            .send({ code: h.code, confirm });
+        expect(res.status).toBe(400);
+    });
+
+    it("refuses a request whose cookie header carries bsf_confirm twice, even with a real value", async () => {
+        const h = await newHandoff();
+        const page = await request(app).get(`/login/discord/?code=${h.code}`);
+        const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        expect(confirm).toMatch(/^[a-f0-9]{32}$/);
+        const res = await request(app)
+            .post("/login/discord/start")
+            .type("form")
+            .set("Cookie", `bsf_confirm=${confirm}; bsf_confirm=${confirm}`)
+            .send({ code: h.code, confirm });
+        expect(res.status).toBe(400);
+        expect(res.headers.location).toBeUndefined();
+    });
+
+    it("stops handing out Continue values once 10,000 are waiting, and answers 429", async () => {
+        vi.resetModules();
+        const { default: freshApp } = await import("../../app");
+        const fresh = await import("./discord");
+        const h = (await request(freshApp).post("/login/discord/handoff")).body as Handoff;
+        for (let i = 0; i < 10_000; i++) fresh.newConfirmValue(h.code);
+        expect(fresh.newConfirmValue(h.code)).toBeNull();
+        expect(fresh.pendingConfirmCount()).toBe(10_000);
+        const res = await request(freshApp).get(`/login/discord/?code=${h.code}`);
+        expect(res.status).toBe(429);
+        expect(fresh.pendingConfirmCount()).toBe(10_000);
+    });
+
     it("stores nothing more once 10,000 states are waiting, and answers 429 (#301)", async () => {
         vi.resetModules();
         const { default: freshApp } = await import("../../app");

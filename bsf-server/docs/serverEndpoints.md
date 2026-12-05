@@ -815,14 +815,17 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   HTML: the code, large, and "Is this the code shown in your game?" with a **Continue** button. Sets a
   `bsf_confirm` cookie that the button must echo. `410` page for an unknown or expired code. Works again
   and again while the hand-off waits, so the game's Retry can reopen it. Never framed by another site
-  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start`.
+  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start`. `429` page once 10,000 Continue values
+  are waiting (#385).
 
   ### Continue (browser)
 
   `POST /login/discord/start` (form: `code`, `confirm`)
 
   `303` to Discord's Authorize page, always with `prompt=consent`. `400` page when the `confirm` value
-  does not match the cookie (a press another site forged), `410` for an expired code, `429` once
+  does not match the cookie (a press another site forged), was not handed out for this code, is used
+  or over 5 minutes old, or when the cookie comes twice (#385); each value works once, so a refused
+  press needs the page reopened. `410` for an expired code, `429` once
   10,000 Discord states are waiting (#301).
 
   ### Back from Discord (browser)

@@ -53,10 +53,18 @@ const PAGE_ORIGIN = new URL(DISCORD_REDIRECT_URI).origin;
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000;
 const pendingStates = new Map<string, { expiry: number; code: string }>();
 
+// #385: each Continue value the page has handed out, with its expiry and the sign-in code it was
+// shown with. Continue goes ahead only for a value found here, for that code, once; a value the
+// server never made cannot be paired with a cookie the sender chose for themselves.
+const pendingConfirms = new Map<string, { expiry: number; code: string }>();
+
 setInterval(() => {
     const now = Date.now();
     for (const [state, { expiry }] of pendingStates) {
         if (now > expiry) pendingStates.delete(state);
+    }
+    for (const [confirm, { expiry }] of pendingConfirms) {
+        if (now > expiry) pendingConfirms.delete(confirm);
     }
 }, 60 * 1000).unref();
 
@@ -95,12 +103,22 @@ const pollLimiter = rateLimit({
     skip: () => process.env.NODE_ENV === "test",
 });
 
-// And a ceiling on how many states are held at once, whatever the number of addresses asking:
-// at it, the start step answers 429 and stores nothing (#301).
+// And a ceiling on how many states, and how many Continue values, are held at once, whatever
+// the number of addresses asking: at it, the page or the start step answers 429 and stores
+// nothing (#301, #385).
 const MAX_PENDING_STATES = 10_000;
 
 // Read by the tests, which cannot see the map itself.
 export const pendingStateCount = (): number => pendingStates.size;
+export const pendingConfirmCount = (): number => pendingConfirms.size;
+
+// Hands out a new Continue value for this sign-in code and remembers it; null at the ceiling.
+export const newConfirmValue = (code: string): string | null => {
+    if (pendingConfirms.size >= MAX_PENDING_STATES) return null;
+    const confirm = crypto.randomBytes(16).toString("hex");
+    pendingConfirms.set(confirm, { expiry: Date.now() + OAUTH_STATE_TTL_MS, code });
+    return confirm;
+};
 
 export const getDiscordOAuthURL = (code: string = ""): { url: string; state: string } => {
     const state = crypto.randomBytes(16).toString("hex");
@@ -232,6 +250,15 @@ function readCookie(req: Request, name: string): string {
     );
 }
 
+// How many cookies of this name the header carries. A browser sends one; a second is how a
+// sender picks which value the server reads first (#385).
+function countCookie(req: Request, name: string): number {
+    return (req.headers.cookie ?? "")
+        .split(";")
+        .map((c) => c.trim())
+        .filter((c) => c.startsWith(`${name}=`)).length;
+}
+
 const COOKIE_PATH = "Path=/login/discord";
 
 // The page the game opens: the code, and a question.
@@ -241,10 +268,14 @@ DiscordLoginRouter.get("/", discordStartLimiter, (req, res) => {
         expiredPage(res);
         return;
     }
+    const confirm = newConfirmValue(code);
+    if (!confirm) {
+        sendPage(res, 429, "Too busy", `<p>Too many people are signing in at once. Try again in a minute.</p>`);
+        return;
+    }
     // The Continue button carries the same value as this cookie. A form another site sends
     // in the player's name has neither the value nor, being cross-site, the cookie, so it
     // cannot skip this question (POST /start checks both).
-    const confirm = crypto.randomBytes(16).toString("hex");
     res.setHeader(
         "Set-Cookie",
         `bsf_confirm=${confirm}; HttpOnly; SameSite=Lax; ${COOKIE_PATH}; Max-Age=${OAUTH_STATE_TTL_MS / 1000}`
@@ -270,7 +301,12 @@ DiscordLoginRouter.post("/start", discordStartLimiter, express.urlencoded({ exte
     const code = typeof req.body?.code === "string" ? req.body.code : "";
     const confirm = typeof req.body?.confirm === "string" ? req.body.confirm : "";
     const cookieConfirm = readCookie(req, "bsf_confirm");
-    if (!confirm || confirm !== cookieConfirm) {
+    // One use, and only for a value this server handed out for this code and that has not yet
+    // timed out (#385).
+    const held = pendingConfirms.get(confirm);
+    const remembered = held !== undefined && Date.now() <= held.expiry && held.code === code;
+    if (confirm) pendingConfirms.delete(confirm);
+    if (!confirm || confirm !== cookieConfirm || countCookie(req, "bsf_confirm") !== 1 || !remembered) {
         sendPage(
             res,
             400,
