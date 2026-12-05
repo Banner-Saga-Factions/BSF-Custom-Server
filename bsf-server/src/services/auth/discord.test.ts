@@ -244,6 +244,20 @@ describe("POST /login/discord/start (Continue)", () => {
         expect((await press()).status).toBe(400);
     });
 
+    it("refuses a Continue value handed out for a different sign-in code", async () => {
+        const a = await newHandoff();
+        const b = await newHandoff();
+        const page = await request(app).get(`/login/discord/?code=${a.code}`);
+        const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        const res = await request(app)
+            .post("/login/discord/start")
+            .type("form")
+            .set("Cookie", `bsf_confirm=${confirm}`)
+            .send({ code: b.code, confirm });
+        expect(res.status).toBe(400);
+        expect(res.headers.location).toBeUndefined();
+    });
+
     it("refuses a Continue value that has timed out", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         const h = await newHandoff();
@@ -276,7 +290,8 @@ describe("POST /login/discord/start (Continue)", () => {
         const { default: freshApp } = await import("../../app");
         const fresh = await import("./discord");
         const h = (await request(freshApp).post("/login/discord/handoff")).body as Handoff;
-        for (let i = 0; i < 10_000; i++) fresh.newConfirmValue();
+        for (let i = 0; i < 10_000; i++) fresh.newConfirmValue(h.code);
+        expect(fresh.newConfirmValue(h.code)).toBeNull();
         expect(fresh.pendingConfirmCount()).toBe(10_000);
         const res = await request(freshApp).get(`/login/discord/?code=${h.code}`);
         expect(res.status).toBe(429);

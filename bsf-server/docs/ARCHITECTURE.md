@@ -43,7 +43,7 @@ Every `/services/*` route is one of three transport patterns. "Long-poll target"
 | `/services/download/*` | GET | — | never reached | — | Meant for client-asset downloads, but unreachable: the sign-in check needs a session key at the end of the address, and these two routes leave no room for one (#308). |
 | `/login/discord/handoff` | POST | — | `{code, key, url, expires_in}` JSON (`429` when capped) | — | The game asks for a Discord hand-off (#251). |
 | `/login/discord/handoff/poll` | POST | — | `{status, message?}` JSON, `200` for a JSON object body; `429` past the cap | — | The game asks whether the Discord step has finished. |
-| `/login/discord/` | GET | — | HTML page | — | Shows the code and asks the player to confirm it; 10 a minute per address (#301). |
+| `/login/discord/` | GET | — | HTML page | — | Shows the code and asks the player to confirm it; 10 a minute per address (#301); 429 once 10,000 Continue values are waiting (#385). |
 | `/login/discord/start` | POST | — | `303` to Discord | — | Continue on that page; needs the cookie the page set. |
 | `/login/discord/oauth-callback` | GET | — | HTML page | — | Back from Discord; marks the hand-off finished. The game then signs in through `auth/login` with the key as its password. |
 | `/health` | GET | — | `{status:"ok"}` JSON | — | Liveness probe. No auth, no session. |

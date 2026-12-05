@@ -1527,10 +1527,19 @@ describe("POST /debug/renown", () => {
     it.each([
         ["session_key an object", { session_key: { toString: "x" }, amount: 5 }],
         ["session_key a number", { session_key: 7, amount: 5 }],
-        ["account_id an object", { account_id: { a: 1 }, amount: 5 }],
+        ["account_id an object", { account_id: { valueOf: "x", toString: "y" }, amount: 1 }],
         ["account_id a list", { account_id: [1], amount: 5 }],
     ])("answers 400 when %s", async (_name, body) => {
         const res = await request(app).post("/debug/renown").send(body);
+        expect(res.status).toBe(400);
+    });
+
+    // The issue's third body: a one-item list used to be read as its one value, finding the session.
+    it("answers 400 when session_key is a one-item list holding a real key", async () => {
+        const { session_key } = await loginPlayer("391");
+        const res = await request(app)
+            .post("/debug/renown")
+            .send({ session_key: [session_key], amount: 5 });
         expect(res.status).toBe(400);
     });
 
