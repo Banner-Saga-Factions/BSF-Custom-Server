@@ -1522,4 +1522,24 @@ describe("POST /debug/renown", () => {
         expect(sent[0].total).toBe(1050);
         expect(sent[0].total).toBe(session.accountData!.renown);
     });
+
+    // #384: a body that is not the right kind of value is refused, not looked up.
+    it.each([
+        ["session_key an object", { session_key: { toString: "x" }, amount: 5 }],
+        ["session_key a number", { session_key: 7, amount: 5 }],
+        ["account_id an object", { account_id: { a: 1 }, amount: 5 }],
+        ["account_id a list", { account_id: [1], amount: 5 }],
+    ])("answers 400 when %s", async (_name, body) => {
+        const res = await request(app).post("/debug/renown").send(body);
+        expect(res.status).toBe(400);
+    });
+
+    it("still finds the player by account_id given as a number or as text", async () => {
+        const { session_key } = await loginPlayer("391");
+        const session = sessionHandler.getSession("session_key", session_key)!;
+        for (const account_id of [session.account_id, String(session.account_id)]) {
+            const res = await request(app).post("/debug/renown").send({ account_id, amount: 1 });
+            expect(res.status).toBe(200);
+        }
+    });
 });
