@@ -27,7 +27,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   Request
   Key|Value|Description
   ---|---|---|
-  `child_number` | `int` | No idea what this is. Possibly an index if two clients are running in the same window? `Unused`
+  `child_number` | `int` | In the 2013 server, a numbered sub-account that only an administrator's account could open (`LoginSvc.java` → `loginChild`). `Unused`
   `client_config` | `JSON` | Client metadata (e.g. O.S., language, screen resolution) `Unused`
   `display_name` | `string` | User display name, set by the username launch argument. `Used` on the Steam route as the account's name when it is text: every nul character removed, trimmed, and cut to 32 characters. Sent as anything else, or empty after that, it is treated as if no name was sent, and the sign-in carries on (#382)
   `password` | `string` | Used for Virtual Bulletin Board (VBB) login on official servers. `Used` only when it starts `discord:` — then the rest is a Discord hand-off key and the sign-in is a Discord one, whatever `steam_id` says (#251; see *Discord sign-in* below). The stock game sends `kiosk` or nothing, which goes the Steam way
@@ -61,7 +61,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   
   `200 OK`
 
-  **Side effects:** `dequeuePlayer(session_key)` runs first so a stale queue entry can't outlive the session, then `removeSession(session_key)`.
+  **Side effects:** `dequeuePlayer(session_key)` runs first so a stale queue entry can't outlive the session. Then, if the key was still signed in: a battle the player is in ends as their surrender (#224), they leave every friend lobby (`exitAllLobbies`), and their friends see them go offline (#91). Last, `removeSession(session_key)`.
 
 ## Account Endpoints
 
@@ -331,8 +331,6 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   `class`|`tbs.srv.data.LeaderboardsData`|Indicates the data structure to the game client
   `max_entries`|`int`|Maximum number of leaderboard entries returned from the server
 
-  The body is currently served from the static `data/lboard.json` snapshot — there is no live ranking pipeline yet.
-
 ---
   ### Location
 
@@ -343,7 +341,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   This is one of the few endpoints that sends plaintext data.
 
 ```
-data = {player current location} e.g. loc_strand, loc_greathall, loc_proving_grounds
+data = {player current location} e.g. loc_strand, loc_great_hall, loc_proving_grounds
 ```
 
   Response
@@ -378,7 +376,7 @@ data = {player current location} e.g. loc_strand, loc_greathall, loc_proving_gro
 
   Response
 
-  The response to this data can be anything really. All thats certain is, if theres data its returned as an array; if there's no data the server responds with status 200. See [Data Structures](./dataStructures.md) and [Typical Game Flow](./gameFlow.md) for more information on what to expect as return data on the `game/{session_key}` endpoint.
+  The response to this data can be anything really. All thats certain is, if theres data its returned as an array. The 2013 server answered at once, with an empty `200` when nothing was waiting; ours waits, as below. See [Data Structures](./dataStructures.md) and [Typical Game Flow](./gameFlow.md) for more information on what to expect as return data on the `game/{session_key}` endpoint.
 
   **Long-poll behaviour:** if `session.data` already has buffered messages, the response returns them immediately and clears the buffer. Otherwise the request waits up to **5 seconds** for a `'data'` event from `session.pushData()`. On timeout the response is `200 OK` with an **empty JSON array**. The client then **waits a fixed gap before polling again — 3 seconds normally, 1 second during a battle** (`HttpCommunicator._pollTimeMs`, passed as the pre-send delay of `HttpAction.send`). The gap never grows; there is no back-off after an error. So worst-case delivery for a pushed message is that gap, not the 5-second hold — a message pushed into an already-open poll goes out immediately. A `pollingActive` flag prevents two concurrent polls per session — the second returns `429`; measured at about 7% of polls during a live battle, which is the normal overlap around a gap change (battle start drops it 3 s → 1 s) rather than a stuck session. The 5-second hold is correct as it stands: a captured battle showed 85% of polls waiting the full five seconds. See [`client-contract.md`](./client-contract.md) → R7–R9.
 

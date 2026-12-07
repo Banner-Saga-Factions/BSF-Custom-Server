@@ -25,6 +25,8 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 
 > **The message of the day is delivered differently.** Java put the active message in the sign-in reply's `system_msg` field (`LoginSvc.java:294-298`; the client reads it at `AuthState.as:54`) and broadcast a `SystemMsg` only when it changed. Here the sign-in reply has no `system_msg`: a `SystemMsg` is pushed through the poll at every sign-in and cleared by an empty one 30 seconds later, because the red notice has no timer of its own (#269; [`dataStructures.md`](./dataStructures.md#systemmsg)).
 
+> **Rules read 2026-12-07** against the 2013 server for sign-in, sign-out, how long a session lives, and the tables *Game* (poll and location) and *Session* below: [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md).
+
 ## Account
 
 | `bsf-server` route | Java handler | Status |
@@ -105,7 +107,7 @@ All battle routes are dispatched in `bsf-server/src/services/battle/Battle.ts`. 
 
 | `bsf-server` route | Java handler | Status |
 |---|---|---|
-| `GET /services/game/:session_key` (long-poll) | `tbs/srv/web/svc/game/GameSvc.java` | shipped — collapses several Java GET handlers into one long-poll |
+| `GET /services/game/:session_key` (long-poll) | `tbs/srv/web/svc/game/GameSvc.java` | shipped — the Java one answered at once with whatever was waiting (`MsgSystem.getResponse`); ours holds the request up to 5 seconds ([`client-contract.md`](./client-contract.md) R8) |
 | `POST /services/game/leaderboards/:session_key` | `tbs/srv/web/svc/game/LeaderboardSvc.java` | shipped (live from DB `ranking` table, merged with the `data/lboard.json` historical baseline; #84) |
 | `POST /services/game/location/:session_key` | `tbs/srv/web/svc/game/LocationSvc.java` | shipped (#91 — stores the room and tells the player's friends, as the Java one did via `FriendSystem.notifyLocation`) |
 
