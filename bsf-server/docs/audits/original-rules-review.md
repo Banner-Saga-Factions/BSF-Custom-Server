@@ -38,7 +38,9 @@ closed bugs, and the docs.
    local database first, then run on the live one by the operator. The count goes on the issue.
 9. **Route everything.** Each accepted gap becomes its own issue with acceptance criteria and the
    first step to measure it. Ideas not accepted go to [`idea-triage.md`](../idea-triage.md) with
-   their evidence. Errors in the client's docs go into one BSF-Client issue per area.
+   their evidence. Errors in the client's docs go into one BSF-Client issue per area; first search
+   that repository's issues for each wrong line, since step 6's search covers candidates only and
+   missed two of the sign-in area's six ([record](2026-12-original-rules-session.md#client-docs)).
 
 **Evidence bar.** A finding is *reasoned*: both sides were read and a second reviewer tried to
 knock it down. Nothing here was watched in the running game unless its row says so.
