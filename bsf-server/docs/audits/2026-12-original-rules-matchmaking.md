@@ -198,11 +198,11 @@ battle record's C1. M4's finished battles where a ranked search met a quick or
 friend one can be counted: a saved battle keeps each party's rating at search time, 0 for a quick or
 friend search, so exactly one rating above 0 marks such a pair.
 
-| | Local (2026-09-16 to 2026-12-05) | Live |
+| | Local (2026-09-16 to 2026-12-05) | Live (from 2026-09-26, run 2026-12-07) |
 |---|---|---|
-| Searches that named nobody | 166 | to run |
-| ... matched | 68 | to run |
-| Searches dropped after five minutes | 1 | to run |
+| Searches that named nobody | 166 | 193 |
+| ... matched | 68 | 128 |
+| Searches dropped after five minutes | 1 | 2 |
 | Finished battles from a ranked search and an unrated one (M4) | 0 of 20 | 0 of 86 (2026-12-07) |
 
 The local searches and battles are test ones. The search numbers are all-time totals of the hourly
