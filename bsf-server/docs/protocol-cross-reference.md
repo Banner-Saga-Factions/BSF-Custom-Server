@@ -25,6 +25,8 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 
 > **The message of the day is delivered differently.** Java put the active message in the sign-in reply's `system_msg` field (`LoginSvc.java:294-298`; the client reads it at `AuthState.as:54`) and broadcast a `SystemMsg` only when it changed. Here the sign-in reply has no `system_msg`: a `SystemMsg` is pushed through the poll at every sign-in and cleared by an empty one 30 seconds later, because the red notice has no timer of its own (#269; [`dataStructures.md`](./dataStructures.md#systemmsg)).
 
+> **Rules read 2026-12-07** against the 2013 server for sign-in, sign-out, how long a session lives, and the tables *Game* (poll and location) and *Session* below: [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md).
+
 ## Account
 
 | `bsf-server` route | Java handler | Status |
@@ -94,6 +96,8 @@ All battle routes are dispatched in `bsf-server/src/services/battle/Battle.ts`. 
 | `POST /services/battle/exit/:session_key` | `BattleSvc.java` (`exit`) | shipped |
 | `POST /services/battle/surrender/:session_key` | `BattleSvc.java` (`surrender` path) | shipped (plan's M4 / Blocker #8 is already closed at `Battle.ts:519`) |
 
+> **Rules read 2026-12-07** for every route in this table, and for `BattleSystem`, `BattleMonitor` and `BattleRanking` beneath them: [`audits/2026-12-original-rules-battle.md`](./audits/2026-12-original-rules-battle.md). The renown awards were not compared.
+
 ## Versus / queue
 
 | `bsf-server` route | Java handler | Status |
@@ -111,9 +115,11 @@ All battle routes are dispatched in `bsf-server/src/services/battle/Battle.ts`. 
 
 | `bsf-server` route | Java handler | Status |
 |---|---|---|
-| `GET /services/game/:session_key` (long-poll) | `tbs/srv/web/svc/game/GameSvc.java` | shipped — collapses several Java GET handlers into one long-poll |
+| `GET /services/game/:session_key` (long-poll) | `tbs/srv/web/svc/game/GameSvc.java` | shipped — the Java one answered at once with whatever was waiting (`MsgSystem.getResponse`); ours holds the request up to 5 seconds ([`client-contract.md`](./client-contract.md) R8) |
 | `POST /services/game/leaderboards/:session_key` | `tbs/srv/web/svc/game/LeaderboardSvc.java` | shipped (live from DB `ranking` table, merged with the `data/lboard.json` historical baseline; #84) |
 | `POST /services/game/location/:session_key` | `tbs/srv/web/svc/game/LocationSvc.java` | shipped (#91 — stores the room and tells the player's friends, as the Java one did via `FriendSystem.notifyLocation`) |
+
+> **Rules read 2026-12-07** for the poll and the location route: [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md). The leaderboards route was not read.
 
 ## Friends
 
@@ -156,6 +162,8 @@ All eight shipped in M3b but were unreachable from inside the game until the fri
 | `bsf-server` route | Java handler | Status |
 |---|---|---|
 | `* /services/session/steam/overlay/:session_key/:flag` | `tbs/srv/web/svc/session/steam/overlay/SessionSteamOverlaySvc.java` | shipped (special-cased no-op pass-through in `app.ts` middleware) |
+
+> **Rules read 2026-12-07** for the overlay route: [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md).
 
 ## Download (BSF-only)
 

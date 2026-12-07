@@ -196,8 +196,8 @@ The full per-battle record (per-side Elo before/after, renown, kills, surrender 
 | `battle_end_time` | INTEGER | | Epoch-ms. |
 | `battle_victor_team` | TEXT | | Winner's `account_id` as a string. |
 | `battle_surrender` | INTEGER | NOT NULL DEFAULT 0 | `1` if won by surrender. |
-| `battle_turns` | INTEGER | | Turn count (the per-turn log itself is not persisted — #41). |
-| `battle_aborted` | INTEGER | NOT NULL DEFAULT 0 | |
+| `battle_turns` | INTEGER | | Meant for the turn count, but empty on every row: nothing raises the count it is copied from (found 2026-12-07, [`audits/2026-12-original-rules-battle.md`](audits/2026-12-original-rules-battle.md)). The per-turn log itself is not saved (#41). |
+| `battle_aborted` | INTEGER | NOT NULL DEFAULT 0 | Never written: this server has no way to call a battle off, so it is always `0`. |
 | `battle_renown` | INTEGER | NOT NULL DEFAULT 0 | Combined renown awarded. |
 | `winner_account_id` / `loser_account_id` | INTEGER | | 32-bit ids. |
 | `winner_renown` / `loser_renown` | INTEGER | NOT NULL DEFAULT 0 | Per-side renown. |

@@ -24,7 +24,7 @@ Every `/services/*` route is one of three transport patterns. "Long-poll target"
 | `/services/auth/logout/{key}` | POST | JSON | `200 OK` | — | Removes session, dequeues player; mid-battle, the battle ends as the player's surrender (#224). |
 | `/services/account/info/{key}` | GET | — | `AccountInfoData` JSON | — | Reads from `session.accountData`. |
 | `/services/game/{key}` | GET | — | `[...messages]` or `200` empty | **(this is the long-poll itself)** | 5s timeout. `pollingActive` guards concurrent polls (`429`). |
-| `/services/game/leaderboards/{key}` | POST | JSON | `LeaderboardsData` JSON | — | Served from static `data/lboard.json`. |
+| `/services/game/leaderboards/{key}` | POST | JSON | `LeaderboardsData` JSON | — | Built from the player database on top of the saved `data/lboard.json`; that file alone if the database fails. |
 | `/services/game/location/{key}` | POST | plaintext | `200 OK` | `GameLocationData` → every other player | Remembers which room the player walked into and shows it beside their name on other players' friends screens (#91). Unrecognised room names are dropped. |
 | `/services/vs/start/{key}` | POST | JSON | `[ServerStatusData]` | `BattleCreateData` (on match) | Adds to `gameQueue`; tries for a pair at once, then leaves the entry to the background pass. Accepts a friend match naming its opponent and map (#205). |
 | `/services/vs/cancel/{key}` | POST | JSON | `200 OK` | — | `dequeuePlayer(session_key)`. |
