@@ -176,10 +176,12 @@ It also found the rule table one line longer than the counts said; the counts ab
 C3 writes saved data. The count is read-only and names nobody: how many accounts carry a stand-in
 name. A player whose real name starts with `player_` would be counted too.
 
-| | Local (2026-12-07) | Live |
+| | Local (2026-12-07) | Live (2026-12-07) |
 |---|---|---|
-| Accounts | 8 | to run |
-| Name starting `player_` | 1 | to run |
+| Accounts | 8 | 25 |
+| Name starting `player_` | 1 | 0 |
+
+No live account carries a stand-in name today.
 
 C1 and C2 change only what the server holds in memory, so there is nothing to count.
 
