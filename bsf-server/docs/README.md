@@ -85,6 +85,7 @@ The four openings that day all agree with it: `Dockerfile`, `start-server.bat` a
 | See the plan written to fix that audit's high-severity findings | [`audits/2026-05-11-perf-audit-high-severity-plan.md`](audits/2026-05-11-perf-audit-high-severity-plan.md) |
 | Find out whether an area's rules have been compared with the 2013 server's, and how that comparison is done | [`audits/original-rules-review.md`](audits/original-rules-review.md) |
 | Read what the 2013 server did beneath the roster and account routes, rule by rule, and where ours differs | [`audits/2026-11-original-rules-roster.md`](audits/2026-11-original-rules-roster.md) |
+| Read what the 2013 server did in a battle, from the match to the ladder, and where ours differs | [`audits/2026-12-original-rules-battle.md`](audits/2026-12-original-rules-battle.md) |
 
 ---
 

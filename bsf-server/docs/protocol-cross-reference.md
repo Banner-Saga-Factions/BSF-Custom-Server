@@ -94,6 +94,8 @@ All battle routes are dispatched in `bsf-server/src/services/battle/Battle.ts`. 
 | `POST /services/battle/exit/:session_key` | `BattleSvc.java` (`exit`) | shipped |
 | `POST /services/battle/surrender/:session_key` | `BattleSvc.java` (`surrender` path) | shipped (plan's M4 / Blocker #8 is already closed at `Battle.ts:519`) |
 
+> **Rules read 2026-12-07** for every route in this table, and for `BattleSystem`, `BattleMonitor` and `BattleRanking` beneath them: [`audits/2026-12-original-rules-battle.md`](./audits/2026-12-original-rules-battle.md). The renown awards were not compared.
+
 ## Versus / queue
 
 | `bsf-server` route | Java handler | Status |

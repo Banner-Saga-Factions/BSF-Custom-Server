@@ -656,6 +656,8 @@ Key|Value|Description
 
   **Surrender path:** if `/battle/exit` is called while `battle.winner` is still `null`, the server delegates to the shared `finalizeSurrender()` helper (see [Battle Surrender Route](#battle-surrender-route)) which declares the opponent the winner, pushes `BattleSurrenderData` to the winner, and runs `endgame()`. Both players receive `BattleFinishedData` and renown. This route and `/battle/surrender` are the only two battle routes allowed to succeed after the opponent has disconnected.
 
+  The 2013 server did not do this: to it, `/exit` meant the player had left, not given up ([`audits/2026-12-original-rules-battle.md`](audits/2026-12-original-rules-battle.md)).
+
 ---
 
 ### Battle Surrender Route
