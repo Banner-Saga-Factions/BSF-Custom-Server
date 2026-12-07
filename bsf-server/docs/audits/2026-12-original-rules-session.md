@@ -13,18 +13,20 @@ Left out, as the plan says: forum sign-in, the message queue itself, and Discord
 original never had.
 
 Java paths are under `%USERPROFILE%\Code\bsf-refs\server-2013-java\src\main\java\tbs\srv\`.
-"Decompile" is `%USERPROFILE%\Code\bsf-refs\client-decompiled-as3\`.
+"Decompile" is `%USERPROFILE%\Code\bsf-refs\client-decompiled-as3\`. R-numbers (R1, R4 and so on)
+are the numbered things the game needs from any server, listed in
+[`client-contract.md`](../client-contract.md).
 
 ## In short
 
 This record counts **lines of the rule table**, unlike the roster record, so the numbers can be
-counted again from the table below.
+counted again from the table below. A line with two labels counts under its first.
 
 | | |
 |---|---|
 | Rule lines | 45 |
-| Same as ours | 15 |
-| Different, and an issue or document already said why | 16 |
+| Same as ours | 14 |
+| Different, and an issue or document already said why | 17 |
 | Different, small, written down here for the first time and not filed | 3 |
 | Part of something we never built, or another area's | 8 |
 | Candidate lines | 3, which make three findings (C1, C2, C5) |
@@ -35,10 +37,10 @@ counted again from the table below.
 
 | # | What differs | Evidence | History | Where it goes |
 |---|---|---|---|---|
-| C1 | **Signing in again leaves the player's friend lobbies standing.** The original ended every earlier session of the player at sign-in, and ending a session closed their lobbies. Ours, on a second sign-in, finishes their battle and takes them out of the queue, but not out of a lobby. After a crash and return: a player they had invited still sees them in the lobby; and while either player's lobby still holds the other, the lobby owner's next invitation is dropped without a word, because a lobby takes one guest. It clears when the owner leaves the friend-battle screen, which sends an exit, or when the new session ends. Not seen in the game. | `db/models/SessionData.java:169` (`generate` → `stopUser`) → `:327` (`stop` → `LobbySystem.terminateSession`); ours `src/services/auth/auth.ts` → `addSession` (no `exitAllLobbies`), `src/services/lobby.ts` → the invite route's one-guest rule; decompile `game/cfg/Lobby.as` → `exit`, `game/gui/pages/GuiFriendBattleOptions.as:98` | Never built: the lobby clean-up was added to the session clean-up and sign-out only (`ebe218b`, 2026-05-24) | New issue |
-| C2 | **A game that has stopped stays signed in for up to 35 minutes; the original allowed 45 to 90 seconds.** By default the original ended a session 45 to 90 seconds after its last request of any kind (a request extended the session only once less than half of it was left), and checked almost continuously (its worker waits 45 milliseconds between checks, where a comment says seconds). Ours ends it 30 minutes after its last poll, checked every 5 minutes. Until then the player is shown online and can be invited, keeps any lobby, and a search they left running can be matched for about the queue's 5 minutes (it is swept once a minute, so up to about 6); their opponent then waits on the loading screen until the session ends. | `util/GameConfig.java:77,449` (`SESSION_TIMEOUT_SECS`, 90 unless the server's settings change it), `db/models/SessionData.java:84-87,119-126,413-458`, `worker/SessionWorker.java:37-38` → `BaseWorker.java:75`; ours `SESSION_TTL_MS` and the `setInterval` in `src/services/auth/auth.ts`, `QUEUE_TIMEOUT_MS` in `src/services/queue.ts` | The 30 minutes came with the first clean-up (`43f9e79`, 2026-05-01), to stop memory growing; nothing compares it with the original's | New issue. Known in part: [#246](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/246) moved the clock to the poll and left the length alone; [`idea-triage.md`](../idea-triage.md#what-the-review-of-224-found-and-left-alone) keeps the wait for a crash during unit placement. Related: #413 (a search that joins the queue after its player has gone) |
-| C3 | **The fix recorded on #46 is not in the code.** #46 was closed on 2026-06-03 saying that a sign-in with no name keeps the stored name. Since `19134e4` (2026-05-02) every sign-in writes the name it was given over the stored one, and a sign-in with no usable name gives a stand-in: `player_` and the number, or a name from `data/accounts.json`. The stock game always sends a name, so this takes a changed game, a hand-made request or a test script. The original failed a sign-in that left the name out, and wrote an empty name over the stored one when the name was not text. A fix has to change the #382 test "signs in normally and ignores %s", which expects the stand-in to be saved. | ours `upsertAccount` in `src/db/account.ts` (`username = excluded.username`), `getUser` and `displayNameFrom` in `src/services/auth/auth.ts`, `test/routes/auth.test.ts:186-203`; original `LoginSvc.java:211`, `AccountData.updateDisplayName`; decompile `AuthTxn.as:24` | Never built: the code at the closing date already overwrote | New issue, linked from #46 |
-| C4 | **Six lines of the client's `wire-protocol.md` are wrong** about this area: the sign-out body, how the server picks the in-game number, the `11` in the sign-in address, the leaderboards, the original's poll hold, and where the Steam-overlay exception lives. | BSF-Client `docs/wire-protocol.md` at `origin/master`; the table under *Client docs* below | Each line was true once or was never checked | One BSF-Client issue |
+| C1 | **Signing in again leaves the player's friend lobbies standing.** The original ended every earlier session of the player at sign-in, and ending a session closed their lobbies. Ours, on a second sign-in, finishes their battle and takes them out of the queue, but not out of a lobby. After a crash and return: a player they had invited still sees them in the lobby; and while either player's lobby still holds the other, the lobby owner's next invitation is dropped without a word, because a lobby takes one guest. It clears when the owner leaves the friend-battle screen, which sends an exit, or when the new session ends. Not seen in the game. | `db/models/SessionData.java:169` (`generate` → `stopUser`) → `:327` (`stop` → `LobbySystem.terminateSession`); ours `src/services/auth/auth.ts` → `addSession` (no `exitAllLobbies`), `src/services/lobby.ts` → the invite route's one-guest rule; decompile `game/cfg/Lobby.as` → `exit`, `game/gui/pages/GuiFriendBattleOptions.as:98` | Never built: the lobby clean-up was added to the session clean-up and sign-out only (`ebe218b`, 2026-05-24) | #445 |
+| C2 | **A game that has stopped stays signed in for up to 35 minutes; the original allowed 45 to 90 seconds.** By default the original ended a session 45 to 90 seconds after its last request of any kind (a request extended the session only once less than half of it was left), and checked almost continuously (its worker waits 45 milliseconds between checks, where a comment says seconds). Ours ends it 30 minutes after its last poll, checked every 5 minutes. Until then the player is shown online and can be invited, keeps any lobby, and a search they left running can be matched for about the queue's 5 minutes (it is swept once a minute, so up to about 6); their opponent then waits on the loading screen until the session ends. | `util/GameConfig.java:77,449` (`SESSION_TIMEOUT_SECS`, 90 unless the server's settings change it), `db/models/SessionData.java:84-87,119-126,413-458`, `worker/SessionWorker.java:37-38` → `BaseWorker.java:75`; ours `SESSION_TTL_MS` and the `setInterval` in `src/services/auth/auth.ts`, `QUEUE_TIMEOUT_MS` in `src/services/queue.ts` | The 30 minutes came with the first clean-up (`43f9e79`, 2026-05-01), to stop memory growing; nothing compares it with the original's | #446. Known in part: [#246](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/246) moved the clock to the poll and left the length alone; [`idea-triage.md`](../idea-triage.md#what-the-review-of-224-found-and-left-alone) keeps the wait for a crash during unit placement. Related: #413 (a search that joins the queue after its player has gone) |
+| C3 | **The fix recorded on #46 is not in the code.** #46 was closed on 2026-06-03 saying that a sign-in with no name keeps the stored name. Since `19134e4` (2026-05-02) every sign-in writes the name it was given over the stored one, and a sign-in with no usable name gives a stand-in: `player_` and the Steam id as the server holds it, or a name from `data/accounts.json`. Every real Steam id is larger than the biggest whole number the server's language stores exactly, so the number in the stand-in is often a few away from the player's real id (#34). The stock game always sends a name, so this takes a changed game, a hand-made request or a test script. The original failed a sign-in that left the name out, and wrote an empty name over the stored one when the name was not text. A fix has to change the #382 test "signs in normally and ignores %s", which expects the stand-in to be saved. | ours `upsertAccount` in `src/db/account.ts` (`username = excluded.username`), `getUser` and `displayNameFrom` in `src/services/auth/auth.ts`, `test/routes/auth.test.ts:186-203`; original `LoginSvc.java:211`, `AccountData.updateDisplayName`; decompile `AuthTxn.as:24` | Never built: the code at the closing date already overwrote | #447, linked from #46 |
+| C4 | **Six lines of the client's `wire-protocol.md` are wrong** about this area: the sign-out body, how the server picks the in-game number, the `11` in the sign-in address, the leaderboards, the original's poll hold, and where the Steam-overlay exception lives. | BSF-Client `docs/wire-protocol.md` at `origin/master`; the table under *Client docs* below | Each line was true once or was never checked | BSF-Client #106 for four of the lines; the other two were already BSF-Client #84 (the 32-bit number) and #59 (the `11`) |
 | C5 | **There is no way to bar an account from signing in.** The original refused a disabled account with `401` and `account_disabled`. Ours signs in anyone whose proof passes. | `LoginSvc.java:251-254`, `auth/AccountData.java` (`enabled`) | Never built | [`idea-triage.md`](../idea-triage.md#barring-an-account-from-signing-in) |
 
 ## Smaller differences, written down and not filed
@@ -61,7 +63,7 @@ counted again from the table below.
 | | Unreadable body `400` | same (`express.json`) |
 | | Kiosk mode: a new account for every sign-in | never built |
 | | Steam number with a proof: Steam must say `OK` | recorded: ours also checks the proof belongs to that number (#326; the original did not, `Steam.java:542-544`), but lets a made-up small number (1 to 2,147,483,647) in with no proof at all ([`security.md`](../security.md)) |
-| | No proof, or Steam refuses: `400 invalid steam login` | recorded: `401`, and `409` when Steam could not be asked (#326, #391); a made-up small number needs no proof, so it signs in |
+| | No proof, or Steam refuses: `400 invalid steam login` | recorded: `401`, and `409` when Steam could not be asked (#326, #391); a made-up small number needs no proof, so it signs in. (In the original, a sign-in with no proof field at all failed with a server error, `500`, before the check: `LoginSvc.java:232` reads the field outside its error handling) |
 | | No Steam key set: every Steam sign-in refused | recorded: ours lets it through and says so at start-up ([`serverEndpoints.md`](../serverEndpoints.md#login)) |
 | | Retry the Steam check once after 1 second | different, small (above) |
 | | Test switches: always accept, a load-test proof | never built |
@@ -74,11 +76,11 @@ counted again from the table below.
 | | Reply: `vbb_name` | different, small (above) |
 | | Reply: `system_msg`, the red notice | recorded: pushed instead, and cleared after 30 seconds (#269, the note under Auth in [`protocol-cross-reference.md`](../protocol-cross-reference.md#auth)) |
 | | Missing language filled in | different, small (above) |
-| `SessionData.generate` | End the player's earlier sessions: battle, search | same (#224) |
+| `SessionData.generate` | End the player's earlier sessions: battle, search | recorded: the search is cancelled, as when any session ends; the battle is finished as the leaver's surrender, as in the "tell the battle" line below (#224) |
 | | ... and their lobbies | **missing, C1** |
 | | ... and their friends' "online" mark, then set again | same in effect: ours sends "online" again, and never "offline" between |
 | | Save the session, and a history row (address, system, language, screen) | never built; sign-ins are counted without them (#267) |
-| | Ask Steam for the player's country and currency, then send the currency | never built (store) |
+| | Ask Steam for the player's country and currency, then send the currency | never built (store). The original handed that request to a background worker; if it could not hand it over, it ended the new session and the whole sign-in failed with a server error, `500` (`SessionData.java:173-178` and `updateSteamUserInfo`, `LoginSvc.java:286-288`). A refusal from Steam itself came later and did not stop the sign-in |
 | | Empty the player's waiting messages | same: a new session starts with a new list |
 | | Join the global chat and the player's own lobby chat room | global: same, everyone is in it. Lobby chat rooms belong to the chat area |
 | | Tell friends the player is online | same (#91) |
@@ -142,8 +144,8 @@ between runs). `util/GameConfig` and
 
 ## Client docs
 
-Six lines of BSF-Client `docs/wire-protocol.md` (at `origin/master`, 2026-12-07), for one
-BSF-Client issue:
+Six lines of BSF-Client `docs/wire-protocol.md` (at `origin/master`, 2026-12-07). The second
+and third were already filed as BSF-Client #84 and #59; the other four are BSF-Client #106:
 
 | Line | What it says | What is so |
 |---|---|---|
@@ -188,7 +190,7 @@ timeout`, `reaper`, `crashed game`, `stale session`, `signs in again lobby`, `ac
 `ban`, `maintenance`, `system message`, `protocol version`; docs, rules and `misc/` for
 `exitAllLobbies`, `signs in again`, `SESSION_TIMEOUT`, `90 seconds`, `keepalive`, `game_rebooting`,
 `Offline for Maintenance`, `rebooting`, `disabl`, `ban`. Found: #224, #246, #268, #269, #392, #413,
-#417, and the 503 row of `error-handling.md`. Nothing public for C1, C3 or C5; C2 in part.
+#417, and the 503 row of `error-handling.md`. Nothing public for C1, C3 or C5; C2 in part. For C4, a search of BSF-Client issues made after the review (2026-12-07) found #84 and #59, which already held two of its six lines.
 
 ## Docs corrected in the same change
 
