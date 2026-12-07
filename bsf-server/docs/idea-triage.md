@@ -911,7 +911,8 @@ refused a sign-in for one that was switched off, with `401` and the text `accoun
 has no such mark, so the operator cannot keep a player out.
 
 **Why not yet.** Nobody has needed to. A player kept out by account would come back on a new
-Discord account, so a bar is only as strong as the sign-in behind it. A made-up Steam number needs no proof at all, which is an even cheaper way round.
+Discord account, so a bar is only as strong as the sign-in behind it. A made-up Steam number needs no proof at
+all, which is an even cheaper way round.
 
 **If it is picked up.** A refusal at sign-in is not enough on its own: the player's session at the
 time would run on until it ends. The game shows a refused sign-in's text, so the reason can be
