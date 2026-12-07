@@ -23,8 +23,8 @@ counted again from the table below.
 | | |
 |---|---|
 | Rule lines | 45 |
-| Same as ours | 17 |
-| Different, and an issue or document already said why | 14 |
+| Same as ours | 15 |
+| Different, and an issue or document already said why | 16 |
 | Different, small, written down here for the first time and not filed | 3 |
 | Part of something we never built, or another area's | 8 |
 | Candidate lines | 3, which make three findings (C1, C2, C5) |
@@ -36,8 +36,8 @@ counted again from the table below.
 | # | What differs | Evidence | History | Where it goes |
 |---|---|---|---|---|
 | C1 | **Signing in again leaves the player's friend lobbies standing.** The original ended every earlier session of the player at sign-in, and ending a session closed their lobbies. Ours, on a second sign-in, finishes their battle and takes them out of the queue, but not out of a lobby. After a crash and return: a player they had invited still sees them in the lobby; and while either player's lobby still holds the other, the lobby owner's next invitation is dropped without a word, because a lobby takes one guest. It clears when the owner leaves the friend-battle screen, which sends an exit, or when the new session ends. Not seen in the game. | `db/models/SessionData.java:169` (`generate` → `stopUser`) → `:327` (`stop` → `LobbySystem.terminateSession`); ours `src/services/auth/auth.ts` → `addSession` (no `exitAllLobbies`), `src/services/lobby.ts` → the invite route's one-guest rule; decompile `game/cfg/Lobby.as` → `exit`, `game/gui/pages/GuiFriendBattleOptions.as:98` | Never built: the lobby clean-up was added to the session clean-up and sign-out only (`ebe218b`, 2026-05-24) | New issue |
-| C2 | **A game that has stopped stays signed in for up to 35 minutes; the original allowed about 90 seconds.** By default the original ended a session 45 to 90 seconds after its last request of any kind (a request extended the session only once less than half of it was left), and checked almost continuously (its worker waits 45 milliseconds between checks, where a comment says seconds). Ours ends it 30 minutes after its last poll, checked every 5 minutes. Until then the player is shown online and can be invited, keeps any lobby, and a search they left running can be matched for up to the queue's 5-minute limit; their opponent then waits on the loading screen until the session ends. | `util/GameConfig.java:77,449` (`SESSION_TIMEOUT_SECS`, 90 unless the server's settings change it), `db/models/SessionData.java:84-87,119-126,413-458`, `worker/SessionWorker.java:26-30` → `BaseWorker.java:75`; ours `SESSION_TTL_MS` and the `setInterval` in `src/services/auth/auth.ts`, `QUEUE_TIMEOUT_MS` in `src/services/queue.ts` | The 30 minutes came with the first clean-up (`43f9e79`, 2026-05-01), to stop memory growing; nothing compares it with the original's | New issue. Known in part: [#246](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/246) moved the clock to the poll and left the length alone; [`idea-triage.md`](../idea-triage.md#what-the-review-of-224-found-and-left-alone) keeps the wait for a crash during unit placement. Related: #413 (a search that joins the queue after its player has gone) |
-| C3 | **The fix recorded on #46 is not in the code.** #46 was closed on 2026-06-03 saying that a sign-in with no name keeps the stored name. Since `19134e4` (2026-05-02) every sign-in writes the name it was given over the stored one, and a sign-in with no usable name gives a stand-in: `player_` and the number, or a name from `data/accounts.json`. The stock game always sends a name, so this takes a changed game, a hand-made request or a test script. The original failed a sign-in that left the name out, and saved no name at all for one that was not text. A fix has to change the #382 test "signs in normally and ignores %s", which expects the stand-in to be saved. | ours `upsertAccount` in `src/db/account.ts` (`username = excluded.username`), `getUser` and `displayNameFrom` in `src/services/auth/auth.ts`, `test/routes/auth.test.ts:187-199`; original `LoginSvc.java:211`, `AccountData.updateDisplayName`; decompile `AuthTxn.as:24` | Never built: the code at the closing date already overwrote | New issue, linked from #46 |
+| C2 | **A game that has stopped stays signed in for up to 35 minutes; the original allowed 45 to 90 seconds.** By default the original ended a session 45 to 90 seconds after its last request of any kind (a request extended the session only once less than half of it was left), and checked almost continuously (its worker waits 45 milliseconds between checks, where a comment says seconds). Ours ends it 30 minutes after its last poll, checked every 5 minutes. Until then the player is shown online and can be invited, keeps any lobby, and a search they left running can be matched for up to the queue's 5-minute limit; their opponent then waits on the loading screen until the session ends. | `util/GameConfig.java:77,449` (`SESSION_TIMEOUT_SECS`, 90 unless the server's settings change it), `db/models/SessionData.java:84-87,119-126,413-458`, `worker/SessionWorker.java:37-38` → `BaseWorker.java:75`; ours `SESSION_TTL_MS` and the `setInterval` in `src/services/auth/auth.ts`, `QUEUE_TIMEOUT_MS` in `src/services/queue.ts` | The 30 minutes came with the first clean-up (`43f9e79`, 2026-05-01), to stop memory growing; nothing compares it with the original's | New issue. Known in part: [#246](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/246) moved the clock to the poll and left the length alone; [`idea-triage.md`](../idea-triage.md#what-the-review-of-224-found-and-left-alone) keeps the wait for a crash during unit placement. Related: #413 (a search that joins the queue after its player has gone) |
+| C3 | **The fix recorded on #46 is not in the code.** #46 was closed on 2026-06-03 saying that a sign-in with no name keeps the stored name. Since `19134e4` (2026-05-02) every sign-in writes the name it was given over the stored one, and a sign-in with no usable name gives a stand-in: `player_` and the number, or a name from `data/accounts.json`. The stock game always sends a name, so this takes a changed game, a hand-made request or a test script. The original failed a sign-in that left the name out. A fix has to change the #382 test "signs in normally and ignores %s", which expects the stand-in to be saved. | ours `upsertAccount` in `src/db/account.ts` (`username = excluded.username`), `getUser` and `displayNameFrom` in `src/services/auth/auth.ts`, `test/routes/auth.test.ts:186-203`; original `LoginSvc.java:211`, `AccountData.updateDisplayName`; decompile `AuthTxn.as:24` | Never built: the code at the closing date already overwrote | New issue, linked from #46 |
 | C4 | **Six lines of the client's `wire-protocol.md` are wrong** about this area: the sign-out body, how the server picks the in-game number, the `11` in the sign-in address, the leaderboards, the original's poll hold, and where the Steam-overlay exception lives. | BSF-Client `docs/wire-protocol.md` at `origin/master`; the table under *Client docs* below | Each line was true once or was never checked | One BSF-Client issue |
 | C5 | **There is no way to bar an account from signing in.** The original refused a disabled account with `401` and `account_disabled`. Ours signs in anyone whose proof passes. | `LoginSvc.java:251-254`, `auth/AccountData.java` (`enabled`) | Never built | [`idea-triage.md`](../idea-triage.md#barring-an-account-from-signing-in) |
 
@@ -60,8 +60,8 @@ counted again from the table below.
 | | While rebooting, `503 game_rebooting` | recorded: never sent; [`error-handling.md`](../error-handling.md) says the game shows a dialog that quits it |
 | | Unreadable body `400` | same (`express.json`) |
 | | Kiosk mode: a new account for every sign-in | never built |
-| | Steam number with a proof: Steam must say `OK` | same, and ours also checks the proof belongs to that number (#326; the original did not, `Steam.java:542-544`) |
-| | No proof, or Steam refuses: `400 invalid steam login` | recorded: `401`, and `409` when Steam could not be asked (#326, #391) |
+| | Steam number with a proof: Steam must say `OK` | recorded: ours also checks the proof belongs to that number (#326; the original did not, `Steam.java:542-544`), but lets a made-up small number (1 to 2,147,483,647) in with no proof at all ([`security.md`](../security.md)) |
+| | No proof, or Steam refuses: `400 invalid steam login` | recorded: `401`, and `409` when Steam could not be asked (#326, #391); a made-up small number needs no proof, so it signs in |
 | | No Steam key set: every Steam sign-in refused | recorded: ours lets it through and says so at start-up ([`serverEndpoints.md`](../serverEndpoints.md#login)) |
 | | Retry the Steam check once after 1 second | different, small (above) |
 | | Test switches: always accept, a load-test proof | never built |
@@ -82,14 +82,14 @@ counted again from the table below.
 | | Empty the player's waiting messages | same: a new session starts with a new list |
 | | Join the global chat and the player's own lobby chat room | global: same, everyone is in it. Lobby chat rooms belong to the chat area |
 | | Tell friends the player is online | same (#91) |
-| `SessionData` and `SessionWorker` | A session ends 90 s after its last request of any kind | **different, C2** |
-| | Only the poll keeps it alive | recorded: ours counts the poll only, deliberately (#246) |
+| `SessionData` and `SessionWorker` | A session ends 45 to 90 s after its last request of any kind | **different, C2** |
+| | Any request that carries the session key keeps it alive | recorded: ours counts the poll only, deliberately (#246) |
 | | Ending a session: cancel the search | same |
 | | ... end the lobby | same, on sign-out and the clean-up (not on a second sign-in: C1) |
 | | ... tell friends the player went offline | same |
 | | ... tell the battle | recorded: ours finishes it as the leaver's surrender (#224) |
 | | ... daily streak and last-online time | streak: #417. Last-online belongs to the friends area |
-| | An unknown or ended session key: `401` | same ([`client-contract.md`](../client-contract.md), #180) |
+| | An unknown or ended session key: `401` | recorded: ours answers `401` only to a key that looks like ours (32 hex characters) and `403` to anything else ([`client-contract.md`](../client-contract.md), #180) |
 | | Sessions are kept in the database, so a web-server restart keeps players signed in | recorded: ours are in memory (#392) |
 | | While rebooting: every request `503`, and all sessions ended | recorded (as the first `503` line) |
 | | Every hour, the daily streak of everyone online | recorded: #417 |
@@ -151,7 +151,7 @@ BSF-Client issue:
 | *32-bit constraint* | The server reduces a Steam number by subtracting a fixed amount, and a Discord id "the same way" | Since #140 each player's number is stored at first sign-in. A Steam player usually gets that reduced number and a Discord player the id's low 30 bits; a player whose usual number is taken gets a different one (`src/services/auth/accountId.ts`) |
 | After the walkthrough | The server can use `11` as the "no session needed" value | Since #193 the server lets the sign-in address through by its shape, for any version of 1 to 3 digits (#167) |
 | Game table, leaderboards | The server returns the static `data/lboard.json` | Built from the database since #84, with the static file as the fallback |
-| *How long does the server hold it?* | The 10-second hold described the original server | The original answered at once (`MsgSystem.getResponse`); 300 ms is how long it spent collecting messages |
+| *How long does the server hold it?* | The 10-second hold described the original server | The original answered at once (`MsgSystem.getResponse`); 300 ms was only the longest it would spend collecting them |
 | Session table | The overlay exception is in `src/index.ts` | It is in `src/app.ts` |
 
 ## The attempt to disprove
@@ -163,7 +163,7 @@ answers was then checked at the source.
 |---|---|---|---|
 | C1 | Stands | No test covers it; no issue mentions a second sign-in and lobbies. Two Java line numbers were wrong | Yes, `SessionData.java:169,327` |
 | C2 | **Partly** | Nothing drops a quiet player sooner: the queue never reads the poll time, the loading checks only log, and the game has no loading time limit. But the original's limit was 45 to 90 seconds, a default the settings could change, and three line numbers were wrong. #413 is related | Yes, `SessionData.java:84-87,119-126`, `GameConfig.java:449` |
-| C3 | Stands | The #382 test expects the stand-in to be saved, so a fix changes it. The original failed only a sign-in that left the name out | Yes, `auth.test.ts:187-199`, `AccountData.updateDisplayName` |
+| C3 | Stands | The #382 test expects the stand-in to be saved, so a fix changes it. The original failed a sign-in that left the name out | Yes, `auth.test.ts:186-203`, `AccountData.updateDisplayName` |
 | C4 | **Partly** | Five lines stand. The sixth is half wrong: a Steam player's usual number is still the reduced one; only the Discord half and the "always" are wrong | Yes, `accountId.ts` |
 | C5 | Stands | #428 (erasing an account) is a different matter | Yes |
 

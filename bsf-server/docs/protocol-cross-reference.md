@@ -111,6 +111,8 @@ All battle routes are dispatched in `bsf-server/src/services/battle/Battle.ts`. 
 | `POST /services/game/leaderboards/:session_key` | `tbs/srv/web/svc/game/LeaderboardSvc.java` | shipped (live from DB `ranking` table, merged with the `data/lboard.json` historical baseline; #84) |
 | `POST /services/game/location/:session_key` | `tbs/srv/web/svc/game/LocationSvc.java` | shipped (#91 — stores the room and tells the player's friends, as the Java one did via `FriendSystem.notifyLocation`) |
 
+> **Rules read 2026-12-07** for the poll and the location route: [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md). The leaderboards route was not read.
+
 ## Friends
 
 **There was never a friend route to port.** The original had no friend endpoint of any kind: friendship
@@ -152,6 +154,8 @@ All eight shipped in M3b but were unreachable from inside the game until the fri
 | `bsf-server` route | Java handler | Status |
 |---|---|---|
 | `* /services/session/steam/overlay/:session_key/:flag` | `tbs/srv/web/svc/session/steam/overlay/SessionSteamOverlaySvc.java` | shipped (special-cased no-op pass-through in `app.ts` middleware) |
+
+> **Rules read 2026-12-07** for the overlay route: [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md).
 
 ## Download (BSF-only)
 
