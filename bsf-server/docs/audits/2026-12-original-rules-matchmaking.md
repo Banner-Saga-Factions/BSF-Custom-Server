@@ -183,7 +183,7 @@ source. M5 was not put to it.
 |---|---|---|
 | M1 | Stands, one statement refuted | The game does read a server notice in every state, so "nothing could tell it" was cut |
 | M2 | Stands, one statement refuted | A canceller paired again is no longer tied to the first battle, so "it ends when their session ends" was cut |
-| M4 | Stands, one statement refuted | A quick and ranked pair is stamped with the quick search's type, so it goes to ladder 0 |
+| M4 | Stands, one statement refuted | Where neither names an opponent, a quick and ranked pair is stamped quick, so it goes to ladder 0 |
 | Smaller differences | One refuted | If the search arrives first, the original can also make a battle and call it off |
 | "Recorded" rows | Three refuted | #164 and #356 do not cover these routes |
 | Counts and files | Table count stands; two file notes refuted | Which files an earlier record counts |
@@ -193,16 +193,16 @@ source. M5 was not put to it.
 
 M1 writes no saved data, so this is a measure of how often it happens, not of damage. Each dropped
 search adds one to `search_timeouts` in the hourly player numbers. M2's battles are counted with the
-battle record's C1. M4's finished battles can be counted: a saved battle keeps
-each party's rating at search time, 0 for a quick search, so exactly one rating above 0 marks a mixed
-pair.
+battle record's C1. M4's finished battles where a ranked search met a quick or
+friend one can be counted: a saved battle keeps each party's rating at search time, 0 for a quick or
+friend search, so exactly one rating above 0 marks such a pair.
 
 | | Local (2026-09-16 to 2026-12-05) | Live |
 |---|---|---|
 | Searches that named nobody | 166 | to run |
 | ... matched | 68 | to run |
 | Searches dropped after five minutes | 1 | to run |
-| Finished battles from a mixed pair (M4) | 0 of 20 | to run |
+| Finished battles from a ranked search and an unrated one (M4) | 0 of 20 | to run |
 
 The local searches and battles are test ones. The search numbers are all-time totals of the hourly
 player numbers; the last line is read from the saved battles. Neither names anybody.
