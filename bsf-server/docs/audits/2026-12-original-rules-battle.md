@@ -132,7 +132,7 @@ counted by its first.
 `BattleFinishedData`, `BattleKilledData`, `BattleMoveData`, `BattleReadyData`,
 `BattleRenownAwardType`, `BattleRewardData`, `BattleSurrenderData`, `BattleSyncData`;
 `data/BattleFinishedReport`.
-**Read in part (5 more; 4 once the sign-in record, which reads `SessionData` whole, is counted):** `util/VsType` (which types are rated), `worker/VsWorker` (the abort on a
+**Read in part (5, of which 4 new to the total; the sign-in record reads `SessionData` whole):** `util/VsType` (which types are rated), `worker/VsWorker` (the abort on a
 cancel, and how a battle's parties are built), `db/models/SessionData` (`notifyExpiry`),
 `worker/AchievementWorker` (it answers the battle), `util/BattleSceneListDef` (the random map).
 `data/EntityDef` and `db/models/UserData` were read again in part; the roster record already counts

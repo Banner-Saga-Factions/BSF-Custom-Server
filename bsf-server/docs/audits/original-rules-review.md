@@ -98,5 +98,10 @@ Before adding a row, check the earlier records' lists so no file is counted twic
 whole now that an earlier area read in part moves from one column to the other, and a file newly
 read in part is counted once in the second.
 
+When areas run at the same time, each adds its row at the end of the table and leaves the running
+total alone; the last area to land adds the total up again from every record's lists. Resolve a
+conflict in this table on your own machine, not in GitHub's editor, and after each merge read the
+table on `main` again: merging two areas on 2026-12-07 left a row below the total and two totals.
+
 **Running total: 80 of 175 files read whole, 10 more in part.** Matchmaking, the lobby, chat,
 friends, leaderboards and the renown rules have not been read this way.
