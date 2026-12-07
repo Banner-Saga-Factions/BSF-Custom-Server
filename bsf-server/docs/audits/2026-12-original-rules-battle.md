@@ -132,7 +132,7 @@ counted by its first.
 `BattleFinishedData`, `BattleKilledData`, `BattleMoveData`, `BattleReadyData`,
 `BattleRenownAwardType`, `BattleRewardData`, `BattleSurrenderData`, `BattleSyncData`;
 `data/BattleFinishedReport`.
-**Read in part (5 more):** `util/VsType` (which types are rated), `worker/VsWorker` (the abort on a
+**Read in part (5, of which 4 new to the total; the sign-in record reads `SessionData` whole):** `util/VsType` (which types are rated), `worker/VsWorker` (the abort on a
 cancel, and how a battle's parties are built), `db/models/SessionData` (`notifyExpiry`),
 `worker/AchievementWorker` (it answers the battle), `util/BattleSceneListDef` (the random map).
 `data/EntityDef` and `db/models/UserData` were read again in part; the roster record already counts
@@ -200,19 +200,19 @@ counted. Nothing saved marks a battle that ended before loading, and the turn co
 so the count is an estimate: surrendered battles in which nobody killed anything, and the shorter of
 them. It also counts real early surrenders. It names nobody.
 
-| | Local (2026-12-07) | Live |
+| | Local (2026-12-07) | Live (2026-12-07) |
 |---|---|---|
-| Battles | 20 | to run |
-| Ended by a surrender | 10 | to run |
-| ... with no kill on either side | 10 | to run |
-| ... and under 3 minutes | 10 | to run |
-| Battle rows with no turn count | 20 | to run |
+| Battles | 20 | 86 |
+| Ended by a surrender | 10 | 33 |
+| ... with no kill on either side | 10 | 29 |
+| ... and under 3 minutes | 10 | 24 |
+| Battle rows with no turn count | 20 | 86 |
 
 The local battles are test battles, which is why every surrender is short. The three-minute line
 misses a game closed while loading and left to time out, which ends about half an hour later.
 
 C3 also writes saved data. Its count is the battles where either party's power was under 6: **0 of
-20** on the local database (2026-12-07), live to run.
+20** on the local database (2026-12-07), and **1 of 86** live (2026-12-07).
 
 ## Searches made for "already known"
 

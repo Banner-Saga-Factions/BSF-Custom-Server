@@ -93,16 +93,17 @@ Java paths are under `%USERPROFILE%\Code\bsf-refs\server-2013-java\src\main\java
 | Area | Date | Record | Java files read whole | Read in part |
 |---|---|---|---|---|
 | Roster and account | 2026-11-16 | [`2026-11-original-rules-roster.md`](2026-11-original-rules-roster.md) | 31 | 5 |
-| Battle | 2026-12-07 | [`2026-12-original-rules-battle.md`](2026-12-original-rules-battle.md) | 29, of which 28 new to the total (the roster read `BattlePartyData` whole, and `BattleSystem` and `BattleMonitor` in part) | 5 |
+| Sign-in, session and the poll | 2026-12-07 | [`2026-12-original-rules-session.md`](2026-12-original-rules-session.md) | 21 (`LoginSvc`, in part for the roster, is now read whole) | 4 |
+| Battle | 2026-12-07 | [`2026-12-original-rules-battle.md`](2026-12-original-rules-battle.md) | 29, of which 28 new to the total (the roster read `BattlePartyData` whole, and `BattleSystem` and `BattleMonitor` in part) | 5, of which 4 new (the sign-in record reads `SessionData` whole) |
 
 Before adding a row, check the earlier records' lists so no file is counted twice; a file read
 whole now that an earlier area read in part moves from one column to the other, and a file newly
 read in part is counted once in the second.
 
-**Running total: 59 of 175 files read whole, 8 more in part.** Matchmaking, sign-in and the poll,
-the lobby, chat, friends, leaderboards and the renown rules have not been read this way.
-| Sign-in, session and the poll | 2026-12-07 | [`2026-12-original-rules-session.md`](2026-12-original-rules-session.md) | 21 | 4 |
+When areas run at the same time, each adds its row at the end of the table and leaves the running
+total alone; the last area to land adds the total up again from every record's lists. Resolve a
+conflict in this table on your own machine, not in GitHub's editor, and after each merge read the
+table on `main` again: merging two areas on 2026-12-07 left a row below the total and two totals.
 
-**Running total: 52 of 175 files read whole, 8 more in part.** (`LoginSvc`, in part for the roster,
-is now read whole.) Battle, matchmaking, the lobby, chat, friends, leaderboards and the renown rules
-have not been read this way.
+**Running total: 80 of 175 files read whole, 10 more in part.** Matchmaking, the lobby, chat,
+friends, leaderboards and the renown rules have not been read this way.
