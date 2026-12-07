@@ -99,3 +99,8 @@ read in part is counted once in the second.
 
 **Running total: 59 of 175 files read whole, 8 more in part.** Matchmaking, sign-in and the poll,
 the lobby, chat, friends, leaderboards and the renown rules have not been read this way.
+| Sign-in, session and the poll | 2026-12-07 | [`2026-12-original-rules-session.md`](2026-12-original-rules-session.md) | 21 | 4 |
+
+**Running total: 52 of 175 files read whole, 8 more in part.** (`LoginSvc`, in part for the roster,
+is now read whole.) Battle, matchmaking, the lobby, chat, friends, leaderboards and the renown rules
+have not been read this way.
