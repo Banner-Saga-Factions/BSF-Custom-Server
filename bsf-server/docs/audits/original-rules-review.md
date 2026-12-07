@@ -51,7 +51,7 @@ Java paths are under `%USERPROFILE%\Code\bsf-refs\server-2013-java\src\main\java
 | Area | Date | Record | Java files read whole | Read in part |
 |---|---|---|---|---|
 | Roster and account | 2026-11-16 | [`2026-11-original-rules-roster.md`](2026-11-original-rules-roster.md) | 31 | 5 |
-| Matchmaking | 2026-12-07 | [`2026-12-original-rules-matchmaking.md`](2026-12-original-rules-matchmaking.md) | 8 | 1 |
+| Matchmaking | 2026-12-07 | [`2026-12-original-rules-matchmaking.md`](2026-12-original-rules-matchmaking.md) | 8 | 4 |
 
-**Running total: 39 of 175 files read whole, 6 more in part.** Battle, sign-in and the poll, the
+**Running total: 39 of 175 files read whole, 9 more in part.** Battle, sign-in and the poll, the
 lobby, chat, friends, leaderboards and the renown rules have not been read this way.

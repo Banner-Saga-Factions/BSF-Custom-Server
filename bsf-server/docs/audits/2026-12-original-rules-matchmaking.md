@@ -26,23 +26,23 @@ counted by its first.
 
 | | |
 |---|---|
-| Rule lines | 42 |
-| Same as ours, or the same in effect | 17 |
-| Different, and an issue or document already said why | 13 |
-| Different, small, written down here for the first time and not filed | 4 |
+| Rule lines | 43 |
+| Same as ours, or the same in effect | 18 |
+| Different, and an issue or document already said why | 11 |
+| Different, small, written down here for the first time and not filed | 6 |
 | Part of something we never built, or another area's | 5 |
 | Candidate lines | 3: M1, M4, and the cancel's abort, which is the battle record's C1 refined here as M2 |
 | Findings from the game's side, the docs and the issues | 2 more (M3, M5) |
-| Refuted by the second reviewer | not yet run |
+| Refuted by the second reviewer | no finding; statements inside M1, M2 and M4, one smaller note, three rule rows and two file notes (below) |
 
 ## Findings
 
 | # | What differs | Evidence | History | Where it goes |
 |---|---|---|---|---|
-| M1 | **A search nobody answers within five minutes is dropped without a word to the game, and the player goes on searching a list they are no longer on.** The original put no time limit on a search: it lasted until the player cancelled, searched again, was matched, or their session ended. Ours drops it after five minutes (swept once a minute, so up to six). The game is not told, and nothing could tell it: the searching screen reads only the battle-created message, and it has no time limit of its own (its only timer is the ten-second countdown after an opponent is found). So the player keeps waiting with the searching text and music running, is left out of the "players waiting" counts everyone else sees, and can be matched by nobody, until they back out by hand and search again. On a server this quiet, the cost is the match itself: a second player who starts searching at minute six is not paired with the first, though both are on the searching screen. The other half of the five minutes, a game that has stopped whose search stays matchable, is the sign-in record's C2. | Original: `worker/VsWorker.java:265-273` (`isExpiring`, `isExpired` always false), `:973-981` (the only place a search could expire), `db/models/SessionData.java:320` (a session that ends cancels its search); ours `QUEUE_TIMEOUT_MS` and `expireStaleSearches` in `src/services/queue.ts:720-745`; decompile `game/session/states/VersusFindMatchState.as:107-178` (reads only `BattleCreateData`), `game/gui/pages/GuiVersus.as:256-269`, `:297-308`, `:321-330` (the only timer is the countdown after a match), `game/gui/page/VersusPage.as:186-196`, `:212-222` (backing out by hand) | Built different from the start: added as an "idle timeout" (`e2d654d`, 2026-04-20), a month before the original's matchmaking was ported. Nothing compares it with the original | New issue |
-| M2 | **A cancel that crosses a new match leaves that battle standing. The original called it off.** The game's cancel from the searching screen always carries search number 0: it sets the number to 0 one line before sending the cancel, in both the shipped game and the 2013 game source. In the original, every cancel also sent an abort with no battle named, which reached every battle the player was in, and 0 matched any search; so a cancel that arrived just after the server had paired the player, before their game had seen the battle, called the battle off for both under the battle record's C1 rules (the canceller's game had not said ready). In ours, a cancel only takes the player off the waiting list, which by then they are not on, so the battle stands. The canceller's game never shows it: only the searching screen reads the battle-created message, and it has gone. The other player loads in and waits. On our side nothing ends that: the loading checks only write to the log, the turn deadline starts only at the first turn message, and both games go on asking for messages, so both sessions live. The waiting player's way out is to leave, which the game sends as a surrender, so they take the loss and the player who cancelled is rated and paid for a win. Otherwise it ends when the canceller's session ends. What the waiting player's game shows meanwhile was not traced. The window is short: from the pairing until the battle-created message reaches the canceller's game. | Original: `worker/VsWorker.java:413-417`, `:492-504` (every cancel sends `BattleAbortData` with no battle id), `battle/BattleSystem.java:273-276` (an abort with no battle goes to all the player's battles), `battle/BattleMonitor.java:675-685` ("zero match_handle means match all"), `:698-732` (the abort itself, battle record C1), `:1936`; game: decompile `game/session/states/VersusFindMatchState.as:88-105` (`match_handle = 0` at `:95`, then the cancel at `:103`), 2013 game source `game/code/client/lib.game/src/game/session/states/VersusFindMatchState.as:38-59` (the same order, `:47` and `:58`), decompile `VersusFindMatchState.as:122-177` (the only reader of the battle-created message); ours `/vs/cancel` → `dequeuePlayer` in `src/services/queue.ts:747-750`, `:905-908`, `startLoadChecks` and `refreshTurnDeadline` in `src/services/battle/Battle.ts:286-308`, `:382-447`, its first caller at `:720` (the turn message) | Never built (the battle record's C1) | **Not a new issue:** a fourth way into the battle record's C1, with its own acceptance criterion in that issue: a `/vs/cancel` from a player who is in a battle they have not said ready in must call that battle off. It arrives on another route than the surrender and session-end paths C1 lists, so a fix aimed only at those would miss it |
+| M1 | **A search nobody answers within five minutes is dropped without telling the game, and the player goes on searching a list they are no longer on.** The original put no time limit on a search: it lasted until the player cancelled, searched again, was matched, or their session ended. Ours drops it after five minutes (swept once a minute, so up to six). The searching screen reads only the battle-created message, and it has no time limit of its own (its only timer is the ten-second countdown after an opponent is found). So the player keeps waiting with the searching text and music running, is left out of the "players waiting" counts everyone else sees, and can be matched by nobody, until they back out by hand and search again. On a server this quiet, the cost is the match itself: a second player who starts searching at minute six is not paired with the first, though both are on the searching screen. The other half of the five minutes, a game that has stopped whose search stays matchable, is the sign-in record's C2. | Original: `worker/VsWorker.java:265-273` (`isExpiring`, `isExpired` always false), `:973-981` (the only place a search could expire), `db/models/SessionData.java:320` (a session that ends cancels its search); ours `QUEUE_TIMEOUT_MS` and `expireStaleSearches` in `src/services/queue.ts:720-745`; decompile `game/session/states/VersusFindMatchState.as:107-178` (reads only `BattleCreateData`), `game/gui/pages/GuiVersus.as:256-269`, `:297-308`, `:321-330` (the only timer is the countdown after a match), `game/gui/page/VersusPage.as:186-196`, `:212-222` (backing out by hand) | Never built: ours added an "idle timeout" (`e2d654d`, 2026-04-20), a month before the original's matchmaking was ported. Nothing compares it with the original | New issue |
+| M2 | **A cancel that crosses a new match leaves that battle standing. The original called it off.** The game's cancel from the searching screen always carries search number 0: it sets the number to 0 before sending the cancel, in both the shipped game and the 2013 game source. In the original, every cancel also sent an abort with no battle named, which reached every battle the player was in, and 0 matched any search; so a cancel that arrived just after the server had paired the player, before their game had seen the battle, called the battle off for both under the battle record's C1 rules (the canceller's game had not said ready). In ours, a cancel only takes the player off the waiting list, which by then they are not on, so the battle stands. The canceller's game never shows it: only the searching screen reads the battle-created message, and it has gone. The other player loads in and waits. On our side nothing ends that: the loading checks only write to the log, the turn deadline starts only at the first turn message, and both games go on asking for messages, so both sessions live. The waiting player's way out is to leave, which the game sends as a surrender, so they take the loss and the player who cancelled is given the win. What the waiting player's game shows meanwhile was not traced. The window is short: from the pairing until the battle-created message reaches the canceller's game. | Original: `worker/VsWorker.java:413-417`, `:492-504` (every cancel sends `BattleAbortData` with no battle id), `battle/BattleSystem.java:273-276` (an abort with no battle goes to all the player's battles), `battle/BattleMonitor.java:675-685` ("zero match_handle means match all"), `:698-732` (the abort itself, battle record C1), `:1936`; game: decompile `game/session/states/VersusFindMatchState.as:88-105` (`match_handle = 0` at `:95`, then the cancel at `:103`), 2013 game source `game/code/client/lib.game/src/game/session/states/VersusFindMatchState.as:38-59` (the same order, `:47` and `:58`), decompile `VersusFindMatchState.as:122-177` (the only reader of the battle-created message); ours `/vs/cancel` → `dequeuePlayer` in `src/services/queue.ts:747-750`, `:905-908`, `startLoadChecks` and `refreshTurnDeadline` in `src/services/battle/Battle.ts:286-308`, `:382-447` (called only from the battle's turn routes) | Never built (the battle record's C1) | **Not a new issue:** a fourth way into the battle record's C1, with its own acceptance criterion in that issue: a `/vs/cancel` from a player who is in a battle they have not said ready in must call that battle off. It arrives on another route than the surrender and session-end paths C1 lists, so a fix aimed only at those would miss it |
 | M3 | **Two lines of the client's `wire-protocol.md` versus section are wrong.** It says the matchmaking math "is still M2 on the server side"; it was ported on 2026-05-21. And the cancel's search number is always 0, which the table's `{match_handle}` does not say. | BSF-Client `docs/wire-protocol.md` → *Versus / queue*; `98c3029` (the port); decompile `VersusFindMatchState.as:95,103` | Never checked | One BSF-Client issue |
-| M4 | **A pair of searches of different types plays as one type.** Neither server keeps match types apart: the original only adds 1 to a mixed pair's score, so a quick search and a ranked one of equal power can be paired once the ranked search's rating window has opened past 50, which takes about 12 seconds; with the five-second passes, they are paired between about 12 and 22 seconds after the ranked search starts. The original then gave each party its own type, and rated each by it. Ours stamps both parties with the type of whichever search was being checked, and the battle's ladder follows that type, so the same pair can land on ladder 0 or ladder 1 depending on the order of the passes. #198's first wave is about to take the battle's tournament from the queue entries; it should take the type per party too. Whether the game's Ranked button works at all is not settled (#198). | `worker/VsWorker.java:700-703` (each party's own `type`), `:753-756`; ours `tryCreateBattle` in `src/services/queue.ts:538-546` (`a.type`), `src/services/battle/Battle.ts:229`, `:378` | Never built | Comment on [#198](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/198), for its first wave |
+| M4 | **A pair of searches of different types plays as one type.** Neither server keeps match types apart: the original only adds 1 to a mixed pair's score, so a quick search and a ranked one of equal power can be paired once the ranked search's rating window has opened past 50, which takes about 12 seconds; with the five-second passes, they are paired between about 12 and 22 seconds after the ranked search starts. The original then gave each party its own type, and rated each by it. Ours stamps both parties with the type of whichever search was being checked, and the battle's ladder follows that type. Where neither search names an opponent, that is the quick search, so the ranked player's battle is a quick one on ladder 0. #198's first wave is about to take the battle's tournament from the queue entries; it should take the type per party too. Whether the game's Ranked button works at all is not settled (#198). | `worker/VsWorker.java:700-703` (each party's own `type`), `:753-756`; ours `tryCreateBattle` in `src/services/queue.ts:538-546` (`a.type`), `src/services/battle/Battle.ts:229`, `:378` | Never built | Comment on [#198](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/198), for its first wave |
 | M5 | **The "players waiting" counts a player gets at sign-in arrive the same way in both servers**, so #334 (the Steam Deck showed no "player is searching" banner) is not a difference between them. A lead, not traced: the game drops a count message without a word if it arrives before its own match-monitor exists. | Original `worker/VsWorker.java:430-436` (counts queued for each new session); ours `getInitialData` in `src/services/auth/auth.ts:72-80`; decompile `game/session/GameFsm.as:219-226` (`if(config.factions)`, else dropped), `game/cfg/GameConfig.as:455-468` (when that is built) | Not a code history | Comment on [#334](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/334) |
 
 ## Smaller differences, written down and not filed
@@ -50,18 +50,21 @@ counted by its first.
 - **The party a search is judged on.** The original read the party from the request, loaded each
   unit from the player's roster, and dropped the search without a word if the list was empty or named
   a unit the player did not own (`VsWorker.java:182-209`). Ours ignores the request's party and uses
-  the party saved on the account (`calculateLevel`, `queue.ts:271-285`). The game saves the party
-  whenever it changes, so the two should agree; nothing refuses an empty one.
+  the party saved on the account (`calculateLevel`, `queue.ts:271-285`). Nothing refuses an empty
+  one.
 - **A second search from the same player.** The original took the earlier search out and kept the
   new one (`VsWorker.java:592`). Ours answers `409` and keeps the earlier one (`queue.ts:797-800`),
   which the game does not re-send. The game's own re-send of a search whose reply was lost lands on
-  the earlier search, so the player is still searching. The "Battle!" button on a "Match Available"
+  the earlier search, so the player is still searching. A cancel that is lost is not re-sent: the old
+  search stays, the next one gets `409`, and a match made from the old search carries the old number,
+  which the searching screen ignores. The "Battle!" button on a "Match Available"
   notice (`game/cfg/VsMonitor.as:317-321`) sends a cancel and then a new search as two separate
-  requests (`VersusFindMatchState.as:63-66`, `VersusCancelState.as:47-53`); if the search arrives
-  first, the cancel's 0 then removes whichever search is left, in both servers, so it ends the same.
-  The order they arrive in was not traced.
+  requests (`VersusFindMatchState.as:63-66`, `VersusCancelState.as:47-53`). If the search arrived
+  first, the original could pair it at once and the cancel would then call that battle off; ours
+  answers `409` and makes no battle. The order they arrive in was not traced.
 - **Which player is party 0.** On a match made the moment a player searched, the original put the
-  newcomer first (`VsWorker.java:625`, `:697-703`); on the five-second pass, the earlier search. Ours
+  newcomer first (`VsWorker.java:625`, `:697-703`); on the five-second pass, whichever search was
+  being checked (`:984`). Ours
   always puts the earlier search first (`queue.ts:505-510`). Rewards are read by position either way
   ([`client-contract.md`](../client-contract.md) R12); what else the game does with the order was not
   traced.
@@ -77,10 +80,10 @@ counted by its first.
 
 | Original | Rule | Ours |
 |---|---|---|
-| `VsSvc.start` | A number missing from the body: an error, so `500`, which the game re-sends for ever | recorded: ours fills a default or answers `400` (#164) |
+| `VsSvc.start` | A number missing from the body: an error, so `500`, which the game re-sends while it stays on the screen | different, small: ours accepts the search (`timer` falls back to 45, `tourney_id` is not read, `match_handle` is kept as sent) |
 | | An unknown match type: an error, so `500` | recorded: ours answers `400` ([`serverEndpoints.md`](../serverEndpoints.md#join-queue)) |
-| | Answer: the count of signed-in sessions, with the player's waiting messages | recorded: ours sends the number of waiting searches, which the game never reads ([`dataStructures.md`](../dataStructures.md#serverstatusdata)); waiting messages go by the poll (#356) |
-| `VsSvc.cancel` | Answer: the player's waiting messages | recorded: #356 |
+| | Answer: the count of signed-in sessions, with the player's waiting messages | recorded: ours sends the number of waiting searches, which the game never reads ([`dataStructures.md`](../dataStructures.md#serverstatusdata)); waiting messages go by the poll |
+| `VsSvc.cancel` | Answer: the player's waiting messages | different, small: ours answers with nothing; they go by the poll, as #356 says of the leave-battle reply |
 | `VsWorker.handleFind` | The player's earlier search is taken out first | different, small (above) |
 | | A tournament that does not exist, or one the player may not fight in now (not started, ended, not joined, or the day's battles used up): dropped without a word | never built: tournaments (#201) |
 | `VsFindEntry` | No party, or a unit the player does not own: dropped without a word | different, small (above) |
@@ -94,7 +97,7 @@ counted by its first.
 | `isExpired` | A search has no time limit | **different, M1** |
 | `bumpThresholds` | Ranked and tourney: equal power only | same |
 | | Quick, friend: the power window opens from 0 over 90 s | recorded: 20 s ([`ARCHITECTURE.md`](../ARCHITECTURE.md), the settings table) |
-| | ... to 3 + (power − 1) / 3, kept between 0 and 4: 3 for power 0 to 3, 4 above | recorded: 4 for everyone (#97) |
+| | ... to 3 + (power − 1) / 3, kept between 0 and 4: 3 for power 0 to 3, 4 above | recorded: 4 for everyone (#97, `b2cc6c0`) |
 | | Rated types: the rating window opens from 4 to 4,000 over 1,000 s | same |
 | `checkWindows` | Both players' windows must admit the gap | same |
 | | A rating gap counts as 50 when either rating is 0 | same |
@@ -111,23 +114,23 @@ counted by its first.
 | | Friendly only when both asked for a friend match | same |
 | | The tournament from either search | recorded: #198 (ours from the type) |
 | | Each party keeps its own match type | **different, M4** |
+| | Each party carries its player's own search number back | same (`Battle.ts:363`) |
 | | The newcomer is party 0 on an immediate match | different, small (above) |
 | `evictUser` | A cancel takes out only the search with that number, or any when 0 | same in effect: the game always sends 0 |
 | `noticeCancel` | Every cancel also calls off any battle the player has not said ready in | **missing: the battle record's C1, refined as M2** |
 | `decrementMatching` | ... held back while a match is being made | never needed: ours makes a match in one step |
 | `SessionData.stop` | A session that ends cancels the search | same (the sign-in record) |
-| `broadcastVsQueueData` | Each join or leave sends the quick, ranked and tourney counts, by power, to everyone | different, small: ours skips players in a battle (above) |
+| `broadcastVsQueueData` | Each join or leave sends that type's counts (quick, ranked or tourney), by power, to everyone | different, small: ours skips players in a battle (above) |
 | `constructVsQueueData` | Searches that named an opponent are left out of the counts | same |
 | `handleSessionStartedData` | A new session is sent the three counts | same (M5) |
 
 **Files read whole (8):** `web/svc/vs/VsSvc`; `vs/VsSystem`; `vs/data/VsCancelData`, `VsFindData`,
-`VsMatchData`; `worker/VsWorker`; `data/VsQueueData`; `util/VsType`. The battle record read
-`VsType` whole and `VsWorker` in part, and counted neither.
-**Read in part (1 more):** `util/Tourney` (`canUserBattle`). Read again in part, counted elsewhere:
-`battle/BattleMonitor` (`handleBattleAbort`), `battle/BattleSystem` (the abort's routing, the battle
-count), `db/models/SessionData` (`stop`), `worker/BaseWorker` (the wait between passes),
-`data/EntityDef` (`getPower`), `db/models/UserData`, `util/GameConfig` (`KIOSK`), and
-`data/TourneyDef` for one field name only.
+`VsMatchData`; `worker/VsWorker`; `data/VsQueueData`; `util/VsType`.
+**Read in part (4 more):** `util/Tourney` (`canUserBattle`), `data/TourneyDef` (one field name),
+`db/models/SessionData` (`stop`), `worker/BaseWorker` (the wait between passes). Read again in part,
+and counted by the roster record: `battle/BattleMonitor` (`handleBattleAbort`), `battle/BattleSystem`
+(the abort's routing, the battle count), `data/EntityDef` (`getPower`), `db/models/UserData`,
+`util/GameConfig` (`KIOSK`).
 
 The original also sent counts of searches, cancels, matches, waiting times and battles under way to
 a monitoring service (`VsWorker.java:867-942`, `BattleSystem.recordBattleConcurrency`). Ours counts
@@ -171,13 +174,26 @@ Two lines of BSF-Client `docs/wire-protocol.md` → *Versus / queue* (at `origin
 
 ## The attempt to disprove
 
-Not run yet; it is the review's job. The claims for the second reviewer are in the review handoff.
+One reviewer was briefed to refute the findings and the notes beside them. It read code and ran
+our queue code with stand-ins; nothing was run in the game. Its corrections were then checked at the
+source. M5 was not put to it.
+
+| Claim | Its answer | What it added or corrected |
+|---|---|---|
+| M1 | Stands, one statement refuted | The game does read a server notice in every state, so "nothing could tell it" was cut |
+| M2 | Stands, one statement refuted | A canceller paired again is no longer tied to the first battle, so "it ends when their session ends" was cut |
+| M4 | Stands, one statement refuted | A quick and ranked pair does not land on either ladder: it is the quick one |
+| Smaller differences | One refuted | The "Battle!" restart does not end the same if the search arrives first |
+| "Recorded" rows | Three refuted | #164 and #356 do not cover these routes |
+| Counts and files | Table count stands; two file notes refuted | Which files an earlier record counts |
+| Docs corrected | Stands, two lines missed | `protocol-cross-reference.md`'s new note and `ARCHITECTURE.md` |
 
 ## Counts
 
 M1 writes no saved data, so this is a measure of how often it happens, not of damage. Each dropped
 search adds one to `search_timeouts` in the hourly player numbers. M2's battles are counted with the
-battle record's C1.
+battle record's C1. M4's battles cannot be counted: a battle is saved under one type, so a mixed
+pair looks like two quick searches.
 
 | | Local (2026-09-16 to 2026-12-05) | Live |
 |---|---|---|
@@ -185,8 +201,8 @@ battle record's C1.
 | ... matched | 68 | to run |
 | Searches dropped after five minutes | 1 | to run |
 
-The local searches are test searches. The live numbers come from the script that prints the player
-numbers (`deploy/inspect-db.mjs --numbers`), which shows the last week; it names nobody.
+The local searches are test searches. Both columns are totals over all the hours saved; the live
+query only reads, and names nobody.
 
 ## Searches made for "already known"
 
@@ -199,7 +215,8 @@ Issue titles and bodies in this repository for `queue`, `matchmaking`, `match_ha
 `QUEUE_TIMEOUT`, `five min`, `5 min`, `EQ_CONST`, `computeDynamicPowerMax`, `uniform cap`,
 `session_count`, `playersOnline`. Found: #97, #198 (with its comments of 2026-09-26 and
 2026-10-15), #201, #205, #208, #210, #213, #232, #256, #267, #288, #289, #334, #356, #413, and
-BSF-Client #50. Nothing for M1, M2 or M4; the five-minute drop is described in
+BSF-Client #50. Also open, about the counts' notice and not traced here: #389. Nothing for M1, M2 or
+M4; the five-minute drop is described in
 [`ARCHITECTURE.md`](../ARCHITECTURE.md), [`gameFlow.md`](../gameFlow.md) and
 [`observability.md`](../observability.md), none of which says what the game does after it.
 
@@ -208,4 +225,5 @@ BSF-Client #50. Nothing for M1, M2 or M4; the five-minute drop is described in
 [`protocol-cross-reference.md`](../protocol-cross-reference.md) (the start route is no longer "still
 M2", and a dated note under the Versus table), [`serverEndpoints.md`](../serverEndpoints.md) (what the
 search number is, what `party` holds, and that a cancel can cross a match),
-[`gameFlow.md`](../gameFlow.md) (the search's answer, and the cancel's number).
+[`gameFlow.md`](../gameFlow.md) (the search's answer, and the cancel's number),
+[`ARCHITECTURE.md`](../ARCHITECTURE.md) (the search number is not used for a cancel).

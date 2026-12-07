@@ -103,7 +103,7 @@ All battle routes are dispatched in `bsf-server/src/services/battle/Battle.ts`. 
 
 > **Rules read 2026-12-07** for both routes and the matchmaking beneath them (`VsWorker.java`):
 > [`audits/2026-12-original-rules-matchmaking.md`](./audits/2026-12-original-rules-matchmaking.md).
-> Two differences nothing had recorded: ours drops a search after five minutes without telling the
+> Among what it found: ours drops a search after five minutes without telling the
 > game, and a cancel that crosses a new match leaves that battle standing, where the original called
 > it off.
 

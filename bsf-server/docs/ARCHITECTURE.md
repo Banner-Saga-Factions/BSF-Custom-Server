@@ -133,7 +133,7 @@ class Session {
   session_key: string         // Random 32-hex token = 128 bits (crypto.randomBytes(16), #53)
   display_name: string
   battle_id?: string
-  match_handle?: number       // Client-supplied queue handle (used for cancel)
+  match_handle?: number       // The game's number for this search, handed back in the battle
   accountData: AccountRow | null  // Populated after login; in-memory truth for party/roster
   pollingActive: boolean      // Guards concurrent /game polls — returns 429 if true
   data: any[]                 // Buffer for outgoing messages
