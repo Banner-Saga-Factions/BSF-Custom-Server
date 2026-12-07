@@ -904,6 +904,26 @@ _Technical: the per-rule total is the `per_rule` filter in `.github/workflows/qu
 the description reading is `stripHidden` in `scripts/check-word-caps.js`, `check-pr-size.js` and
 `review-tier.js`, and the record check is `missingRecordLines` in `review-tier.js`._
 
+### Barring an account from signing in
+
+**Verdict: not building it yet.** The 2013 server kept an "enabled" mark on every account and
+refused a sign-in for one that was switched off, with `401` and the text `account_disabled`. Ours
+has no such mark, so the operator cannot keep a player out.
+
+**Why not yet.** Nobody has needed to. A player kept out by account would come back on a new
+Discord account, so a bar is only as strong as the sign-in behind it. A made-up Steam number needs no proof at
+all, which is an even cheaper way round.
+
+**If it is picked up.** A refusal at sign-in is not enough on its own: the player's session at the
+time would run on until it ends. The game shows a refused sign-in's text, so the reason can be
+plain words, but that is only known for the Discord route: on the Steam route the patched game
+reads a `401` or `400` as "Steam refused" and offers a Discord sign-in, which would be a way back
+in for a barred Steam player. Pick the refusal with that in mind.
+
+_Read from the code on 2026-12-07 (`LoginSvc.java:251-254`, `auth/AccountData.java`), in the review
+recorded in [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md).
+Not tried in the game._
+
 ## How something gets onto this page
 
 A review or a planning session produces three kinds of finding: defects, which get fixed; wrong
