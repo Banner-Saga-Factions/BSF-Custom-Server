@@ -98,8 +98,14 @@ All battle routes are dispatched in `bsf-server/src/services/battle/Battle.ts`. 
 
 | `bsf-server` route | Java handler | Status |
 |---|---|---|
-| `POST /services/vs/start/:session_key` | `tbs/srv/web/svc/vs/VsSvc.java` → `tbs/srv/worker/VsWorker.java` (NOT `VsSystem.java`, which is just a RabbitMQ wrapper) | shipped — power-recompute-at-match-creation race + band-expansion math are still **M2** |
+| `POST /services/vs/start/:session_key` | `tbs/srv/web/svc/vs/VsSvc.java` → `tbs/srv/worker/VsWorker.java` (NOT `VsSystem.java`, which is just a RabbitMQ wrapper) | shipped; the widening power and rating windows were ported in M2 (2026-05-21) |
 | `POST /services/vs/cancel/:session_key` | `VsSvc.java` (cancel path) | shipped |
+
+> **Rules read 2026-12-07** for both routes and the matchmaking beneath them (`VsWorker.java`):
+> [`audits/2026-12-original-rules-matchmaking.md`](./audits/2026-12-original-rules-matchmaking.md).
+> Two differences nothing had recorded: ours drops a search after five minutes without telling the
+> game, and a cancel that crosses a new match leaves that battle standing, where the original called
+> it off.
 
 ## Game (long-poll + misc)
 

@@ -28,8 +28,8 @@ See [chat data structure](./dataStructures.md) for chat data structure
 
 - When the player enters the great hall to queue, the client POSTs to `services/game/location/{session_key}` with the message `loc_great_hall`
 - When the player enters the queue for quick play, the client POSTs to `services/vs/start/{session_key}` with queue data (see [Join Queue](./serverEndpoints.md#join-queue)).
-  - The server responds with no data, but adds the client to the queue
-- If the client leaves the queue without finding a match, a POST request is made to `services/vs/cancel/{session_key}` with the match handle to be cancelled, the server responds with no data and removes the client from the queue.
+  - The server adds the client to the queue and answers with a `ServerStatusData` (see [Join Queue](./serverEndpoints.md#join-queue))
+- If the client leaves the queue without finding a match, a POST request is made to `services/vs/cancel/{session_key}` (its search number is always `0`); the server responds with no data and removes the client from the queue.
 - If a match is found for the client, they are removed from the queue automatically.
 
 When the queue changes, by a player joining or by any way of leaving it (cancelling, being matched, timing out, signing out, or their game going away), the new count for that kind of match is sent to every player not in a battle. Each client receives it on `services/game/{session_key}` as they poll the server. Friend searches are never announced: the game has no counter for them and stops polling if sent one. *(Technical: every removal goes through `removeFromQueue` in `src/services/queue.ts`, which announces each match kind once, #210.)*
