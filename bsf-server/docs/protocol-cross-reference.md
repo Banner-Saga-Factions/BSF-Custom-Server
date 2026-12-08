@@ -40,6 +40,9 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 > unit's start date, gave back missing starting units at sign-in and kept the daily streak, and we
 > do none of those; the record says where each went.
 >
+> **Renown rules read 2026-12-07** for the renown a new account starts with:
+> [`audits/2026-12-original-rules-renown.md`](./audits/2026-12-original-rules-renown.md).
+>
 > **New-account setup runs at login on both sides, and we ported two thirds of it.** `AccountInit`
 > sits in the Java package named after `/account/info`, but its only caller is the login route
 > (`tbs/srv/web/svc/auth/login/LoginSvc.java:279`), so the original set a first-time player up in the
@@ -79,6 +82,9 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 > it found that the rows above do not carry: a hired unit gets no start date (#332), a unit's
 > battles are never counted (#416), a party change is not told to the lobby (#419), and a stat
 > purchase is not held to the game's own limits (#420).
+>
+> **Renown rules read 2026-12-07** for every charge and refund in this table:
+> [`audits/2026-12-original-rules-renown.md`](./audits/2026-12-original-rules-renown.md).
 
 ## Battle
 
@@ -92,11 +98,11 @@ All battle routes are dispatched in `bsf-server/src/services/battle/Battle.ts`. 
 | `POST /services/battle/query/:session_key` | `BattleSvc.java` (`query`) | shipped |
 | `POST /services/battle/move/:session_key` | `BattleSvc.java` (`move`) | shipped |
 | `POST /services/battle/action/:session_key` | `BattleSvc.java` (`action`) | shipped |
-| `POST /services/battle/killed/:session_key` | `BattleSvc.java` (`killed`) → `tbs/srv/battle/BattleMonitor.checkBattleFinished()` + `BattleRanking` + `RenownSystem` | shipped — Elo is still **M1**, the 6 renown award types are still **M1.5** |
+| `POST /services/battle/killed/:session_key` | `BattleSvc.java` (`killed`) → `tbs/srv/battle/BattleMonitor.checkBattleFinished()` + `BattleRanking` + `RenownSystem` | shipped — rating since **M1**; five of the original's eight renown awards since **M1.5** (2026-05-20), with the differences in the [renown record](./audits/2026-12-original-rules-renown.md) |
 | `POST /services/battle/exit/:session_key` | `BattleSvc.java` (`exit`) | shipped |
 | `POST /services/battle/surrender/:session_key` | `BattleSvc.java` (`surrender` path) | shipped (plan's M4 / Blocker #8 is already closed at `Battle.ts:519`) |
 
-> **Rules read 2026-12-07** for every route in this table, and for `BattleSystem`, `BattleMonitor` and `BattleRanking` beneath them: [`audits/2026-12-original-rules-battle.md`](./audits/2026-12-original-rules-battle.md). The renown awards were not compared.
+> **Rules read 2026-12-07** for every route in this table, and for `BattleSystem`, `BattleMonitor` and `BattleRanking` beneath them: [`audits/2026-12-original-rules-battle.md`](./audits/2026-12-original-rules-battle.md). The renown a battle pays was read on 2026-12-07 too: [`audits/2026-12-original-rules-renown.md`](./audits/2026-12-original-rules-renown.md).
 
 ## Versus / queue
 
@@ -138,6 +144,9 @@ signed in — we have no Steam friend graph to import, and the game ships no way
 > **Rules read 2026-12-07** for the friends list, and for the achievements a battle earned: [`audits/2026-12-original-rules-social.md`](./audits/2026-12-original-rules-social.md).
 > Among what it found: players never earn achievements (C1), and the friends list's win:loss figure was
 > the pair's own record of friend battles (C2).
+
+> **Renown rules read 2026-12-07** for the FRIEND bonus in the row above:
+> [`audits/2026-12-original-rules-renown.md`](./audits/2026-12-original-rules-renown.md).
 
 ## Chat
 
@@ -203,3 +212,7 @@ All eight shipped in M3b but were unreachable from inside the game until the fri
 | `tbs/srv/web/svc/monitor/MonitorSvc.java` | superseded by `GET /health` — no port needed. |
 | Per-player turn length (`data.timer` on the queue entry, `VsSvc.java:58` → `VsWorker.java:701-703`) | **ported 2026-08-31 (#213)**; before that we invented it from the seat, which came from misreading capture `0058_s.txt`. **Three divergences.** (1) **We give the battle one clock, not one per player.** `sharedTurnTimer` takes the lower of the two requests, except that `0` (no clock) counts only when both asked for it — otherwise one modified client could take a stranger's clock away and, because a no-clock battle is never ended by our per-turn deadline while the player's game is still running (#224), stall for ever. (2) We accept only the lengths the game offers (0, 30, 45 or 60, else 45; the friend lobby keeps its current one, #222); the reference accepts any number, and a negative would reach a countdown the game builds without checking. (3) The reference's `dTimer` matchmaking term (`VsWorker.java:751`), which prefers pairing players who want the same length, is left out — see [`idea-triage.md`](./idea-triage.md). Note the server's own per-turn deadline is **ours**: the reference has no turn timeout of any kind. |
 | `VsType.FRIEND` handling in `tbs/srv/worker/VsWorker.java` (the `forcematch` pairing and the `friendly` battle rules) | **ported 2026-08-27 (#205)**, verified end to end in the running game including the endgame (renown `+0` with an empty breakdown, rating and win/loss written to ladder 0). `VsType.FRIEND(equalPower=false, eloWindow=false)` copied into `MODE_CONFIG`; `checkForceMatch` ported, consulted **before** the power/rating windows as the reference does; `friendly` requires both sides to have asked (`VsWorker.java:705`). **Three divergences.** (1) The reference's mirror-image force-match branch (`VsWorker.java:789`) tests the wrong side's field and can never fire; we implement the behaviour its comments describe, in both directions. (2) `allowRanking=false` was **not** ported — a friend match moves rating and win/loss here, a decision taken rather than inherited; only the no-renown half of the original's answer was kept. (3) The requested map is checked against a short allow-list first, because a name the game cannot find makes it abandon the battle. |
+
+> **Searched 2026-12-07, not read:** the renown the store, paid add-ons and tournaments paid or charged
+> (`IapUtil`, `SteamDlc`, `TourneyJoinSvc`, `Tourney`); one line each in
+> [the renown record](./audits/2026-12-original-rules-renown.md).
