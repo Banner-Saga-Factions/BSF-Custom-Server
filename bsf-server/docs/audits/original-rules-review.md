@@ -89,33 +89,35 @@ knock it down. Nothing here was watched in the running game unless its row says 
 
 Java paths are under `%USERPROFILE%\Code\bsf-refs\server-2013-java\src\main\java\tbs\srv\`. The
 2013 server has 175 Java files, counting two developer tools above that folder and two tests under
-`src	est\java`.
+`src\test\java`. Each row counts only what that area adds to the total, so it can be smaller than
+the record's own list.
 
 | Area | Date | Record | Added to files read whole | Change to files read in part |
 |---|---|---|---|---|
 | Roster and account | 2026-11-16 | [`2026-11-original-rules-roster.md`](2026-11-original-rules-roster.md) | 31 | +5 |
-| Sign-in, session and the poll | 2026-12-07 | [`2026-12-original-rules-session.md`](2026-12-original-rules-session.md) | 21 (one of them, `LoginSvc`, was in part) | +3 (4 added, `LoginSvc` moved out) |
-| Battle | 2026-12-07 | [`2026-12-original-rules-battle.md`](2026-12-original-rules-battle.md) | 28 (`BattleSystem` and `BattleMonitor` were in part) | +2 (4 added, 2 moved out) |
-| Matchmaking | 2026-12-07 | [`2026-12-original-rules-matchmaking.md`](2026-12-original-rules-matchmaking.md) | 8 (`VsWorker` and `VsType` were in part) | 0 (2 added, 2 moved out) |
-| Lobby, chat, friends, leaderboards, achievements | 2026-12-07 | [`2026-12-original-rules-social.md`](2026-12-original-rules-social.md) | 31 (`LobbySystem`, `ChatSystem` and `AchievementWorker` were in part) | -3 (3 moved out) |
+| Sign-in, session and the poll | 2026-12-07 | [`2026-12-original-rules-session.md`](2026-12-original-rules-session.md) | 21 (one of them, `LoginSvc`, was in part) | +3 (4 added, `LoginSvc` moved to whole) |
+| Battle | 2026-12-07 | [`2026-12-original-rules-battle.md`](2026-12-original-rules-battle.md) | 28 (`BattleSystem` and `BattleMonitor` were in part) | +2 (4 added, 2 moved to whole) |
+| Matchmaking | 2026-12-07 | [`2026-12-original-rules-matchmaking.md`](2026-12-original-rules-matchmaking.md) | 8 (`VsWorker` and `VsType` were in part) | 0 (2 added, 2 moved to whole) |
+| Lobby, chat, friends, leaderboards, achievements | 2026-12-07 | [`2026-12-original-rules-social.md`](2026-12-original-rules-social.md) | 31 (`LobbySystem`, `ChatSystem` and `AchievementWorker` were in part) | -3 (3 moved to whole) |
 | Renown | 2026-12-07 | [`2026-12-original-rules-renown.md`](2026-12-original-rules-renown.md) | 5 | 0 |
 
 Before adding a row, check the earlier records' lists so no file is counted twice; a file read
 whole now that an earlier area read in part moves from one column to the other, and a file newly
 read in part is counted once in the second.
 
-When areas run at the same time, each adds its row at the end of the table and leaves the running
-total alone; the last area to land adds the total up again from every record's lists. Resolve a
+When areas run at the same time, each adds its row at the end of the table and leaves the total
+line alone; the last area to land adds the total up again from every record's lists. Resolve a
 conflict in this table on your own machine, not in GitHub's editor, and after each merge read the
 table on `main` again: merging two areas on 2026-12-07 left a row below the total and two totals.
 
 **Total, added up from every record's lists (2026-12-08): 124 of 175 files read whole, 7 more in
-part.** The other 44 were not read: six are covered by one-line entries in the
-[renown record](2026-12-original-rules-renown.md), and 38 are listed below.
+part.** The other 44 were not read: 41 are listed below, and the
+[renown record](2026-12-original-rules-renown.md) has a line for `IapUtil`, `SteamDlc` and
+`TourneyJoinSvc`.
 
 ## Files no area read
 
-These had no mention in any area's record when the total was added up (2026-12-08). Each was
+No area's record named these by class name when the total was added up (2026-12-08). Each was
 looked at only far enough to say what it did; its rules were not compared, so none counts as read.
 
 **Starting up and shared plumbing**
@@ -139,8 +141,8 @@ looked at only far enough to say what it did; its rules were not compared, so no
 |---|---|
 | `AuthDataVbb` | Checked a forum sign-in's password against the forum's database |
 | `UsernameData` | An empty shell; nothing calls it |
-| `CharacterListDef` | The shape of the roster inside the account reply |
-| `ICharacterClassProvider` | How unit code looks up a class by name |
+| `CharacterListDef` | A shape for the roster; nothing uses it |
+| `ICharacterClassProvider` | How the code for units looks up a unit class by name |
 | `GameLocationData` | The queued note that a player changed room, read by the friends worker |
 | `BattleSceneListItemDef` | One battle map: its name, how often to pick it, and whether it is for testing |
 | `BattleTxnTurnInitSend` | Reads a turn's opening message; nothing calls it |
@@ -154,6 +156,9 @@ looked at only far enough to say what it did; its rules were not compared, so no
 | `IapInfoSvc` | Logged the request and answered `200` |
 | `IapFinalizeSvc` | Asked Steam to complete the purchase, then granted it |
 | `IapCartItem` | One line of a cart |
+| `InAppPurchaseCurrencyDef` | One currency and its conversion rate |
+| `InAppPurchaseItemDef` | One store item: its price and what it granted |
+| `InAppPurchaseItemListDef` | The store's list of items, currencies and paid add-ons |
 | `CurrencyData` | The message telling the game which currency the player pays in |
 | `SteamDlcDef` | A list of paid add-ons; nothing calls it |
 | `SteamDlcWorker` | At sign-in, granted each owned add-on not yet granted |
@@ -172,7 +177,7 @@ looked at only far enough to say what it did; its rules were not compared, so no
 
 | File | What it did |
 |---|---|
-| `AdminSvc` | For an admin: read or set the system message, read battle figures, look into a message queue |
+| `AdminSvc` | For an admin: read or set the system message, read battle figures, empty a message queue and return what was in it |
 | `MonitorSvc` | Reported the server's memory and cache use |
 | `MetricsWorker` | Woke every six hours; all its work is commented out |
 | `MetricsSessionStartedData` | A sign-in record for monitoring; nothing calls it |
