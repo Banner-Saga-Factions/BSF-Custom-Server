@@ -141,7 +141,9 @@ narrowed sentences that earlier fixes had written. One table row, on what the fr
 bad request, was wrong three times running, as each fix claimed something about all of them.
 Battle and matchmaking also took four rounds each (2026-12-07). So on
 2026-12-08 the [review skill](../../.claude/skills/bsf-review/SKILL.md) dropped the two-round limit: a
-review now repeats on each round's fixes until a round finds nothing.
+review now repeats on each round's fixes until a round finds nothing. Its new rule to stop and ask
+when a line is flagged in two rounds running would have stopped social and matchmaking after round
+3: each had a line flagged in rounds 2 and 3.
 
 **The lesson:** correct a wrong sentence by deleting it or claiming less. A rewrite that claims
 more is a new claim to review.
