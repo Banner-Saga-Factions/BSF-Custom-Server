@@ -148,6 +148,19 @@ when a line is flagged in two rounds running would have stopped social and match
 **The lesson:** correct a wrong sentence by deleting it or claiming less. A rewrite that claims
 more is a new claim to review.
 
+### A plan whose steps point at each other (2026-12-08)
+
+The review of the milestones re-plan (a plan, not code) ran nine rounds. Each round's fixes
+produced the next round's findings, and mostly in the same way: a fix changed one step, and
+another step, the checklist at the end or a ready-to-paste prompt still said the old thing. The
+fixes that settled fastest deleted something: moving an item out of a wave, or dropping a branch
+of the plan once the owner had answered its question. One owner answer closed two findings at once.
+Rewrites that added a condition ("if yes, then …") were the ones that came back.
+
+**The lesson:** in a plan whose steps refer to each other, after each fix search the plan for every
+other mention of what changed. Prefer asking the owner to settle a branch over writing both branches
+out.
+
 ## Moving text between documents
 
 The rules are in [`../CLAUDE.md`](../CLAUDE.md) under *Documentation conventions*. These are the
