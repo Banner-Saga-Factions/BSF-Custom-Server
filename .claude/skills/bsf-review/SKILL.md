@@ -118,8 +118,8 @@ Run the checker alone. Brief it with what changed since the last reviewed commit
 Rounds after the second mostly find errors that earlier fixes wrote ([the case](../../../bsf-server/docs/retrospectives.md#correct-a-sentence-by-claiming-less-2026-12-08)), so keep them small:
 
 - **From round 3, fix by deleting or narrowing only** (making a sentence claim less). A finding that needs new prose or new code goes on the list below instead.
-- **From round 3, run the checker on Sonnet** (`model: "sonnet"`) on every tier, in place of section 2's Opus.
-- **Stop and ask the user** after round 5, or when the same sentence, table row or line is flagged in any two rounds running, even if a fix narrowed it in between. Ask whether to cut it, run another round, or end the review with the list below.
+- **From round 3, run the checker on Sonnet** (`model: "sonnet"`) on every tier, in place of the model section 2 sets.
+- **Stop and ask the user** after round 5, or when the same sentence, table row or line is flagged in any two rounds running, even if a fix narrowed it in between. Ask whether to cut the flagged line, run another round, or end the review with the list below.
 - **Keep the chat small.** After each round, add its result to the handoff file's *Review progress*. When the chat may be past about 150,000 tokens (the units a model reads text in; the user can check with `/context`), commit, and give the user a one-line prompt to resume from the handoff in a new chat.
 
 When the review stops, list for the user every item still open, each with its evidence:

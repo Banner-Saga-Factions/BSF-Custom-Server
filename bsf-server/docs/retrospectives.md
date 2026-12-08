@@ -65,8 +65,8 @@ descriptions, and reads only the conversations started in the main checkout fold
 a size, not a precise share.
 
 Every change was getting the same two agents whatever it touched. So the review skill now sorts a
-change into a tier by the files it changes, runs the refuter only on the top tier, and stops after
-two rounds ([#344](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/344)).
+change into a tier by the files it changes, runs the refuter only on the top tier, and stopped after
+two rounds until 2026-12-08 ([#344](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/344)).
 
 **The tiers save less than they sound.** Sorting the 40 highest-numbered merged pull requests with
 the tier list as first written gives 3 in tier 0, 20 in tier 1 and 17 in tier 2. Of the 14 merged
