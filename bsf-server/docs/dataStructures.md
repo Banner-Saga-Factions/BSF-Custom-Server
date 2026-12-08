@@ -517,7 +517,7 @@ The 2013 server also wrote `reliable_msg_id` (`system_<timestamp>`), `reliable_m
 ---
 
 ## `AchievementProgressData`
-Pushed to **both** players at the start of endgame (before the database writes), one message per achievement type. **Placeholder today** — every `delta` is `0` and `total` is `1`; real achievement tracking is not yet implemented, so these exist only to keep the client's achievement UI from erroring. Produced by `endgame()`. Java DTO: `tbs.srv.util.AchievementProgressData`.
+Pushed to **both** players at the start of endgame (before the database writes), one message per achievement type. **Placeholder today** — every `delta` is `0` and `total` is `1`; real achievement tracking is not yet implemented. The game only writes these messages to its own log; earned achievements would show on the end-of-battle screen, which reads them from `BattleFinishedData` (see [the review of this area](./audits/2026-12-original-rules-social.md), C1). Produced by `endgame()`. Java DTO: `tbs.srv.util.AchievementProgressData`.
 - `class`: `tbs.srv.util.AchievementProgressData` Indicates data type.
 - `account_id`: `int` The player's 32-bit `account_id`.
 - `session_key`: `string` Always `""` (blanked). These messages go to **both** players, so sending the real key would hand each one the other's auth token — the same leak class fixed for `BattleCreateData`. The client never reads this field.
@@ -636,9 +636,9 @@ Three of these fields will break the screen rather than merely look wrong, and t
   the size-picking code has a bug that always falls through to `avatar64`.
 - `steam_id`: `String` Sent empty. The original put the player's real Steam id here; we hold the
   equivalent but it identifies a person off-game to everyone signed in, and nothing on the row shows it.
-- `wins` / `losses`: `int` Drawn as "3:1" beside the name. Sent as zeros for now — we do keep ranking
-  rows, but ranked results are written to one tournament row and read from another (#198), so any
-  record shown today would be wrong for exactly the players who have one.
+- `wins` / `losses`: `int` Drawn as "3:1" beside the name. Sent as zeros. In the original this was
+  the two players' record against **each other** in friend battles, not anyone's ranked record; that
+  per-pair record was never built here (#205; [the review of this area](./audits/2026-12-original-rules-social.md), C2).
 - `last_battle_time`: `int` Unused by the row. Sent as zero.
 
 ```JSON

@@ -119,7 +119,7 @@ All battle routes are dispatched in `bsf-server/src/services/battle/Battle.ts`. 
 | `POST /services/game/leaderboards/:session_key` | `tbs/srv/web/svc/game/LeaderboardSvc.java` | shipped (live from DB `ranking` table, merged with the `data/lboard.json` historical baseline; #84) |
 | `POST /services/game/location/:session_key` | `tbs/srv/web/svc/game/LocationSvc.java` | shipped (#91 — stores the room and tells the player's friends, as the Java one did via `FriendSystem.notifyLocation`) |
 
-> **Rules read 2026-12-07** for the poll and the location route: [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md). The leaderboards route was not read.
+> **Rules read 2026-12-07** for the poll and the location route: [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md). The leaderboards route was read on 2026-12-07 with the lobby, chat and friends: [`audits/2026-12-original-rules-social.md`](./audits/2026-12-original-rules-social.md). Among what it found: ties and players with no wins are ranked differently, and the boards are built fresh where the original's could be about 40 seconds old.
 
 ## Friends
 
@@ -133,13 +133,20 @@ signed in — we have no Steam friend graph to import, and the game ships no way
 | `FriendsData` pushed at sign-in and whenever somebody joins | `tbs/srv/worker/FriendWorker.doCollectFriends` (triggered by `FriendSystem.collectFriends` from `AccountInit`) | shipped 2026-08-27 (#91) — same message, different source for the names |
 | `FriendOnlineData` pushed on sign-in, sign-out and time-out | `tbs/srv/util/FriendSystem.notifyOnline`, called from the Java session's create and expire paths | shipped 2026-08-27 (#91) |
 | `GameLocationData` pushed on a room change | `tbs/srv/util/FriendSystem.notifyLocation` | shipped 2026-08-27 (#91) |
-| — *(deliberately not ported)* | `friend_battle_record` table + the FRIEND renown bonus in `BattleMonitor` | **declined 2026-08-27 (#205).** Friend matches shipped without it, so the trigger this row was waiting on has now passed. The original paid 6 renown the first time you ever fought a given person, once per pair for life, and stored the pair twice — once per direction — so the lookup was a single row. Revisit only if friend matches need a reason to be worth playing |
+| — *(deliberately not ported)* | `friend_battle_record` table + the FRIEND renown bonus in `BattleMonitor` | **declined 2026-08-27 (#205).** Friend matches shipped without it, so the trigger this row was waiting on has now passed. The original paid 6 renown the first time you ever fought a given person, once per pair for life, and stored the pair twice — once per direction — so the lookup was a single row. Revisit only if friend matches need a reason to be worth playing. The same record also filled the friends list's win:loss figure, which ours sends as `0:0` (C2 of [`audits/2026-12-original-rules-social.md`](./audits/2026-12-original-rules-social.md)) |
+
+> **Rules read 2026-12-07** for the friends list, and for the achievements a battle earned: [`audits/2026-12-original-rules-social.md`](./audits/2026-12-original-rules-social.md).
+> Among what it found: players never earn achievements (C1), and the friends list's win:loss figure was
+> the pair's own record of friend battles (C2).
 
 ## Chat
 
 | `bsf-server` route | Java handler | Status |
 |---|---|---|
 | `POST /services/chat/:room/:session_key` | `tbs/srv/web/svc/chat/ChatSvc.java` | shipped |
+
+> **Rules read 2026-12-07** for the chat route and the 2013 chat rooms beneath it: [`audits/2026-12-original-rules-social.md`](./audits/2026-12-original-rules-social.md).
+> A friend lobby's room is not delivered (#249), and the original saved every line where ours saves none.
 
 ## Lobby
 
@@ -156,6 +163,10 @@ All eight shipped in M3b but were unreachable from inside the game until the fri
 | `POST /services/lobby/options/:session_key` | `LobbySvc.options` → `LobbySystem.option` | shipped 2026-05-24 (M3b); **divergence narrowed 2026-08-31 (#213)** — the reference accepts this from any session at all, we accept it from anyone in *that* lobby and refuse everybody else. Owner-only was too tight: both players' screens carry the map and turn-length buttons, so the invited player's clicks were thrown away |
 | `POST /services/lobby/ready/:session_key` | `LobbySvc.ready` → `LobbySystem.ready` | shipped 2026-05-24 (M3b) |
 | `POST /services/lobby/unready/:session_key` | `LobbySvc.unready` → `LobbySystem.unready` | shipped 2026-05-24 (M3b) |
+
+> **Rules read 2026-12-07** for all eight routes and `LobbySystem.java` beneath them: [`audits/2026-12-original-rules-social.md`](./audits/2026-12-original-rules-social.md).
+> Among what it found, one thing in the original that should not be copied: a guest who left stayed
+> linked to the lobby, so their later party changes still reached its owner.
 
 ## Session
 

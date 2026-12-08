@@ -88,6 +88,7 @@ The four openings that day all agree with it: `Dockerfile`, `start-server.bat` a
 | Read what the 2013 server did in a battle, from the match to the ladder, and where ours differs | [`audits/2026-12-original-rules-battle.md`](audits/2026-12-original-rules-battle.md) |
 | Read what the 2013 server did when a player signed in, signed out, went quiet or asked for messages, and where ours differs | [`audits/2026-12-original-rules-session.md`](audits/2026-12-original-rules-session.md) |
 | Read how the 2013 server paired players for a match, from the search to the battle, and where ours differs | [`audits/2026-12-original-rules-matchmaking.md`](audits/2026-12-original-rules-matchmaking.md) |
+| Read what the 2013 server did in the friend lobby, chat, the friends list, the leaderboards and achievements, and where ours differs | [`audits/2026-12-original-rules-social.md`](audits/2026-12-original-rules-social.md) |
 
 ---
 
