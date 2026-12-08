@@ -141,7 +141,7 @@ looked at only far enough to say what it did; its rules were not compared, so no
 |---|---|
 | `AuthDataVbb` | Checked a forum sign-in's password against the forum's database |
 | `UsernameData` | An empty shell; nothing calls it |
-| `CharacterListDef` | A shape for the roster; nothing uses it |
+| `CharacterListDef` | A shape for the roster |
 | `ICharacterClassProvider` | How the code for units looks up a unit class by name |
 | `GameLocationData` | The queued note that a player changed room, read by the friends worker |
 | `BattleSceneListItemDef` | One battle map: its name, how often to pick it, and whether it is for testing |
