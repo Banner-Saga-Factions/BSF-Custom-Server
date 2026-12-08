@@ -114,7 +114,7 @@ Commit the fixes as their own commit.
 
 Run the checker alone. Brief it with what changed since the last reviewed commit (`git diff <reviewed-commit>..HEAD -- . ':(exclude,glob)**/yarn.lock'`; the `glob` form skips the lockfile from either folder, where `':!**/yarn.lock'` misses it inside `bsf-server/`) and the claims those fixes altered. Bring the refuter back only on tier 2, and only when a fix changed one of the claims it was given. Review everything again only when a fix changed what the work rests on.
 
-Rounds after the second mostly find errors that earlier fixes wrote, so keep them small:
+Rounds after the second mostly find errors that earlier fixes wrote ([the case](../../../bsf-server/docs/retrospectives.md#correct-a-sentence-by-claiming-less-2026-12-08)), so keep them small:
 
 - **From round 3, fix by deleting or narrowing only.** A finding that needs new prose or new code goes on the list below instead.
 - **From round 3, run the checker on Sonnet** (`model: "sonnet"`).

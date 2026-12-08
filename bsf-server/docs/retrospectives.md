@@ -139,6 +139,9 @@ Two areas of the [2013 rules review](audits/original-rules-review.md), social an
 and four review rounds; the two-round limit was lifted for both. In both, rounds three onwards
 narrowed sentences that earlier fixes had written. One table row, on what the friend-lobby routes answer to a
 bad request, was wrong three times running, as each fix claimed something about all of them.
+Battle and matchmaking also took four rounds each (2026-12-07), with the same pattern. So on
+2026-12-08 the [review skill](../../.claude/skills/bsf-review/SKILL.md) dropped the two-round limit: a
+review now repeats on each round's fixes until a round finds nothing.
 
 **The lesson:** correct a wrong sentence by deleting it or claiming less. A rewrite that claims
 more is a new claim to review.
