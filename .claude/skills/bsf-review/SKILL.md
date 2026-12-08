@@ -35,7 +35,8 @@ Every change used to get both agents, and reviews grew to about a third of all u
    - on tier 2, the claims for the refuter (section 3);
    - for each new or changed test, the commit on which it failed without the fix and the assertion that failed — or "no tests changed". Tier 2 needs this; a lower tier may say "not shown";
    - the result of `yarn lint`, `yarn knip`, `yarn dupes` and `yarn format:check` in `bsf-server` on that commit (the counts, or "not run");
-   - the draft pull-request body.
+   - the draft pull-request body;
+   - an empty *Review progress* heading, which section 5 fills in.
 6. Stop, and give the user one line to paste into a new chat: `Read %USERPROFILE%\.claude\plans\review-<branch>.md, then run /stream-done.`
 
 **If this chat started from that file,** carry out sections 2 to 6, then go on with `/stream-done` from its Step 2, working through section 7 before its Step 6 commit.
@@ -116,10 +117,10 @@ Run the checker alone. Brief it with what changed since the last reviewed commit
 
 Rounds after the second mostly find errors that earlier fixes wrote ([the case](../../../bsf-server/docs/retrospectives.md#correct-a-sentence-by-claiming-less-2026-12-08)), so keep them small:
 
-- **From round 3, fix by deleting or narrowing only.** A finding that needs new prose or new code goes on the list below instead.
-- **From round 3, run the checker on Sonnet** (`model: "sonnet"`).
-- **Stop and ask the user** when the same sentence, table row or line is flagged in two rounds running, or after round 5.
-- **Keep the chat small.** After each round, add its result to the handoff file's *Review progress*. If `/context` shows this chat past about 150,000 tokens, commit, and give the user a one-line prompt to resume from the handoff in a new chat.
+- **From round 3, fix by deleting or narrowing only** (making a sentence claim less). A finding that needs new prose or new code goes on the list below instead.
+- **From round 3, run the checker on Sonnet** (`model: "sonnet"`) on every tier, in place of section 2's Opus.
+- **Stop and ask the user** after round 5, or when the same sentence, table row or line is flagged in any two rounds running, even if a fix narrowed it in between. Ask whether to cut it, run another round, or end the review with the list below.
+- **Keep the chat small.** After each round, add its result to the handoff file's *Review progress*. When the chat may be past about 150,000 tokens (the units a model reads text in; the user can check with `/context`), commit, and give the user a one-line prompt to resume from the handoff in a new chat.
 
 When the review stops, list for the user every item still open, each with its evidence:
 

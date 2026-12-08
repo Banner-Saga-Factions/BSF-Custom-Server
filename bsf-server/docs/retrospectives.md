@@ -71,7 +71,7 @@ two rounds ([#344](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/iss
 **The tiers save less than they sound.** Sorting the 40 highest-numbered merged pull requests with
 the tier list as first written gives 3 in tier 0, 20 in tier 1 and 17 in tier 2. Of the 14 merged
 since 2026-09-24, 11 are tier 2. So the refuter comes off 23 of those 40 pull requests, but only 3
-of the latest 14. The two-round cap applies to every tier.
+of the latest 14. The two-round cap applied to every tier.
 
 ### Where the errors in the client contract were (2026-08-11)
 
@@ -139,7 +139,7 @@ Two areas of the [2013 rules review](audits/original-rules-review.md), social an
 and four review rounds; the two-round limit was lifted for both. In both, rounds three onwards
 narrowed sentences that earlier fixes had written. One table row, on what the friend-lobby routes answer to a
 bad request, was wrong three times running, as each fix claimed something about all of them.
-Battle and matchmaking also took four rounds each (2026-12-07), with the same pattern. So on
+Battle and matchmaking also took four rounds each (2026-12-07). So on
 2026-12-08 the [review skill](../../.claude/skills/bsf-review/SKILL.md) dropped the two-round limit: a
 review now repeats on each round's fixes until a round finds nothing.
 
