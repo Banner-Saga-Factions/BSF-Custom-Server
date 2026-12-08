@@ -391,10 +391,10 @@ data = {player current location} e.g. loc_strand, loc_great_hall, loc_proving_gr
 
 Key|Value|Description
 ---|---|---|
-`match_handle`|`int`|The number of queue (or game, I'm not sure) for the current user session
+`match_handle`|`int`|The game's number for this search. It adds one for every search, the battle hands it back in each party, and the game ignores a battle that carries an older number (`VersusFindMatchState.as`)
 `vs_type`|`string`|Indicates the game mode. One of [`QUICK`, `RANKED`, `TOURNEY`, `FRIEND`]
 `tourney_id`|`int`|Tournament id; `0` for quick play
-`party`|`JSON`|Object containing user party data. For deatils see [`party`](./dataStructures.md#party)
+`party`|`array`|The ids of the units in the player's party. Not read: this server judges the search on the party saved on the account. The original server read it, and dropped a search with no units or with a unit the player did not own
 `timer`|`int`|Seconds this player gets per turn. Sent by every screen on every request (unlike `forcematch` and `scene`) and honoured for every match type. `0` means no clock at all. Only `0`, `30`, `45` or `60`, the lengths the game offers (#222); anything else falls back to `45`, the value the game itself sends when nothing special is chosen. See **Turn length** below
 `forcematch`|`int`|*Optional.* The `account_id` of the one person this player wants to play. The friend lobby sends it; every other screen omits it. `0` or absent means "anybody". See **Friend matches** below
 `scene`|`string`|*Optional.* The map chosen in the friend lobby. Only applied when both players asked for a friend match, and only when the server recognises the name 
@@ -464,13 +464,17 @@ Key|Value|Description
 
   Key|Value|Description
   ---|---|---|
-  `match_handle`|`int`|Match handle of the queue being cancelled
+  `match_handle`|`int`|Always `0` from the game, which clears its search number before sending the cancel. Not read here
 
   Response
 
   `200 OK`
 
-  No opponent notification needed — the entry hadn't matched yet.
+  Takes the player's search off the waiting list, if it is still there. **The cancel can cross a
+  match**: if the server paired the player a moment before the cancel arrived, the player is no
+  longer on the list and the new battle stands, though the cancelling game never shows it. The
+  original server called such a battle off. See
+  [`audits/2026-12-original-rules-matchmaking.md`](./audits/2026-12-original-rules-matchmaking.md), M2.
 
 ## Battle Endpoints
 
