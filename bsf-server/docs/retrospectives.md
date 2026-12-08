@@ -133,6 +133,16 @@ it" has a sharper form — "if the sentence needs a because, the because goes to
 settled the one entry it was written for, but it is not a general test: only three of the remaining
 entries contain the word, and most have no `docs/` page to send reasoning to.
 
+### Correct a sentence by claiming less (2026-12-08)
+
+Two areas of the [2013 rules review](audits/original-rules-review.md), social and renown, took five
+and four review rounds; the two-round limit was lifted for both. In both, rounds three onwards
+narrowed sentences that earlier fixes had written. One table row, on what the friend-lobby routes answer to a
+bad request, was wrong three times running, as each fix claimed something about all of them.
+
+**The lesson:** correct a wrong sentence by deleting it or claiming less. A rewrite that claims
+more is a new claim to review.
+
 ## Moving text between documents
 
 The rules are in [`../CLAUDE.md`](../CLAUDE.md) under *Documentation conventions*. These are the

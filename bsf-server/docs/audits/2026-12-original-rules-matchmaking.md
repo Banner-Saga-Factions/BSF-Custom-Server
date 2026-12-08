@@ -131,8 +131,7 @@ counted by its first.
 `db/models/SessionData` (`stop`), `worker/BaseWorker` (the wait between passes). Read again in part,
 and counted by the roster record: `battle/BattleMonitor` (`handleBattleAbort`), `battle/BattleSystem`
 (the abort's routing, the battle count), `data/EntityDef` (`getPower`), `db/models/UserData`,
-`util/GameConfig` (`KIOSK`). The battle and sign-in records, merged since, count some of these too;
-the [areas table](original-rules-review.md#areas-read) says which are new.
+`util/GameConfig` (`KIOSK`). The battle and sign-in records, merged since, count some of these too.
 
 The original also sent counts of searches, cancels, matches, waiting times and battles under way to
 a monitoring service (`VsWorker.java:867-942`, `BattleSystem.recordBattleConcurrency`). Ours counts
