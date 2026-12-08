@@ -52,7 +52,7 @@ The rule table marks each one *different, small*; the ones that need more than a
   the database query (`util/LobbySystem.java:284-287`), so the guest's own exit did not clear their
   stored lobby; it stayed until the owner's lobby ended (`:320-323`) or the guest joined another.
   Until then, changes to their party kept going to that lobby's owner through the lookup that #419
-  describes (`web/svc/roster/party/PartySvc.java:75-79`). Whoever builds #419 should
+  describes (`web/svc/roster/party/PartySvc.java:75-79`, then `util/LobbySystem.java:124-125`). Whoever builds #419 should
   not copy that lookup as it stands (comment drafted).
 - **The WINS board left out players with no wins** (the procedure, type 2). Ours ranks them too, at
   the bottom, so such a player sees a rank just below every player with a win, where the original
@@ -90,7 +90,7 @@ The rule table marks each one *different, small*; the ones that need more than a
 | `terminateSession` (`:144-148,344-398`) | When a session ends: the player's own lobby ends and they leave every lobby they were invited to | same on sign-out and time-out; recorded for a second sign-in: #445 |
 | `getParty` (`:150-182`) | A party member missing from the roster fails the request | different, small: ours leaves that unit out (`buildOrderedPartyDefs`) |
 | `lobby`, `account_info.lobby_ready` | Saved to the database and never read back | same on the wire: ours keeps lobbies in memory ([`serverEndpoints.md`](../serverEndpoints.md#how-the-lobby-behaves)) |
-| `LobbySvc`, every route | A body that cannot be read: `unready` answers `400`, and the other seven have no such check, so the request fails | different, small: ours has a check on every route |
+| `LobbySvc`, every route | A body that cannot be read: `unready` answers `400`, and the other seven have no such check, so the request fails | different, small: ours has a check on every route, but a blank body passes it on the six that expect a number |
 | `ChatSvc.post` (`:23-30`) | A line goes to everyone listening to the named room | same for the town and, while the server holds the battle, a battle; recorded: a friend lobby's line does not reach the lobby in ours (#249) |
 | | The sender is named by their in-game number | recorded: ours sends a Steam player's Steam number; fixed in draft PR #432 (#377) |
 | `ChatSystem.persistChat` (`:85-113`) | Every line is saved with the sender's session, room and time | recorded: ours saves none; the privacy page drafted for #377 says so (PR #432) |
