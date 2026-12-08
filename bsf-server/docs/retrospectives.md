@@ -65,13 +65,13 @@ descriptions, and reads only the conversations started in the main checkout fold
 a size, not a precise share.
 
 Every change was getting the same two agents whatever it touched. So the review skill now sorts a
-change into a tier by the files it changes, runs the refuter only on the top tier, and stops after
-two rounds ([#344](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/344)).
+change into a tier by the files it changes, runs the refuter only on the top tier, and stopped after
+two rounds until 2026-12-08 ([#344](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/344)).
 
 **The tiers save less than they sound.** Sorting the 40 highest-numbered merged pull requests with
 the tier list as first written gives 3 in tier 0, 20 in tier 1 and 17 in tier 2. Of the 14 merged
 since 2026-09-24, 11 are tier 2. So the refuter comes off 23 of those 40 pull requests, but only 3
-of the latest 14. The two-round cap applies to every tier.
+of the latest 14. The two-round cap applied to every tier.
 
 ### Where the errors in the client contract were (2026-08-11)
 
@@ -132,6 +132,21 @@ of it, its three largest entries to 40%. The rule "keep what a session must *do*
 it" has a sharper form — "if the sentence needs a because, the because goes to `docs/`" — which
 settled the one entry it was written for, but it is not a general test: only three of the remaining
 entries contain the word, and most have no `docs/` page to send reasoning to.
+
+### Correct a sentence by claiming less (2026-12-08)
+
+Two areas of the [2013 rules review](audits/original-rules-review.md), social and renown, took five
+and four review rounds; the two-round limit was lifted for both. In both, rounds three onwards
+narrowed sentences that earlier fixes had written. One table row, on what the friend-lobby routes answer to a
+bad request, was wrong three times running, as each fix claimed something about all of them.
+Battle and matchmaking also took four rounds each (2026-12-07). So on
+2026-12-08 the [review skill](../../.claude/skills/bsf-review/SKILL.md) dropped the two-round limit: a
+review now repeats on each round's fixes until a round finds nothing. Its new rule to stop and ask
+when a line is flagged in two rounds running would have stopped social and matchmaking after round
+3: each had a line flagged in rounds 2 and 3.
+
+**The lesson:** correct a wrong sentence by deleting it or claiming less. A rewrite that claims
+more is a new claim to review.
 
 ## Moving text between documents
 
@@ -281,6 +296,24 @@ One thing the re-run did establish that nobody had noticed: **36 of the 381 file
 neither side declares anything the comparison recognises.** An empty signature equalling an empty
 signature is not evidence of sameness, so the headline figure is not 369 substantive matches. The
 honest doubt was real; it was just about a different thing than the retraction claimed.
+
+
+## A matching reply is not a matching rule (#409, 2026-11-16)
+
+Promotion was written on 2026-04-26 and marked "shipped" by 2026-05-17. Its address and
+its reply matched the 2013 server's. The rule that corrected a promoted unit's numbers sat one
+call below the original's handler, and ours never had it until 2026-11-14 (`c04b863`, `c5ab26a`). Units
+promoted before then are #409.
+
+**Four earlier comparisons had each looked at one surface, and none read below the handlers:**
+routes against Java handlers, recorded replies against ours, what the game requires, and docs
+against topics. #304, #305, #306 and #307 were the same kind of miss, each found by a
+player's report or by chance.
+
+**What changed.** A route's rules are now read against the original's one area at a time, and the
+cross-reference says in a dated note which areas have been
+([`audits/original-rules-review.md`](audits/original-rules-review.md)). The first area, roster and
+account, listed 73 rules and found gaps nobody had recorded; the record lists them.
 
 ## A deploy nobody announced (2026-11-18)
 

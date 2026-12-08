@@ -1,6 +1,6 @@
 ---
 name: bsf-review
-description: Review a BSF change before its pull request opens — a checker agent, plus an agent briefed to disprove when the change touches risky files, run in a new chat from a handoff file, two rounds at most. Use when a review is offered or asked for, or when /stream-done reaches its review step.
+description: Review a BSF change before its pull request opens — a checker agent, plus an agent briefed to disprove when the change touches risky files, run in a new chat from a handoff file, repeated on each round's fixes until a round finds nothing. Use when a review is offered or asked for, or when /stream-done reaches its review step.
 ---
 
 # Reviewing a change before its pull request opens
@@ -9,7 +9,7 @@ description: Review a BSF change before its pull request opens — a checker age
 
 | Tier | The change touches | Agents | The user reads |
 |---|---|---|---|
-| **2** | sign-in, battles, any address the game calls, the wire format, the shape of stored data, or deployment | checker (Opus) and refuter (Sonnet) | the diff of those files |
+| **2** | sign-in, battles, any address the game calls, the wire format, the shape of stored data, deployment, or how changes are checked (CI and the files it reads, the tier list, the commit script, which commands ask first) | checker (Opus) and refuter (Sonnet) | the diff of those files |
 | **1** | anything else | checker | the summary |
 | **0** | documents only | checker, with most of its effort on the prose | the summary |
 
@@ -35,7 +35,8 @@ Every change used to get both agents, and reviews grew to about a third of all u
    - on tier 2, the claims for the refuter (section 3);
    - for each new or changed test, the commit on which it failed without the fix and the assertion that failed — or "no tests changed". Tier 2 needs this; a lower tier may say "not shown";
    - the result of `yarn lint`, `yarn knip`, `yarn dupes` and `yarn format:check` in `bsf-server` on that commit (the counts, or "not run");
-   - the draft pull-request body.
+   - the draft pull-request body;
+   - an empty *Review progress* heading, which section 5 fills in.
 6. Stop, and give the user one line to paste into a new chat: `Read %USERPROFILE%\.claude\plans\review-<branch>.md, then run /stream-done.`
 
 **If this chat started from that file,** carry out sections 2 to 6, then go on with `/stream-done` from its Step 2, working through section 7 before its Step 6 commit.
@@ -67,12 +68,12 @@ Agent({ subagent_type: "general-purpose", description: "Checker",
   over 120 columns that holds no string, template, URL or regex (yarn lint); unused
   files and packages (yarn knip); copied blocks in src/ (yarn dupes). Report one only
   if the tool's own output is wrong. NO tool covers scripts/, .mjs, .ps1, .yml or
-  Markdown files, unused exports, or the word caps and size alarm (they run only in CI,
-  after the pull request opens). This list does NOT cover passes A and B: whether a
+  Markdown files, or unused exports. The word caps and the size alarm run only in CI,
+  after the pull request opens. This list does NOT cover passes A and B: whether a
   sentence is true still takes reading the code it describes." })
 ```
 
-**Why the list is this short:** the W1 audit found 3 of 66 review corrections were mechanical and 65% were prose that needed the code read ([the audit](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/341)). The tools are report-only until wave 7 ([#347](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/347)), so the handoff gives their counts and the checker does not repeat what they found. Keep the list to checks a program really runs; naming one that nothing runs teaches the checker to skip it.
+**Why the list is this short:** the W1 audit found 3 of 66 review corrections were mechanical and 65% were prose that needed the code read ([the audit](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/341)). The handoff gives the tools' counts, so the checker does not repeat what they found. Keep the list to checks a program really runs; naming one that nothing runs teaches the checker to skip it.
 
 **The server checklist**, for pass C: unhandled promise rejections, missing input validation, type mismatches, auth bypasses, edge cases in matchmaking/battle logic, and protocol compliance with the Fiddler captures under `data/game_captures/extracted/` (a fresh clone holds only `0058_s.txt` there — the rest come from the [`reference-captures` release](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/releases/tag/reference-captures)).
 
@@ -106,15 +107,22 @@ On tier 2, start the checker and the refuter in the same message: neither needs 
 
 Commit the fixes as their own commit.
 
-**Keep a tally as you go**, for the record in section 6: each checker finding ends as fixed or as dismissed (wrong, or not worth acting on); each refuter claim as refuted, survived or unresolved. A finding still open when the rounds end is counted under `Left open` only, not as fixed or dismissed.
+**Keep a tally as you go**, for the record in section 6: each checker finding ends as fixed or as dismissed (wrong, or not worth acting on); each refuter claim as refuted, survived or unresolved. A finding still open when the review stops is counted under `Left open` only, not as fixed or dismissed.
 
-## 5. Two rounds at most, and the second reviews only the fixes
+## 5. Repeat until a round finds nothing; each round reviews only the last fixes
 
-**Run a second round only when the first round's fixes wrote new code or new prose.** Fixes that only deleted need none.
+**After fixing a round's findings, run another round on those fixes.** Stop when a round finds nothing that needs a change. A fix that only deleted still gets a round: a cut can leave a claim that is still too strong.
 
-Run the checker alone. Brief it with what changed since the reviewed commit (`git diff <reviewed-commit>..HEAD -- . ':(exclude,glob)**/yarn.lock'`; the `glob` form skips the lockfile from either folder, where `':!**/yarn.lock'` misses it inside `bsf-server/`) and the claims those fixes altered. Bring the refuter back only on tier 2, and only when a fix changed one of the claims it was given. Review everything again only when a fix changed what the work rests on.
+Run the checker alone. Brief it with what changed since the last reviewed commit (`git diff <reviewed-commit>..HEAD -- . ':(exclude,glob)**/yarn.lock'`; the `glob` form skips the lockfile from either folder, where `':!**/yarn.lock'` misses it inside `bsf-server/`) and the claims those fixes altered. Bring the refuter back only on tier 2, and only when a fix changed one of the claims it was given. Review everything again only when a fix changed what the work rests on.
 
-**There is no third round.** Fix what the second round finds, deleting before rewriting. Then stop and list for the user every item still open, each with its evidence:
+Rounds after the second mostly find errors that earlier fixes wrote ([the case](../../../bsf-server/docs/retrospectives.md#correct-a-sentence-by-claiming-less-2026-12-08)), so keep them small:
+
+- **From round 3, fix by deleting or narrowing only** (making a sentence claim less). A finding that needs new prose or new code goes on the list below instead.
+- **From round 3, run the checker on Sonnet** (`model: "sonnet"`) on every tier, in place of the model section 2 sets.
+- **Stop and ask the user** after round 5, or when the same sentence, table row or line is flagged in any two rounds running, even if a fix narrowed it in between. Ask whether to cut the flagged line, run another round, or end the review with the list below.
+- **Keep the chat small.** After each round, add its result to the handoff file's *Review progress*. When the chat may be past about 150,000 tokens (the units a model reads text in; the user can check with `/context`), commit, and give the user a one-line prompt to resume from the handoff in a new chat.
+
+When the review stops, list for the user every item still open, each with its evidence:
 
 - a finding that was not fixed;
 - a refuter verdict of "unresolved";
@@ -125,7 +133,7 @@ For each one the user picks: fix it, file an issue, or dismiss it. The pull requ
 
 ## 6. The review record
 
-Put these five lines in the pull-request body under `## Review record`, in place of the template's comment. **The line starts are fixed**: a check in CI looks for them, and wave 7 ([#347](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/347)) reads these records to decide which checks to keep.
+Put these five lines in the pull-request body under `## Review record`, in place of the template's comment. **The line starts are fixed**: CI fails a tier-2 pull request without all five.
 
 ```
 ## Review record
@@ -138,12 +146,13 @@ Put these five lines in the pull-request body under `## Review record`, in place
 
 - Below tier 2, the third line is `- Refuter: not run (tier 1)`.
 - A lowered tier reads `- Tier: 1, lowered from 2 by the user (layout only), rounds: 1`.
+- A review stopped to ask the user reads `rounds: 5, stopped to ask`.
 - `Left open` says what the user chose for each item from section 5: `1 filed as #360, 1 dismissed`.
 
-CI also sets a `tier-0`, `tier-1` or `tier-2` label on the pull request from the same path list. The label is what the paths say, so it differs from the record when the user lowered the tier.
+CI also sets a `tier-0`, `tier-1` or `tier-2` label on the pull request from the base branch's copy of the path list. The label is what the paths say, so it differs from the record when the user lowered the tier.
 
 ## 7. Before the pull request opens
 
-- **Count the body's words:** `node -e "console.log(require('fs').readFileSync(process.argv[1],'utf8').split(/\s+/).filter(Boolean).length)" <file>`. About 250 is the limit for a pull-request body and 120 for a changelog entry; anything longer goes on the issue. The review record and the template's hidden comments do not count toward the 250, so count the body without them.
+- **Count the body's words with CI's own counter**, in `bsf-server`: `PR_BODY="$(cat <file>)" node scripts/check-word-caps.js origin/main` (Git Bash). It prints the pull-request body's count and checks the changelog entries too. CI fails a body over 250 words and a changelog entry over 120; anything longer goes on the issue. A plain word count disagrees with CI's: #439 counted 259 by hand and 281 in CI.
 - **Route the third kind of finding** — what the review taught that is not a code change — using the table in `bsf-server/CLAUDE.md` under *Code Review*.
 - Push and open the pull request only after the user's `y`.

@@ -39,7 +39,7 @@ An array of JSON objects, each with an x and y field denoting a units position o
   - `class`: `tbs.srv.data.PurchasableUnitData` Indicates Data Type
   - `cost`: `int` Unit purchase cost in renwon
   - `def`: `JSON` EntityDef JSON object describing the unit [see EnitityDef](#entitydef)
-  - `limit`: `int` Indicates how many times the unit can be purchased
+  - `limit`: `int` `0` on every unit. Nothing on this server reads it when a unit is hired.
 
 e.g.
 ```JSON
@@ -80,7 +80,7 @@ e.g.
       - **`RANK` is stored one above the number players see.** The game shows a unit's *power*, which it works out as `RANK` minus 1, so a new Archer is stored at 1 and shown as 0, and a fully promoted unit is stored at 4 and shown as 3. The unit's details page labels the shown number "Rank"; the players who reported #388 called it the unit's level. Promotion prices and the kills a promotion needs are both looked up by the stored number. `[source: decompiled client, Stats.as → GetTotalPower; GuiCharacterIconSlot.as → powerText; GuiPgDetails.as → populateCharacterElements; 2013 server, EntityDef.java → getPower]`
       - **`RANGE` is not how far a unit can hit.** Each attack and special move carries its own reach in its own file: an ordinary melee attack reaches 1 tile, and the Strongarm's Battering Ram is used from 1 tile away and pushes its target 1 to 4 tiles. The game's code never reads a unit's `RANGE` number by name. It only keeps the number inside the class's range when it loads the unit, and logs an error when it had to move it. `[source: the game's ability files abl_melee_str and abl_batteringram (rangeMin, rangeMax, minResultDistance, maxResultDistance); decompiled client, EntityDef.as → clampStats; StatType.RANGE appears only where it is declared]`
     - `value`: `int` The value of the given stat
-- `start_date`: `int` Epoch timestamp of the date the unit was first added to the players roster,
+- `start_date`: `int` In the original, the time the unit joined the roster, in milliseconds; the game's "Days in service" counts from it. This server never sets it: a hired unit keeps the template's `0` and a starting unit keeps a fixed 2015 date (#332).
 - `appearance_index`: `int` Which colour this unit is currently wearing. `0` is the default; the twelve colourable classes also have `1` and `2`, and every other class has only `0`.
 - `appearance_acquires`: `int` The set of colours this unit has **already unlocked**, packed one bit per colour (`1 << appearance_index`). It is why a colour is only ever paid for once: the game checks this before it checks anything else, so a colour already in the set is free forever after. Confirmed on the wire by capture `data/game_captures/extracted/raw/0058_s.txt`, which carries `"appearance_acquires": 2` with `"appearance_index": 1` — bit 1 set, colour 1 worn.
 
@@ -517,7 +517,7 @@ The 2013 server also wrote `reliable_msg_id` (`system_<timestamp>`), `reliable_m
 ---
 
 ## `AchievementProgressData`
-Pushed to **both** players at the start of endgame (before the database writes), one message per achievement type. **Placeholder today** — every `delta` is `0` and `total` is `1`; real achievement tracking is not yet implemented, so these exist only to keep the client's achievement UI from erroring. Produced by `endgame()`. Java DTO: `tbs.srv.util.AchievementProgressData`.
+Pushed to **both** players at the start of endgame (before the database writes), one message per achievement type. **Placeholder today** — every `delta` is `0` and `total` is `1`; real achievement tracking is not yet implemented. The game only writes these messages to its own log; earned achievements would show on the end-of-battle screen, which reads them from `BattleFinishedData` (see [the review of this area](./audits/2026-12-original-rules-social.md), C1). Produced by `endgame()`. Java DTO: `tbs.srv.util.AchievementProgressData`.
 - `class`: `tbs.srv.util.AchievementProgressData` Indicates data type.
 - `account_id`: `int` The player's 32-bit `account_id`.
 - `session_key`: `string` Always `""` (blanked). These messages go to **both** players, so sending the real key would hand each one the other's auth token — the same leak class fixed for `BattleCreateData`. The client never reads this field.
@@ -636,9 +636,9 @@ Three of these fields will break the screen rather than merely look wrong, and t
   the size-picking code has a bug that always falls through to `avatar64`.
 - `steam_id`: `String` Sent empty. The original put the player's real Steam id here; we hold the
   equivalent but it identifies a person off-game to everyone signed in, and nothing on the row shows it.
-- `wins` / `losses`: `int` Drawn as "3:1" beside the name. Sent as zeros for now — we do keep ranking
-  rows, but ranked results are written to one tournament row and read from another (#198), so any
-  record shown today would be wrong for exactly the players who have one.
+- `wins` / `losses`: `int` Drawn as "3:1" beside the name. Sent as zeros. In the original this was
+  the two players' record against **each other** in friend battles, not anyone's ranked record; that
+  per-pair record was never built here (#205; [the review of this area](./audits/2026-12-original-rules-social.md), C2).
 - `last_battle_time`: `int` Unused by the row. Sent as zero.
 
 ```JSON

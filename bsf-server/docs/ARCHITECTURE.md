@@ -24,7 +24,7 @@ Every `/services/*` route is one of three transport patterns. "Long-poll target"
 | `/services/auth/logout/{key}` | POST | JSON | `200 OK` | — | Removes session, dequeues player; mid-battle, the battle ends as the player's surrender (#224). |
 | `/services/account/info/{key}` | GET | — | `AccountInfoData` JSON | — | Reads from `session.accountData`. |
 | `/services/game/{key}` | GET | — | `[...messages]` or `200` empty | **(this is the long-poll itself)** | 5s timeout. `pollingActive` guards concurrent polls (`429`). |
-| `/services/game/leaderboards/{key}` | POST | JSON | `LeaderboardsData` JSON | — | Served from static `data/lboard.json`. |
+| `/services/game/leaderboards/{key}` | POST | JSON | `LeaderboardsData` JSON | — | Built from the player database on top of the saved `data/lboard.json`; that file alone if the database fails. |
 | `/services/game/location/{key}` | POST | plaintext | `200 OK` | `GameLocationData` → every other player | Remembers which room the player walked into and shows it beside their name on other players' friends screens (#91). Unrecognised room names are dropped. |
 | `/services/vs/start/{key}` | POST | JSON | `[ServerStatusData]` | `BattleCreateData` (on match) | Adds to `gameQueue`; tries for a pair at once, then leaves the entry to the background pass. Accepts a friend match naming its opponent and map (#205). |
 | `/services/vs/cancel/{key}` | POST | JSON | `200 OK` | — | `dequeuePlayer(session_key)`. |
@@ -38,12 +38,12 @@ Every `/services/*` route is one of three transport patterns. "Long-poll target"
 | `/services/battle/surrender/{key}` | POST | JSON | `200 OK` | `BattleSurrenderData` → opponent; `BattleFinishedData` + `RenownMessage` → both | Calls shared `finalizeSurrender()` + `endgame()`. Allowed when opponent is gone. Body `{battle_id, turn}`; `turn` ignored server-side. |
 | `/services/battle/exit/{key}` | POST | JSON | `{status:"success", battle_id}` | (no broadcast on its own; reuses `finalizeSurrender()` if battle still live) | Allowed when opponent is gone. Shares the surrender helper with `/battle/surrender`. |
 | `/services/chat/{room}/{key}` | POST | plaintext | `200 OK` | `ChatMessage` → room members | Global or battle-scoped depending on `{room}`. |
-| `/services/roster/*/{key}` | POST | JSON | `200 OK` | — | Roster CRUD against `session.accountData`. Includes `/unit/stats/reset` (factory-default stats restore, no renown refund). |
+| `/services/roster/*/{key}` | POST | JSON | `200 OK` | — | Roster CRUD against `session.accountData`. Includes `/unit/stats/reset`, which nothing in the shipped game sends (#418). |
 | `/services/lobby/*/{key}` | POST | **`text/plain`** — JSON or a bare integer | `200 OK`, or `409` / `403` / `400` | `LobbyData` / `LobbyOptionsData` / `LobbyPartyData` → the room's members | Eight routes over real in-memory state, reachable from inside the game since #91. Bodies arrive as `text/plain`, so this router parses them itself — see [serverEndpoints.md → Lobby Endpoints](serverEndpoints.md#lobby-endpoints). |
 | `/services/download/*` | GET | — | never reached | — | Meant for client-asset downloads, but unreachable: the sign-in check needs a session key at the end of the address, and these two routes leave no room for one (#308). |
 | `/login/discord/handoff` | POST | — | `{code, key, url, expires_in}` JSON (`429` when capped) | — | The game asks for a Discord hand-off (#251). |
 | `/login/discord/handoff/poll` | POST | — | `{status, message?}` JSON, `200` for a JSON object body; `429` past the cap | — | The game asks whether the Discord step has finished. |
-| `/login/discord/` | GET | — | HTML page | — | Shows the code and asks the player to confirm it; 10 a minute per address (#301). |
+| `/login/discord/` | GET | — | HTML page | — | Shows the code and asks the player to confirm it; 10 a minute per address (#301); 429 once 10,000 Continue values are waiting (#385). |
 | `/login/discord/start` | POST | — | `303` to Discord | — | Continue on that page; needs the cookie the page set. |
 | `/login/discord/oauth-callback` | GET | — | HTML page | — | Back from Discord; marks the hand-off finished. The game then signs in through `auth/login` with the key as its password. |
 | `/health` | GET | — | `{status:"ok"}` JSON | — | Liveness probe. No auth, no session. |
@@ -133,7 +133,7 @@ class Session {
   session_key: string         // Random 32-hex token = 128 bits (crypto.randomBytes(16), #53)
   display_name: string
   battle_id?: string
-  match_handle?: number       // Client-supplied queue handle (used for cancel)
+  match_handle?: number       // The game's number for this search, handed back in the battle
   accountData: AccountRow | null  // Populated after login; in-memory truth for party/roster
   pollingActive: boolean      // Guards concurrent /game polls — returns 429 if true
   data: any[]                 // Buffer for outgoing messages

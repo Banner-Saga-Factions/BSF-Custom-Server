@@ -11,7 +11,7 @@
   - Leaderboard data sent in response
 - POST to `services/game/location/{session_key}` with the name of the room the player has walked into, typically `loc_strand` after a normal login
   - The server answers with an empty `200` and remembers the room, so it can show it beside that player's name on everyone else's friends screen (#91). The handler answers `200` before it inspects anything and never refuses, including for a room name it does not recognise — the room is advisory, so there is nothing worth refusing over.
-- Client begins polling the server (every 2secs I think?) at `services/game/{session_key}`
+- Client begins polling the server at `services/game/{session_key}`, waiting 3 seconds between polls by default and less in a battle ([`client-contract.md`](./client-contract.md) R7)
   - On first request the client receives the queue information and the currency configuration. The friends list is sent separately, once sign-in finishes, because it is built from who is signed in at that moment (#91).
   - Client continues to poll for data
   - The first-poll bundle is sourced from [`data/first.json`](../data/first.json), which is read once at module load — changing that file requires a server restart. See [Development.md → Key Gotchas](./Development.md#key-gotchas-for-new-developers).
@@ -28,8 +28,8 @@ See [chat data structure](./dataStructures.md) for chat data structure
 
 - When the player enters the great hall to queue, the client POSTs to `services/game/location/{session_key}` with the message `loc_great_hall`
 - When the player enters the queue for quick play, the client POSTs to `services/vs/start/{session_key}` with queue data (see [Join Queue](./serverEndpoints.md#join-queue)).
-  - The server responds with no data, but adds the client to the queue
-- If the client leaves the queue without finding a match, a POST request is made to `services/vs/cancel/{session_key}` with the match handle to be cancelled, the server responds with no data and removes the client from the queue.
+  - The server adds the client to the queue and answers with a `ServerStatusData` (see [Join Queue](./serverEndpoints.md#join-queue))
+- If the client leaves the queue without finding a match, a POST request is made to `services/vs/cancel/{session_key}` (its search number is always `0`); the server responds with no data and removes the client from the queue.
 - If a match is found for the client, they are removed from the queue automatically.
 
 When the queue changes, by a player joining or by any way of leaving it (cancelling, being matched, timing out, signing out, or their game going away), the new count for that kind of match is sent to every player not in a battle. Each client receives it on `services/game/{session_key}` as they poll the server. Friend searches are never announced: the game has no counter for them and stops polling if sent one. *(Technical: every removal goes through `removeFromQueue` in `src/services/queue.ts`, which announces each match kind once, #210.)*
@@ -103,7 +103,7 @@ When the last unit on a team is killed, `endgame()` is triggered automatically f
    - `winnerKills = loserParty.defs.length − aliveUnits[loserId].length`
    - `loserKills = winnerParty.defs.length − aliveUnits[winnerId].length`
 3. Renown is computed by `computeRenownAwards()` — additive WIN/KILLS/UNDERDOG/EXPERT/STREAK bonuses, **not** a flat formula (see [`battle-simulation.md`](./battle-simulation.md) / `src/services/battle/renownAwards.ts`; the flat `20 + kills × 3` is now only the `BSF_RENOWN_LEGACY_FORMULA` rollback). New Elo is computed alongside renown.
-4. Each player is sent their achievement progress **straight away**: `AchievementProgressData` objects (one per `AchievementType` per player; deltas are placeholder 0s — full achievement tracking is future work). These read nothing from the database, so they do not wait for step 5.
+4. Each player is sent both players' achievement progress **straight away**: `AchievementProgressData` objects (one per `AchievementType` per player, so ten in all; deltas are placeholder 0s — full achievement tracking is future work). These read nothing from the database, so they do not wait for step 5.
 5. DB writes (`Promise.all`): `addRenown()` for both players plus `saveBattle()` to the `battle` table; the two messages below are pushed only **after** these resolve, so nobody is shown renown that was not saved:
    - `RenownMessage` carrying the player's whole new renown balance (not what the battle paid)
    - `BattleFinishedData` with `victoriousTeam`, `total_renown`, and a `rewards[]` array containing KILLS and (for winner) WIN award entries

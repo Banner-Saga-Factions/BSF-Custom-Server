@@ -27,7 +27,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   Request
   Key|Value|Description
   ---|---|---|
-  `child_number` | `int` | No idea what this is. Possibly an index if two clients are running in the same window? `Unused`
+  `child_number` | `int` | In the 2013 server, a numbered sub-account that only an administrator's account could open (`LoginSvc.java` → `loginChild`). `Unused`
   `client_config` | `JSON` | Client metadata (e.g. O.S., language, screen resolution) `Unused`
   `display_name` | `string` | User display name, set by the username launch argument. `Used` on the Steam route as the account's name when it is text: every nul character removed, trimmed, and cut to 32 characters. Sent as anything else, or empty after that, it is treated as if no name was sent, and the sign-in carries on (#382)
   `password` | `string` | Used for Virtual Bulletin Board (VBB) login on official servers. `Used` only when it starts `discord:` — then the rest is a Discord hand-off key and the sign-in is a Discord one, whatever `steam_id` says (#251; see *Discord sign-in* below). The stock game sends `kiosk` or nothing, which goes the Steam way
@@ -61,7 +61,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   
   `200 OK`
 
-  **Side effects:** `dequeuePlayer(session_key)` runs first so a stale queue entry can't outlive the session, then `removeSession(session_key)`.
+  **Side effects:** `dequeuePlayer(session_key)` runs first so a stale queue entry can't outlive the session. Then, if the key was still signed in: a battle the player is in ends as their surrender (#224), they leave every friend lobby (`exitAllLobbies`), and their friends see them go offline (#91). Last, `removeSession(session_key)`.
 
 ## Account Endpoints
 
@@ -73,12 +73,12 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   Key|Value|Description
   ---|---|---|
   `completed_tutorial`|`boolean `|Indicates if the game client should start the first tutorial battle. It is the only thing **we send** that decides — the game also has two inputs of its own that beat it, both in `FactionsState.as`: its `--tutorial` launch flag is tested first, and a session running offline never plays the tutorial whatever we send. `true` for brand-new accounts since #230, so nobody is made to play it — set `SKIP_TUTORIAL=false` to hand it back to new players. Written one-way to complete by [Tutorial Completed](#tutorial-completed) below. The game reads this field for a second, unrelated purpose too: `GameConfig.checkShowNews` suppresses the "News of the Banner" popup while it is false (issue #28).
-  `daily_login_bonus`|`int`| Renown bonus corressponding to daily login streak
-  `daily_login_streak`|`int`| Number of consecutive days player logged in
+  `daily_login_bonus`|`int`| Always `1` in this server. No daily bonus is paid (#417).
+  `daily_login_streak`|`int`| The account's stored streak, which nothing updates, so `1` for every account (#417).
   `iap_sandbox`|`boolean`| Always `false` in this server — no IAP path exists.
   `login_count`| `int` | Total user login count
   `party`|`JSON`|Object containing user party data. For deatils see [`party`](./dataStructures.md#party)
-  `purchaseable_units`|`JSON`|Object containing units availbale for the player to purchase. FOr details see [`PurchasableUnitData`](./dataStructures.md#purchasableunitdata)
+  `purchasable_units`|`JSON`|Object containing units availbale for the player to purchase. FOr details see [`PurchasableUnitData`](./dataStructures.md#purchasableunitdata)
   `purchases`|`?`|Always empty in this server — no IAP path exists.
   `renown`|`int`| Amount of renown in user account
   `roster`|`JSON`|Object containing all users battle units. For details see [`roster`](./dataStructures.md#wip)
@@ -103,13 +103,13 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
 
   Note the game does **not** re-send this if it fails (`TutorialCompletedTxn` does not opt into retrying), so a completion that never reached the server means the tutorial comes back at the next sign-in. Since #230 that only matters for accounts created before the change, or on a server running `SKIP_TUTORIAL=false` — a new account is already marked complete in the database, so there is nothing for a lost message to undo. Java counterpart: `AccountTutorialSvc.java`.
 
-  ### Roster Update
+  ### Party Arrange
 
   `POST services/roster/party/arrange/{session_key}`
 
-  Handles all Proving Grounds roster mutations: hire, retire, rename, promote, stat upgrades, and barracks-row expansion.
+  Saves which units are in the player's party, and in what order. Hire, retire, rename, promote, stat purchases and barracks rows each have their own route.
 
-  **Side effects:** updates `session.accountData.roster_json` in memory and persists via `saveRoster()` to SQLite. `roster_rows` is **only** mutated by `POST /roster/unlock` (calling `expandBarracks()`), which costs 60 renown per row and rejects with `400 {"error":"barracks at max"}` once `roster_rows >= MAX_ROSTER_ROWS` (8).
+  **Side effects:** updates `session.accountData.party_ids_json` in memory and saves it with `saveParty()`. It does not tell a lobby the player is in (#419). `roster_rows` is **only** mutated by `POST /roster/unlock` (calling `expandBarracks()`), which costs 60 renown per row and rejects with `400 {"error":"barracks at max"}` once `roster_rows >= MAX_ROSTER_ROWS` (8).
 
   ### Roster Stats Purchase
 
@@ -135,7 +135,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
 
   **Per-delta bounds.** Server enforces `-20 <= delta <= 20` as a generous symmetric sanity check, plus a floor so a resulting stat value can never go below `0` (`src/services/roster.ts -> the /unit/stats/purchase validation loop`). The bound is symmetric because the AS3 panel batches both `+` and `-` clicks into one delta per stat at Confirm time — **rejecting negatives is what caused issue #118**: it `400`'d the player's entire batch, and their units silently reverted to default stats in the next battle. An earlier cap of 5 was likewise too tight for the batched-confirm flow (issue #71). The original 2013 Java reference (`UnitStatsSvc.java:88-118`) has no per-delta cap at all and never checks the sign — it validates the *resulting value* against the unit's `StatRange`.
 
-  **Why the server can't fully validate a stat purchase yet.** The real per-stat minimum and maximum live **client-side**: the class definition carries the ranges and the client validates against them (its `StatRange`, `FactionsLegend.as:252-260`) — see `bsf-client/docs/data-model.md` §3 "Class definitions are templates" ([local](../../bsf-client/docs/data-model.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/data-model.md)). Those tables are not ported server-side, so the bounds above are a sanity check, not the real ceiling. Tracked as #62.
+  **Why the server can't fully validate a stat purchase yet.** The real per-stat minimum and maximum live **client-side**: the class definition carries the ranges and the client validates against them (its `StatRange`, `FactionsLegend.as:252-260`) — see `bsf-client/docs/data-model.md` §3 "Class definitions are templates" ([local](../../bsf-client/docs/data-model.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/data-model.md)). The server has had the same ranges since 2026-11-14 (`src/classRanks.ts`, used by promotion), but this route does not read them, so the bounds above are a sanity check, not the real ceiling (#420).
 
   **No renown deduction.** Cost is computed by the client locally (see the comment above `src/services/roster.ts -> the /unit/stats/purchase handler`). Future stream: add server-side cost table to close this loop.
 
@@ -143,7 +143,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
 
   `POST services/roster/unit/stats/reset/{session_key}`
 
-  Resets a unit's stats to the factory defaults from the `purchasable_units` template. Called by the client's `ResetStatsTxn` (per `game/session/actions/ResetStatsTxn.as`).
+  Copies the numbers of the `purchasable_units` template for the unit's class over the unit's own. **Nothing in the shipped game sends this, and the 2013 server had no such route** (#418): the game has a `ResetStatsTxn` class, and the one function that would use it is never called.
 
   Request
 
@@ -331,8 +331,6 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   `class`|`tbs.srv.data.LeaderboardsData`|Indicates the data structure to the game client
   `max_entries`|`int`|Maximum number of leaderboard entries returned from the server
 
-  The body is currently served from the static `data/lboard.json` snapshot — there is no live ranking pipeline yet.
-
 ---
   ### Location
 
@@ -343,7 +341,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   This is one of the few endpoints that sends plaintext data.
 
 ```
-data = {player current location} e.g. loc_strand, loc_greathall, loc_proving_grounds
+data = {player current location} e.g. loc_strand, loc_great_hall, loc_proving_grounds
 ```
 
   Response
@@ -378,7 +376,7 @@ data = {player current location} e.g. loc_strand, loc_greathall, loc_proving_gro
 
   Response
 
-  The response to this data can be anything really. All thats certain is, if theres data its returned as an array; if there's no data the server responds with status 200. See [Data Structures](./dataStructures.md) and [Typical Game Flow](./gameFlow.md) for more information on what to expect as return data on the `game/{session_key}` endpoint.
+  The response to this data can be anything really. All thats certain is, if theres data its returned as an array. The 2013 server answered at once, with an empty `200` when nothing was waiting; ours waits, as below. See [Data Structures](./dataStructures.md) and [Typical Game Flow](./gameFlow.md) for more information on what to expect as return data on the `game/{session_key}` endpoint.
 
   **Long-poll behaviour:** if `session.data` already has buffered messages, the response returns them immediately and clears the buffer. Otherwise the request waits up to **5 seconds** for a `'data'` event from `session.pushData()`. On timeout the response is `200 OK` with an **empty JSON array**. The client then **waits a fixed gap before polling again — 3 seconds normally, 1 second during a battle** (`HttpCommunicator._pollTimeMs`, passed as the pre-send delay of `HttpAction.send`). The gap never grows; there is no back-off after an error. So worst-case delivery for a pushed message is that gap, not the 5-second hold — a message pushed into an already-open poll goes out immediately. A `pollingActive` flag prevents two concurrent polls per session — the second returns `429`; measured at about 7% of polls during a live battle, which is the normal overlap around a gap change (battle start drops it 3 s → 1 s) rather than a stuck session. The 5-second hold is correct as it stands: a captured battle showed 85% of polls waiting the full five seconds. See [`client-contract.md`](./client-contract.md) → R7–R9.
 
@@ -393,10 +391,10 @@ data = {player current location} e.g. loc_strand, loc_greathall, loc_proving_gro
 
 Key|Value|Description
 ---|---|---|
-`match_handle`|`int`|The number of queue (or game, I'm not sure) for the current user session
+`match_handle`|`int`|The game's number for this search. It adds one for every search, the battle hands it back in each party, and the game ignores a battle that carries an older number (`VersusFindMatchState.as`)
 `vs_type`|`string`|Indicates the game mode. One of [`QUICK`, `RANKED`, `TOURNEY`, `FRIEND`]
 `tourney_id`|`int`|Tournament id; `0` for quick play
-`party`|`JSON`|Object containing user party data. For deatils see [`party`](./dataStructures.md#party)
+`party`|`array`|The ids of the units in the player's party. Not read: this server judges the search on the party saved on the account. The original server read it, and dropped a search with no units or with a unit the player did not own
 `timer`|`int`|Seconds this player gets per turn. Sent by every screen on every request (unlike `forcematch` and `scene`) and honoured for every match type. `0` means no clock at all. Only `0`, `30`, `45` or `60`, the lengths the game offers (#222); anything else falls back to `45`, the value the game itself sends when nothing special is chosen. See **Turn length** below
 `forcematch`|`int`|*Optional.* The `account_id` of the one person this player wants to play. The friend lobby sends it; every other screen omits it. `0` or absent means "anybody". See **Friend matches** below
 `scene`|`string`|*Optional.* The map chosen in the friend lobby. Only applied when both players asked for a friend match, and only when the server recognises the name 
@@ -466,13 +464,17 @@ Key|Value|Description
 
   Key|Value|Description
   ---|---|---|
-  `match_handle`|`int`|Match handle of the queue being cancelled
+  `match_handle`|`int`|Always `0` from the game, which clears its search number before sending the cancel. Not read here
 
   Response
 
   `200 OK`
 
-  No opponent notification needed — the entry hadn't matched yet.
+  Takes the player's search off the waiting list, if it is still there. **The cancel can cross a
+  match**: if the server paired the player a moment before the cancel arrived, the player is no
+  longer on the list and the new battle stands, though the cancelling game never shows it. The
+  original server called such a battle off. See
+  [`audits/2026-12-original-rules-matchmaking.md`](./audits/2026-12-original-rules-matchmaking.md), M2.
 
 ## Battle Endpoints
 
@@ -656,6 +658,8 @@ Key|Value|Description
 
   **Surrender path:** if `/battle/exit` is called while `battle.winner` is still `null`, the server delegates to the shared `finalizeSurrender()` helper (see [Battle Surrender Route](#battle-surrender-route)) which declares the opponent the winner, pushes `BattleSurrenderData` to the winner, and runs `endgame()`. Both players receive `BattleFinishedData` and renown. This route and `/battle/surrender` are the only two battle routes allowed to succeed after the opponent has disconnected.
 
+  The 2013 server did not do this: to it, `/exit` meant the player had left, not given up ([`audits/2026-12-original-rules-battle.md`](audits/2026-12-original-rules-battle.md)).
+
 ---
 
 ### Battle Surrender Route
@@ -690,7 +694,7 @@ Key|Value|Description
 
   `POST services/chat/{room}/{session_key}`
 
-  `room` is `global` for the lobby chat or the `battle_id` string for in-battle chat.
+  `room` is `global` for the town chat, the `battle_id` string for in-battle chat, or `lobby_` followed by the lobby's number for the friend lobby's chat (`game/cfg/Lobby.as`).
 
   Request body is **plaintext** (not JSON) — the raw chat message string.
 
@@ -698,7 +702,7 @@ Key|Value|Description
 
   `200 OK`
 
-  Pushes a `ChatMessage` object to all sessions subscribed to that room; recipients receive it on their next `GET services/game/{session_key}` long-poll.
+  Pushes a `ChatMessage` object to every signed-in player for `global`, and to both players of the sender's battle for a battle's room; recipients receive it on their next `GET services/game/{session_key}` long-poll. A friend lobby's line does not reach the lobby today (#249).
 
 ---
 
@@ -727,9 +731,9 @@ The Flash client makes eight distinct calls into `/services/lobby/*` for squad c
 
 **Four deliberate divergences from Java for safety** (don't "fix" these by porting the Java behavior; tests assert each one):
 
-- **`/join` returns `409`** when the lobby is gone and **`403`** when the caller was not invited. Java silently UPDATEd `account_info.lobby_id` to a junk value and pushed to no-one. **Both numbers matter — they are not cosmetic:** `404` is the only refusal *in the 400s* that the game re-sends for ever with no attempt cap (it also re-sends on a network failure and on any `5xx`, which is why neither of those may answer a permanent "no" either), all 8 lobby routes opt into re-sending, and only a session-expiry or maintenance reply can abandon one — so answering `404` left any client that sent a join against a room that had already gone asking for the life of the process. The trigger is the owner leaving or their session being reaped, **not** a server restart (a restart clears the sessions too, so the gate in `app.ts` answers `401` before `LobbyRouter` is reached). Don't "fix" this back to Java's behaviour, and don't collapse either code to `404`. See [`client-contract.md`](./client-contract.md) → R23.
+- **`/join` returns `409`** when the lobby is gone and **`403`** when the caller was not invited. Java checked neither: it set the caller's stored lobby to whatever number arrived, and sent the join notice and the caller's party to that lobby's owner and guests. **Both numbers matter — they are not cosmetic:** `404` is the only refusal *in the 400s* that the game re-sends for ever with no attempt cap (it also re-sends on a network failure and on any `5xx`, which is why neither of those may answer a permanent "no" either), all 8 lobby routes opt into re-sending, and only a session-expiry or maintenance reply can abandon one — so answering `404` left any client that sent a join against a room that had already gone asking for the life of the process. The trigger is the owner leaving or their session being reaped, **not** a server restart (a restart clears the sessions too, so the gate in `app.ts` answers `401` before `LobbyRouter` is reached). Don't "fix" this back to Java's behaviour, and don't collapse either code to `404`. See [`client-contract.md`](./client-contract.md) → R23.
 - **`/invite` returns 403** when the body's `lobby_id` is not the caller's own `account_id`. Java accepted any `lobby_id` from the body, which lets a hostile client create a phantom lobby in someone else's namespace (the 1-invitee cap only fires once an invitee already exists, not at lobby creation).
-- **`/invite` returns 400** when the caller invites themselves. Java would overwrite the owner's `members` entry with the invitee shape (`joined: false, ready: false`), creating a self-DoS where the owner can no longer ready up.
+- **`/invite` returns 400** when the caller invites themselves. Without this refusal our lobby code would overwrite the owner's `members` entry with the invitee shape (`joined: false, ready: false`). (Java has no such entry; there, a self-invite filled the lobby's one guest place.)
 - **`/options` returns 403** when the caller has not **joined that lobby** — an invited player who has not accepted is refused too (#224). It also clears every member's ready mark. Java accepted `/options` from any session at all, which lets a hostile client rewrite `display_name`/`scene`/`timer`/`msg` in a room they have nothing to do with. Narrowed from owner-only in #213: both players' screens carry the map and turn-length buttons, so refusing the invited player threw their clicks away while their own screen applied them anyway. The game already handles the rest — an incoming `OPTIONS` message replaces its copy wholesale and clears its own ready toggle — so the last person to click decides and both screens follow. A turn length other than `0`, `30`, `45` or `60` is ignored here and in `/invite`, and the lobby keeps the one it has (a new lobby starts on `30`), because both players' games send it back when the match starts (#222).
 
 **Wire format:** the AS3 client sends every lobby request with `Content-Type: text/plain` (because `HttpRequest.as:67-69` stamps that on any String body, and every `LobbyTxn` passes a String — either `arg.toString()` or `JSON.stringify(options)`). `lobby.ts` therefore wires `LobbyRouter.use(express.text({ type: "text/plain" }))` and a small `readBody(req)` helper that `JSON.parse`s the raw string in handlers. Do NOT remove either piece — global `express.json()` will leave `req.body` undefined for these requests and every route will 400.
@@ -815,14 +819,17 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   HTML: the code, large, and "Is this the code shown in your game?" with a **Continue** button. Sets a
   `bsf_confirm` cookie that the button must echo. `410` page for an unknown or expired code. Works again
   and again while the hand-off waits, so the game's Retry can reopen it. Never framed by another site
-  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start`.
+  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start`. `429` page once 10,000 Continue values
+  are waiting (#385).
 
   ### Continue (browser)
 
   `POST /login/discord/start` (form: `code`, `confirm`)
 
   `303` to Discord's Authorize page, always with `prompt=consent`. `400` page when the `confirm` value
-  does not match the cookie (a press another site forged), `410` for an expired code, `429` once
+  does not match the cookie (a press another site forged), was not handed out for this code, is used
+  or over 5 minutes old, or when the cookie comes twice (#385); each value works once, so a refused
+  press needs the page reopened. `410` for an expired code, `429` once
   10,000 Discord states are waiting (#301).
 
   ### Back from Discord (browser)
