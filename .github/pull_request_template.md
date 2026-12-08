@@ -51,3 +51,5 @@ auto-close it on merge into `main`, or `Refs #42` to link without closing.
 Full list of closing keywords and caveats is in `bsf-server/CONTRIBUTING.md`
 § "Linking PRs to issues".
 -->
+
+<!-- If AI helped write this pull request, say so in one line here, at the end: "Drafted with Claude (Anthropic); reviewed by <name>." -->

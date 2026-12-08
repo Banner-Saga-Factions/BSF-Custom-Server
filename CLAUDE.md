@@ -63,6 +63,10 @@ Some claims cannot be settled by reading code or running tests — anything abou
 
 **A run that nobody will watch is started with the overnight rules**, so it is refused rather than left waiting on a question: [`.claude/overnight/README.md`](./.claude/overnight/README.md).
 
+## Say When AI Helped
+
+Anything a Claude session writes for other people to read must say so, in plain words: `Drafted with Claude (Anthropic); reviewed by <name>.` That covers GitHub issues, issue and pull-request comments, pull-request descriptions (the template has the line), wiki pages and public web pages (commits already carry the `Co-Authored-By` line). Put the line at the end of a comment or issue body. Never strip one that is already there.
+
 ## Plain Language
 
 Write **all prose** so a non-programmer can follow it — documentation, READMEs, PR titles and descriptions, commit and changelog bodies, code comments, and doc-index lines. Lead with the plain-English what/why; when a technical term is unavoidable, gloss it on first use (e.g. "long-poll — the server holds the request open until it has something to send", "idempotent — safe to run twice", "serialization — packaging data to send over the network"). Keep function names, file paths, and library terms out of subject lines and prose; put that detail in a trailing technical note where a developer can still grep for it. This applies in **both repos** (`bsf-server` and `bsf-client`) and to every Claude session and contributor.
