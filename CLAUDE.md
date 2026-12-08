@@ -65,7 +65,7 @@ Some claims cannot be settled by reading code or running tests — anything abou
 
 ## Say When AI Helped
 
-Anything a Claude session writes for other people to read must say so, in plain words: "Drafted with Claude (Anthropic); reviewed by <name>." That covers GitHub issues, issue and pull-request comments, pull-request descriptions (the template has the line), wiki pages and public web pages (docs and commits already carry the `Co-Authored-By` line). Put the line at the end of a comment or issue body. Never strip one that is already there.
+Anything a Claude session writes for other people to read must say so, in plain words: `Drafted with Claude (Anthropic); reviewed by <name>.` That covers GitHub issues, issue and pull-request comments, pull-request descriptions (the template has the line), wiki pages and public web pages (commits already carry the `Co-Authored-By` line). Put the line at the end of a comment or issue body. Never strip one that is already there.
 
 ## Plain Language
 
