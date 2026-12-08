@@ -4,7 +4,7 @@
 
 **What this is.** A route can match the original server's address and reply and still be missing
 a rule the original ran one call further down. Issue #409 was that: promotion's address and reply
-matched for six months while it never correcting the unit's numbers, because every earlier comparison stopped
+matched for six months while ours never corrected the unit's numbers, because every earlier comparison stopped
 at the route handler. This review reads the original's rules below each route we ship, one area at
 a time. It finds and files; it changes no server code. The parent issue is
 [#415](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/415).
@@ -88,16 +88,17 @@ knock it down. Nothing here was watched in the running game unless its row says 
 ## Areas read
 
 Java paths are under `%USERPROFILE%\Code\bsf-refs\server-2013-java\src\main\java\tbs\srv\`. The
-2013 server has 175 Java files.
+2013 server has 175 Java files, counting two developer tools above that folder and two tests under
+`src	est\java`.
 
-| Area | Date | Record | Java files read whole | Read in part |
+| Area | Date | Record | Added to files read whole | Change to files read in part |
 |---|---|---|---|---|
-| Roster and account | 2026-11-16 | [`2026-11-original-rules-roster.md`](2026-11-original-rules-roster.md) | 31 | 5 |
-| Sign-in, session and the poll | 2026-12-07 | [`2026-12-original-rules-session.md`](2026-12-original-rules-session.md) | 21 (`LoginSvc`, in part for the roster, is now read whole) | 4 |
-| Battle | 2026-12-07 | [`2026-12-original-rules-battle.md`](2026-12-original-rules-battle.md) | 29, of which 28 new to the total (the roster read `BattlePartyData` whole, and `BattleSystem` and `BattleMonitor` in part) | 5, of which 4 new (the sign-in record reads `SessionData` whole) |
-| Matchmaking | 2026-12-07 | [`2026-12-original-rules-matchmaking.md`](2026-12-original-rules-matchmaking.md) | 8 (`VsWorker` and `VsType`, in part for battle, are now read whole) | 4, of which 2 new (the sign-in record counts `SessionData` and `BaseWorker`) |
-| Lobby, chat, friends, leaderboards, achievements | 2026-12-07 | [`2026-12-original-rules-social.md`](2026-12-original-rules-social.md) | 31, of which 28 new to the total (`LobbySystem`, `ChatSystem` and `AchievementWorker`, in part for earlier areas, are now read whole) | 11, none new |
-| Renown | 2026-12-07 | [`2026-12-original-rules-renown.md`](2026-12-original-rules-renown.md) | 5, all new | 0 new (the renown rules in files other records count were read again) |
+| Roster and account | 2026-11-16 | [`2026-11-original-rules-roster.md`](2026-11-original-rules-roster.md) | 31 | +5 |
+| Sign-in, session and the poll | 2026-12-07 | [`2026-12-original-rules-session.md`](2026-12-original-rules-session.md) | 21 (one of them, `LoginSvc`, was in part) | +3 (4 added, `LoginSvc` moved out) |
+| Battle | 2026-12-07 | [`2026-12-original-rules-battle.md`](2026-12-original-rules-battle.md) | 28 (`BattleSystem` and `BattleMonitor` were in part) | +2 (4 added, 2 moved out) |
+| Matchmaking | 2026-12-07 | [`2026-12-original-rules-matchmaking.md`](2026-12-original-rules-matchmaking.md) | 8 (`VsWorker` and `VsType` were in part) | 0 (2 added, 2 moved out) |
+| Lobby, chat, friends, leaderboards, achievements | 2026-12-07 | [`2026-12-original-rules-social.md`](2026-12-original-rules-social.md) | 31 (`LobbySystem`, `ChatSystem` and `AchievementWorker` were in part) | -3 (3 moved out) |
+| Renown | 2026-12-07 | [`2026-12-original-rules-renown.md`](2026-12-original-rules-renown.md) | 5 | 0 |
 
 Before adding a row, check the earlier records' lists so no file is counted twice; a file read
 whole now that an earlier area read in part moves from one column to the other, and a file newly
@@ -108,5 +109,74 @@ total alone; the last area to land adds the total up again from every record's l
 conflict in this table on your own machine, not in GitHub's editor, and after each merge read the
 table on `main` again: merging two areas on 2026-12-07 left a row below the total and two totals.
 
-**Running total: 80 of 175 files read whole, 10 more in part.** Matchmaking's row is not yet in that
-total. The lobby, chat, friends, leaderboards and the renown rules have not been read this way.
+**Total, added up from every record's lists (2026-12-08): 124 of 175 files read whole, 7 more in
+part.** The other 44 were not read: six are covered by one-line entries in the
+[renown record](2026-12-original-rules-renown.md), and 38 are listed below.
+
+## Files no area read
+
+These had no mention in any area's record when the total was added up (2026-12-08). Each was
+looked at only far enough to say what it did; its rules were not compared, so none counts as read.
+
+**Starting up and shared plumbing**
+
+| File | What it did |
+|---|---|
+| `WebMain` | Starts the web server, and the background workers too when asked |
+| `WorkerMain` | Starts the background workers |
+| `WorkerConfig` | The workers' settings; when the game is marked as restarting, clears the saved system message |
+| `BaseConfig` | Reads settings from the environment |
+| `RabbitConfig` | Connects to the message queue; by default stops the program if the connection drops |
+| `DbHelper` | Closes database connections |
+| `Zip` | Compresses and unpacks queued messages |
+| `JsonExpMapper` | Turns an unexpected error into a `500` reply with its message |
+| `MessageExpMapper` | The same for one kind of error, with the code's trace added |
+| `WebApplicationExpMapper` | Turns a refusal into a reply with its status and reason |
+
+**Accounts, roster, rooms and battle**
+
+| File | What it did |
+|---|---|
+| `AuthDataVbb` | Checked a forum sign-in's password against the forum's database |
+| `UsernameData` | An empty shell; nothing calls it |
+| `CharacterListDef` | The shape of the roster inside the account reply |
+| `ICharacterClassProvider` | How unit code looks up a class by name |
+| `GameLocationData` | The queued note that a player changed room, read by the friends worker |
+| `BattleSceneListItemDef` | One battle map: its name, how often to pick it, and whether it is for testing |
+| `BattleTxnTurnInitSend` | Reads a turn's opening message; nothing calls it |
+| `SteamPlayerSummary` | A Steam profile, as fetched for the friends list |
+
+**The store and paid add-ons (never built)**
+
+| File | What it did |
+|---|---|
+| `IapInitSvc` | Started a purchase: refused an unknown item or too little barracks room, recorded the cart and asked Steam |
+| `IapInfoSvc` | Logged the request and answered `200` |
+| `IapFinalizeSvc` | Asked Steam to complete the purchase, then granted it |
+| `IapCartItem` | One line of a cart |
+| `CurrencyData` | The message telling the game which currency the player pays in |
+| `SteamDlcDef` | A list of paid add-ons; nothing calls it |
+| `SteamDlcWorker` | At sign-in, granted each owned add-on not yet granted |
+
+**Tournaments (never built, #201)**
+
+| File | What it did |
+|---|---|
+| `TourneyWorker` | Started and ended tournaments on schedule |
+| `TourneyDefList` | The list of tournament definitions |
+| `TourneyProgressData` | One player's progress in a tournament |
+| `TourneySendToUserMsg` | Asked for a tournament's state to be sent to a player |
+| `TourneyWinnerData` | A finished tournament's winners |
+
+**Operating the server, developer tools and tests**
+
+| File | What it did |
+|---|---|
+| `AdminSvc` | For an admin: read or set the system message, read battle figures, look into a message queue |
+| `MonitorSvc` | Reported the server's memory and cache use |
+| `MetricsWorker` | Woke every six hours; all its work is commented out |
+| `MetricsSessionStartedData` | A sign-in record for monitoring; nothing calls it |
+| `Dang` | A scratch program testing how objects become JSON |
+| `MsgPeek` | Unpacks a queued message and prints it |
+| `BattleRankingTest` | Tests the rating sums |
+| `BattleServiceTest` | Its one test is commented out |
