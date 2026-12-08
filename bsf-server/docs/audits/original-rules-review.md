@@ -96,6 +96,7 @@ Java paths are under `%USERPROFILE%\Code\bsf-refs\server-2013-java\src\main\java
 | Sign-in, session and the poll | 2026-12-07 | [`2026-12-original-rules-session.md`](2026-12-original-rules-session.md) | 21 (`LoginSvc`, in part for the roster, is now read whole) | 4 |
 | Battle | 2026-12-07 | [`2026-12-original-rules-battle.md`](2026-12-original-rules-battle.md) | 29, of which 28 new to the total (the roster read `BattlePartyData` whole, and `BattleSystem` and `BattleMonitor` in part) | 5, of which 4 new (the sign-in record reads `SessionData` whole) |
 | Matchmaking | 2026-12-07 | [`2026-12-original-rules-matchmaking.md`](2026-12-original-rules-matchmaking.md) | 8 (`VsWorker` and `VsType`, in part for battle, are now read whole) | 4, of which 2 new (the sign-in record counts `SessionData` and `BaseWorker`) |
+| Lobby, chat, friends, leaderboards, achievements | 2026-12-07 | [`2026-12-original-rules-social.md`](2026-12-original-rules-social.md) | 31, of which 28 new to the total (`LobbySystem`, `ChatSystem` and `AchievementWorker`, in part for earlier areas, are now read whole) | 11, none new |
 | Renown | 2026-12-07 | [`2026-12-original-rules-renown.md`](2026-12-original-rules-renown.md) | 5, all new | 0 new (the renown rules in files other records count were read again) |
 
 Before adding a row, check the earlier records' lists so no file is counted twice; a file read
