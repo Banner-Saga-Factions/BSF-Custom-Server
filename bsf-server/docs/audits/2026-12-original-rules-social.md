@@ -26,9 +26,9 @@ with two labels counts under its first.
 
 | | |
 |---|---|
-| Rule lines | 50 |
+| Rule lines | 52 |
 | Same as ours, or the same on the player's screen | 22 |
-| Different, and an issue or document already said why | 11 |
+| Different, and an issue or document already said why | 13 |
 | Different, small, written down here for the first time and not filed | 6 |
 | Part of something we never built, or another area's | 5 |
 | Candidate lines | 6, which make two findings (C1 from five, C2 from one) |
@@ -40,21 +40,25 @@ with two labels counts under its first.
 | # | What differs | Evidence | History | Where it goes |
 |---|---|---|---|---|
 | C1 | **Players never earn achievements.** After every battle that was not a friend battle and was not called off, the original counted towards each player's achievements: one more battle and, for the winner, one more win (neither for a player who surrendered); for the winner, their win streak; their rating; and the highest kill count of any unit they brought. It kept a running total of each, awarded every achievement in the game's own list whose number had been reached, and listed the new ones, with the renown each pays (5 or 6), on the end-of-battle screen. Ours sends each player progress messages that report nothing, and the end-of-battle screen's achievement list is always empty. The game only writes those progress messages to its log; the screen reads the list in the battle-finished message. | `battle/BattleMonitor.java:934-937,956-1053` (what is counted), `:1055-1089` (the battle waits for every answer, then adds each earned achievement and its renown), `:742-760`; `worker/AchievementWorker.java:78-101,104-151,159-212`; `util/GameConfig.java:294-318` (loads the game's own `common/achievement/achievement_defs.json`, and stops the server if it cannot); ours `endgame` in `src/services/battle/Battle.ts` (the progress messages and `achievements: {}`); decompile `game/session/GameFsm.as:229-234` (progress only logged), `game/gui/battle/GuiMatchResolution.as:204` (the screen's list) | Never built: the zero-progress messages came with the first battle-ending code (`7f023dd`, `35ebb34`, 2023-02), and no issue, plan, idea-list entry or changelog line asks for achievements | Issue to file (draft in the handoff) |
-| C2 | **The friends list's win:loss figure has a reason on record that is wrong.** The row shows `wins:losses` beside each name, and ours always sends `0:0`. Our code and `dataStructures.md` say the figure waits for #198, the ranked-ladder split. The original's figure was never a player's ranked record: it was the two players' record against **each other** in friend battles, from the same `friend_battle_record` table that #205 declined to build. #91 and #205 both say that table existed only for a renown bonus. As the original's query is written, read and not run, the figure (and the online mark and room) came back only for a friend who was signed in when the list was collected **and** had fought you before; otherwise the row showed `0:0`, and offline until that friend next signed in, changed room or sent a chat line. | `worker/FriendWorker.java:96-131`; `battle/BattleMonitor.java:1228-1235,1294-1399`; ours `src/services/friends.ts` (`toEntry`, and the comment on `wins`); decompile `game/gui/pages/GuiFriendListEntry.as:187` | Never built; #205 (2026-08-27) declined the table for its renown half and did not know of this one | `dataStructures.md` corrected here; a comment on #205 (draft in the handoff); the code comment is left for the next change to that file |
+| C2 | **The friends list's win:loss figure has a reason on record that is wrong.** The row shows `wins:losses` beside each name, and ours always sends `0:0`. Our code and `dataStructures.md` say the figure waits for #198, the ranked-ladder split. The original's figure was never a player's ranked record: it was the two players' record against **each other** in friend battles, from the same `friend_battle_record` table that #205 declined to build. #91 and #205 both say that table existed only for a renown bonus. As the original's query is written, read and not run, the figure (and the online mark and room) came back only for a friend who was signed in when the list was collected **and** had fought you before; otherwise the row showed `0:0`, and offline until that friend next signed in, changed room or sent a chat line. | `worker/FriendWorker.java:96-131`; `battle/BattleMonitor.java:1228-1235,1294-1399`; ours `src/services/friends.ts` (`toEntry`, and the comment on `wins`); decompile `game/gui/pages/GuiFriendListEntry.as:187` | Never built; #205 (2026-08-27) declined the table for its renown half and does not mention this one | `dataStructures.md` corrected here; a comment on #205 (draft in the handoff); the comment on `wins` in `src/services/friends.ts` is left for the next change to that file |
 | C3 | **Five statements in our own docs are wrong** about this area. | The table under *Docs corrected in the same change* | Each was written from the code of its day, or from Java not followed to the end | Corrected in this change |
 | C4 | **One line of the client's `subsystem-index.md` is wrong**: it says no lobby can be made because the friends list is empty. The list has been filled since #91 (2026-08-27). | BSF-Client `docs/subsystem-index.md`, the `Lobby` row, at `origin/master` | True when written | One BSF-Client issue (draft in the handoff) |
 
 ## Smaller differences, written down and not filed
 
 - **A guest who left a lobby stayed linked to it in the original.** Its exit swapped two values in
-  the database query (`util/LobbySystem.java:284-287`), so the guest's stored lobby was never
-  cleared, and later changes to their party kept going to that lobby's owner through the lookup
-  that #419 describes. Whoever builds #419 should not copy that lookup as it stands (comment drafted).
+  the database query (`util/LobbySystem.java:284-287`), so the guest's own exit did not clear their
+  stored lobby; it stayed until the owner's lobby ended (`:320-323`) or the guest joined another.
+  Until then, changes to their party kept going to that lobby's owner through the lookup that #419
+  describes (`web/svc/roster/party/PartySvc.java:75-79` passes no lobby, so the lookup runs). Whoever builds #419 should not copy that lookup as it stands (comment drafted).
 - **The WINS board left out players with no wins** (the procedure, type 2). Ours ranks them too, at
-  the bottom, so such a player sees a rank in the twenties where the original showed "1000+".
+  the bottom, so such a player sees a rank just below every player with a win, where the original
+  showed "1000+".
 - **The original gave tied players different ranks**, in the order the database returned them, and
-  broke ties on the rating board by wins and then by fewest losses (the procedure, type 1). Ours gives
-  tied players the same rank and does not break ties.
+  broke ties on the rating board by wins and then by fewest losses (the procedure, type 1). Ours does
+  not break ties, and gives a player the rank of the first player they tie with. The game numbers the
+  board's rows itself, so the visible effect is only that the player's own name is drawn over that
+  first tied row.
 - **The original's boards were up to about 40 seconds old**: rebuilt 30 seconds after a battle on that
   ladder (`worker/LeaderboardWorker.java:28,84-93`, `battle/BattleMonitor.java:1275-1277`) and kept
   10 seconds once read (`data/LeaderboardCache.java:18,55`). Ours builds them on every request.
@@ -76,7 +80,7 @@ with two labels counts under its first.
 | `uninvite` (`:56-62`) | The guest is removed; the notice goes to the owner only, because the guest is already off the list | same, kept on purpose ([`serverEndpoints.md`](../serverEndpoints.md#how-the-lobby-behaves)) |
 | `exit` by the owner (`:67-72,301-342`) | Everyone is told the lobby has ended; every member's lobby and ready mark are cleared; invitations deleted | same |
 | `exit` by a guest (`:74-77`) | The guest is removed and the others are told, with the guest's name | same |
-| | The guest's stored lobby is cleared (`:278-299`) | different, small: the query has two values swapped, so it never cleared (see above) |
+| | The guest's stored lobby is cleared (`:278-299`) | different, small: the query has two values swapped, so the guest's own exit did not clear it (see above) |
 | `join` (`:79-87`) | No check that the player was invited or that the lobby exists; the joiner's lobby is set, and a join notice and the joiner's party go to the room | recorded: ours answers `409` and `403` ([`client-contract.md`](../client-contract.md) R23, #181) |
 | `decline` (`:89-95`) | The guest is removed and the owner told | same |
 | `option` (`:97-102`, `LobbyOptionsData.save`) | Any player's settings are saved and sent to the room | recorded: ours takes them only from someone who has joined that lobby, and clears both ready marks (#213, #224) |
@@ -87,7 +91,7 @@ with two labels counts under its first.
 | `getParty` (`:150-182`) | A party member missing from the roster fails the request | different, small: ours leaves that unit out (`buildOrderedPartyDefs`) |
 | `lobby`, `lobby_invite`, `account_info.lobby_ready` | Saved to the database; nothing but the party lookup reads them back | same on the wire: ours keeps lobbies in memory ([`serverEndpoints.md`](../serverEndpoints.md#how-the-lobby-behaves)) |
 | `ChatSvc.post` (`:23-30`) | A line goes to everyone listening to the named room | same for the town and a battle; recorded for a friend lobby's room, which ours drops (#249) |
-| | The sender is named by their in-game number | recorded: ours sends the Steam number; fixed in draft PR #432 (#377) |
+| | The sender is named by their in-game number | recorded: ours sends a Steam player's Steam number; fixed in draft PR #432 (#377) |
 | `ChatSystem.persistChat` (`:85-113`) | Every line is saved with the sender's session, room and time | recorded: ours saves none; the privacy page drafted for #377 says so (PR #432) |
 | `ChatSystem.sessionStarted`, `sessionEnded` (`:164-177`), `LocationSvc` (`:34-36`) | Every signed-in player hears the town chat; the town or versus screen puts them back in it | same |
 | `BattleMonitor.handleBattleReady` (`:665-673`), `GameConfig.java:73,441` | A player leaves the town chat on entering a battle unless a setting keeps them, and it does by default | same by default |
@@ -108,7 +112,7 @@ with two labels counts under its first.
 | | The answer goes to the player and to the battle (`:176-179,202-206`) | same on screen (see above) |
 | `BattleMonitor.finalizeFinishing` (`:1055-1089`) | The battle's result waits for every answer, then lists each new achievement with its renown | **C1** |
 | `AchievementWorker.handleSessionStartedData` (`:67-69,259-282`) | At sign-in, achievements are checked again and sent to Steam | never built: part of the Steam half below |
-| `AchievementWorker.notifySteam` (`:214-257`) | Totals and achievements are copied to Steam | never built: needs the game publisher's own Steam key (`Steam.SetUserStatsForRetry`) |
+| `AchievementWorker.notifySteam` (`:214-257`) | Totals and achievements are copied to Steam | never built: it writes the game's own Steam stats through Steam's `SetUserStatsForGame` with the game's key (`util/steam/Steam.java:103-111`), which needs publisher access to the game; not checked further |
 | `LeaderboardSvc.post` (`:43-49`) | A request whose body cannot be read is refused with `400` | different, small (see above) |
 | `LeaderboardSvc` (`:60-66`) | A tournament's boards carry its name | never built: tournaments (#201) |
 | `LeaderboardData.getLeaderboard` (`:117-121`), `LeaderboardCache` | Each board shows its top 20 | same |
@@ -116,6 +120,8 @@ with two labels counts under its first.
 | The procedure, `GameConfig.java:75` | At most 1,000 players per board; the reply says 1,000 | same |
 | The procedure, type 1 | The rating board breaks ties on wins, then fewest losses | different, small (see above) |
 | The procedure, type 2 | The wins board leaves out players with no wins | different, small (see above) |
+| The procedure, type 5 | The best-streak board reads each player's best streak | recorded: ours never writes it, so it shows zero (#209) |
+| The procedure; `LeaderboardsManager.as` | Each ladder has its own boards; the game asks for ladder 0 and, in a tournament, that tournament's | recorded: ours reads ladder 0 while ranked results are saved to ladder 1 (#198) |
 | The procedure, type 6 | Wins divided by losses, rounded to two places | same on screen: ours does not round, and the game shows two places whenever a value is not whole (`GuiHallOfValor.as:241-257`) |
 | `LeaderboardData.getLeaderboard` (`:145-190`) | A player outside the top 1,000 is given rank 1,001 and the value from their own record | recorded: ours gives every player their true rank ([`leaderboard.ts`](../../src/db/leaderboard.ts) header); past 1,000 the game shows "1000+" either way |
 | The procedure (end) | Names come from each account's display name | same; recorded: #380 for players without Steam |
@@ -135,9 +141,8 @@ with two labels counts under its first.
 `AchievementSystem`, `AchievementType`. Three of these were counted in part by earlier records and
 move to whole: `util/LobbySystem` (roster), `chat/ChatSystem` (sign-in), `worker/AchievementWorker`
 (battle). So 28 are new to the total.
-**Read in part (none new):** `battle/BattleMonitor`, `battle/BattleSystem`, `util/GameConfig`,
-`util/steam/Steam`, `worker/BaseWorker`, all counted in part by earlier records; and
-`db/models/SessionData`, `db/models/UserData`, `web/svc/game/LocationSvc`,
+**Read in part (none new):** `util/GameConfig`, `util/steam/Steam`, `worker/BaseWorker`, all counted
+in part by earlier records; and `battle/BattleMonitor`, `battle/BattleSystem`, `db/models/SessionData`, `db/models/UserData`, `web/svc/game/LocationSvc`,
 `web/svc/account/info/AccountInit`, `web/svc/roster/party/PartySvc`,
 `web/svc/roster/unit/variation/UnitVariationSvc`, all read whole by earlier records. The procedure is
 not a Java file and is not counted.
@@ -213,6 +218,10 @@ BSF-Client #106. Nothing asks for achievements to be earned.
 | [`serverEndpoints.md`](../serverEndpoints.md#send-chat-message) → chat | `global` is the lobby chat, and a line goes to everyone "subscribed" to its room | `global` is the town chat; a friend lobby's room is `lobby_` and a number, and ours does not deliver it (#249) |
 | [`serverEndpoints.md`](../serverEndpoints.md#how-the-lobby-behaves) → `/join` | The original "pushed to no-one" | It sent the join notice and the joiner's party to the lobby's owner and guests |
 | [`serverEndpoints.md`](../serverEndpoints.md#how-the-lobby-behaves) → `/invite` to yourself | The original "would overwrite the owner's `members` entry" | The original has no such entry; that is what ours would do without the refusal |
+
+Two code comments repeat statements corrected above and are left for the next change to their
+files: the one on `wins` in `src/services/friends.ts`, and the one above the join route in
+`src/services/lobby.ts`, which says the original "pushed to no-one".
 
 Also: [`protocol-cross-reference.md`](../protocol-cross-reference.md) (the friend-battle record row,
 and a dated note under the *Game*, *Friends*, *Chat* and *Lobby* tables), and

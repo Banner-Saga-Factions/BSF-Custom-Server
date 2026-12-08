@@ -165,8 +165,8 @@ All eight shipped in M3b but were unreachable from inside the game until the fri
 | `POST /services/lobby/unready/:session_key` | `LobbySvc.unready` → `LobbySystem.unready` | shipped 2026-05-24 (M3b) |
 
 > **Rules read 2026-12-07** for all eight routes and `LobbySystem.java` beneath them: [`audits/2026-12-original-rules-social.md`](./audits/2026-12-original-rules-social.md).
-> Among what it found, one thing in the original that should not be copied: a guest who left stayed
-> linked to the lobby, so their later party changes still reached its owner.
+> Among what it found, one thing in the original that should not be copied: a guest's own exit did not
+> clear their link to the lobby, so their party changes still reached its owner until that lobby ended.
 
 ## Session
 
