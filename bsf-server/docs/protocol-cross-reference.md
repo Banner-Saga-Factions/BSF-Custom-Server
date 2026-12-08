@@ -146,7 +146,7 @@ signed in — we have no Steam friend graph to import, and the game ships no way
 | `POST /services/chat/:room/:session_key` | `tbs/srv/web/svc/chat/ChatSvc.java` | shipped |
 
 > **Rules read 2026-12-07** for the chat route and the 2013 chat rooms beneath it: [`audits/2026-12-original-rules-social.md`](./audits/2026-12-original-rules-social.md).
-> A friend lobby's room is not delivered (#249), and the original saved every line where ours saves none.
+> A friend lobby's line does not reach the lobby (#249), and the original saved every line where ours saves none.
 
 ## Lobby
 
@@ -166,7 +166,7 @@ All eight shipped in M3b but were unreachable from inside the game until the fri
 
 > **Rules read 2026-12-07** for all eight routes and `LobbySystem.java` beneath them: [`audits/2026-12-original-rules-social.md`](./audits/2026-12-original-rules-social.md).
 > Among what it found, one thing in the original that should not be copied: a guest's own exit did not
-> clear their link to the lobby, so their party changes still reached its owner until that lobby ended.
+> clear their link to the lobby, so their party changes were still sent to its owner.
 
 ## Session
 
