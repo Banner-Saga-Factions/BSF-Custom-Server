@@ -168,10 +168,10 @@ download page (#465) "finished" and let only BSF-Client#88 stay open among #47's
 but #465 and #377 are finished by Wave 3b's own steps 5 and 6. Fixing that showed step 6 closing
 both issues when the server pull request merged, though `bsf-client/README.md` sits in a
 submodule and needs its own BSF-Client pull request. Round 4 found #412 still describing deletion
-by email, and a criterion (the operator's command) that had moved to #428. #428 is blocked by
-#412, so #412 could never close, and the gate needed it closed. The owner had dropped email on
-2026-11-20, in a comment; the body was never updated, and three rounds kept its sentences
-because nobody read the comments. Every fix that settled was a deletion.
+by email, and a criterion (the operator's command) that had moved to #428. #412 held a
+criterion only #428 could finish, yet #428 waits on #412, so #412 could never close, and the gate
+needed it closed. The owner had dropped email on 2026-11-20, in a comment; the body was never
+updated, and three rounds kept its sentences without reading the comments. Every fix that settled was a deletion.
 
 **The lessons:** a gate lists only what must be finished before the wave starts, and anything the
 wave finishes goes in its steps with the step that closes it. A `bsf-client/` edit is a second
