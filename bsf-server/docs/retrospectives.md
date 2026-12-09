@@ -153,9 +153,8 @@ more is a new claim to review.
 The review of the milestones re-plan (a plan, not code) ran nine rounds. Each round's fixes
 produced the next round's findings, and mostly in the same way: a fix changed one step, and
 another step, the checklist at the end or a ready-to-paste prompt still said the old thing. The
-fixes that settled fastest deleted something: moving an item to a later stage, or dropping a branch
-of the plan once the owner had answered its question. One owner answer closed two findings at once.
-Rewrites that added a condition ("if yes, then …") came back.
+fixes that settled fastest deleted something: dropping a branch of the plan once the owner had
+answered its question. One owner answer closed two findings at once.
 
 **The lesson:** in a plan whose steps refer to each other, after each fix search the plan for every
 other mention of what changed. Prefer asking the owner to settle a branch over writing both branches

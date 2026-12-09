@@ -236,7 +236,7 @@ gcloud compute firewall-rules create default-allow-http-https \
 
 Port 8082 does **not** need a rule — it is internal to the Docker network.
 
-**If you later narrow the SSH rule, the deploy scripts still have to get in.** They run every command on the machine over `gcloud compute ssh` from your workstation (`scripts/deploy-common.ps1` → `Invoke-OnVm`), without `--tunnel-through-iap`. A rule limited to your own address works until that address changes; the test machine shows the symptom, a timeout (see *Know which machine you are on*). A rule limited to the address range of Google's Identity-Aware Proxy (IAP, a Google service that can carry SSH to a machine without opening it to the whole internet) needs the scripts, and every `gcloud compute ssh` in this guide, to pass `--tunnel-through-iap` first. Try a deploy to the test machine before changing production's rule.
+**If you later narrow the SSH rule, the deploy scripts still have to get in.** They run every command on the machine over `gcloud compute ssh` from your workstation (`scripts/deploy-common.ps1` → `Invoke-OnVm`), without `--tunnel-through-iap`. A rule limited to your own address works until that address changes; the test machine shows the symptom, a timeout (see *Know which machine you are on*). A rule limited to the address range of Google's Identity-Aware Proxy (IAP, a Google service that can carry SSH to a machine without opening it to the whole internet) needs the scripts, and every `gcloud compute ssh` in this guide, to pass `--tunnel-through-iap` first. Give the test machine the same rule and try a deploy to it before changing production's.
 
 ### Step 2: Point Your Domain at the VM
 
