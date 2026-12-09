@@ -138,6 +138,6 @@ These cause real bugs when editing `src/`, so they live **in full** in [`.claude
 - **A published GitHub release cannot be fixed** — its files can be neither replaced nor deleted, so publish as a draft and check it first. [`Development.md`](Development.md#creating-the-github-release-zip).
 - **A production deploy is not finished until its changelog heading is cut and its Community Update drafted** — one deploy went out with neither, and untangling it later took a pass over every entry. [`retrospectives.md`](retrospectives.md#a-deploy-nobody-announced-2026-11-18).
 - **`start-server.bat` stops every `node` program on the PC** — beside another session, build and start the server yourself instead. [Build & dev loop](#build--dev-loop).
-- **A step that edits a file under `bsf-client/` needs its own BSF-Client pull request** — it is a submodule, so a server pull request cannot carry it.
+- **A step that edits a file under `bsf-client/` needs its own BSF-Client pull request** — it lives in a separate repository, so a server pull request cannot carry it.
 
 See also: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`security.md`](security.md) · [`error-handling.md`](error-handling.md) · [`observability.md`](observability.md).
