@@ -38,7 +38,7 @@ export function messageCategory(): string {
 }
 
 // Made safe and short for the game. Chat treats text as formatting code and guards only the first
-// `<` and the first `>` in a message, so every one is removed. A numeric character code such as &#10;
+// `<` and the first `>` in a line, so every one is removed. A numeric character code such as &#10;
 // becomes a space: the game's text engine would read it as a line break, or as the end of the text.
 // That step comes after the `<` and `>` are removed, so removing them cannot build a new code, and
 // the space keeps what is left on either side from joining into one. Line breaks and runs of spaces
