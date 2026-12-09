@@ -37,7 +37,7 @@ My global guide's waves apply. In BSF:
 - **Put each wave's kickoff prompt on its issue as a comment**, as #224 does.
   `%USERPROFILE%\.claude\plans\` is scratch space: archive per global item 6.
 - **A wave step that edits `bsf-client/` needs its own BSF-Client pull request** (a separate
-  repository); the server pull request cannot carry it. Detail: `bsf-server/.claude/rules/gotchas.md`.
+  repository), so a server pull request cannot carry it.
 
 ## The backlog
 
