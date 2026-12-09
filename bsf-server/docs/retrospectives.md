@@ -160,6 +160,23 @@ answered its question. One owner answer closed two findings at once.
 other mention of what changed. Prefer asking the owner to settle a branch over writing both branches
 out.
 
+### A gate the wave had to open itself (2026-12-09)
+
+The review of the milestone clean-up ran five rounds on GitHub text alone: the #47 Wave 3b
+kickoff, #377 and #412. Round 1 found that the kickoff's gate could never be met. It called the
+download page (#465) "finished" and let only BSF-Client#88 stay open among #47's blocked-by links,
+but #465 and #377 are finished by Wave 3b's own steps 5 and 6. Fixing that showed step 6 closing
+both issues when the server pull request merged, though `bsf-client/README.md` sits in a
+submodule and needs its own BSF-Client pull request. Round 4 found #412 still describing deletion
+by email, and a criterion (the operator's command) that had moved to #428. #412 held a
+criterion only #428 could finish, yet #428 waits on #412, so #412 could never close, and the gate
+needed it closed. The owner had dropped email on 2026-11-20, in a comment; the body was never
+updated, and three rounds kept its sentences without reading the comments. Every fix that settled was a deletion.
+
+**The lessons:** a gate lists only what must be finished before the wave starts, and anything the
+wave finishes goes in its steps with the step that closes it. A `bsf-client/` edit is a second
+pull request. Before keeping a sentence in an issue body, read the issue's comments.
+
 ## Moving text between documents
 
 The rules are in [`../CLAUDE.md`](../CLAUDE.md) under *Documentation conventions*. These are the

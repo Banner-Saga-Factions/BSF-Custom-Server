@@ -36,6 +36,8 @@ My global guide's waves apply. In BSF:
   workflow (branches build on each other; never auto-rebase or reset them).
 - **Put each wave's kickoff prompt on its issue as a comment**, as #224 does.
   `%USERPROFILE%\.claude\plans\` is scratch space: archive per global item 6.
+- **A wave step that edits `bsf-client/` needs its own BSF-Client pull request** (a separate
+  repository), so a server pull request cannot carry it.
 
 ## The backlog
 
