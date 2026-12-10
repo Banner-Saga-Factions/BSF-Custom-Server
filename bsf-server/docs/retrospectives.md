@@ -177,6 +177,18 @@ updated, and three rounds kept its sentences without reading the comments. Every
 wave finishes goes in its steps with the step that closes it. A `bsf-client/` edit is a second
 pull request. Before keeping a sentence in an issue body, read the issue's comments.
 
+### A fix that put its new step in the wrong place (2026-12-09)
+
+The review of a plan ran four rounds. Round 1 found characters that a rule in the plan let through.
+The fix added a step to remove them, but listed it after the step that removes a pattern, and the
+plan runs its steps in the order listed. Removing those characters could then join the pieces of
+that pattern back together, so the fix made the rule weaker against that pattern. Round 2 found it
+by running the rule exactly as the plan worded it, on inputs built to split the pattern. Once the
+step moved first, the same inputs and 400,000 random ones came out clean.
+
+**The lesson:** when a fix adds a step to a rule whose steps run in order, check where the step sits,
+not only what it does. Test the rule as written, not as intended.
+
 ## Moving text between documents
 
 The rules are in [`../CLAUDE.md`](../CLAUDE.md) under *Documentation conventions*. These are the
