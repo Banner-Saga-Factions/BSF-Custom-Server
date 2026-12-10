@@ -105,6 +105,8 @@ On tier 2, start the checker and the refuter in the same message: neither needs 
 
 **Prefer deleting a wrong explanation to rewriting it.** Measured across three rounds, each correction round introduced about half as many errors as it fixed, and all of that came from replacing wrong sentences with new ones — roughly 11 new lines of prose per error fixed, at about 4 errors per 100 lines of prose. Deleting costs nothing. Where an explanation has been wrong more than once and no decision depends on it, cut it and keep the finding.
 
+**When the work under review is a plan, check each fix against the rest of it.** Search the plan for every other mention of what a fix changed, and when a fix adds a step to steps that run in order, check where it sits and run the steps as written ([the first case](../../../bsf-server/docs/retrospectives.md#a-plan-whose-steps-point-at-each-other-2026-12-08), [the second](../../../bsf-server/docs/retrospectives.md#a-fix-that-put-its-new-step-in-the-wrong-place-2026-12-09)).
+
 Commit the fixes as their own commit.
 
 **Keep a tally as you go**, for the record in section 6: each checker finding ends as fixed or as dismissed (wrong, or not worth acting on); each refuter claim as refuted, survived or unresolved. A finding still open when the review stops is counted under `Left open` only, not as fixed or dismissed.
