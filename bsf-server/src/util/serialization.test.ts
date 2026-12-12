@@ -14,7 +14,10 @@ describe("packageMessages", () => {
     });
 
     it("gives the same text as JSON.stringify for ordinary messages", () => {
-        const messages = [{ class: "a", n: 1 }, { class: "b", s: "x", list: [1, 2] }];
+        const messages = [
+            { class: "a", n: 1 },
+            { class: "b", s: "x", list: [1, 2] },
+        ];
         expect(packageMessages(messages, "p")).toBe(JSON.stringify(messages));
     });
 

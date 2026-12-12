@@ -58,7 +58,9 @@ describe("POST /services/vs/start/:session_key", () => {
         ["a fraction", 1.5],
     ])("stores a match handle that is %s as 0", async (_label, match_handle) => {
         const { session_key } = await loginPlayer("301");
-        const res = await request(app).post(`/services/vs/start/${session_key}`).send({ vs_type: "QUICK", match_handle });
+        const res = await request(app)
+            .post(`/services/vs/start/${session_key}`)
+            .send({ vs_type: "QUICK", match_handle });
 
         expect(res.status).toBe(200);
         expect(sessionHandler.getSession("session_key", session_key)!.match_handle).toBe(0);

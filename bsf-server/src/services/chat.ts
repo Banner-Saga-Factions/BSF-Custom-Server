@@ -28,7 +28,8 @@ ChatRouter.post("/:room/:session_key", express.text(), (req, res) => {
 
     // Text only. A JSON body has already been turned into an object by the app-wide JSON reader,
     // which runs before this route's own text reader. Log why, never the line itself.
-    const drop = (reason: string) => console.warn(`[CHAT] dropped a line from account=${session.account_id}: ${reason}`);
+    const drop = (reason: string) =>
+        console.warn(`[CHAT] dropped a line from account=${session.account_id}: ${reason}`);
     if (typeof req.body !== "string") return drop("not text");
     if (req.body.length > CHAT_MAX_CHARS) return drop(`longer than ${CHAT_MAX_CHARS} characters`);
     const text = stripMarkup(req.body);

@@ -29,7 +29,10 @@ export function tilesArePlain(tiles: unknown): tiles is Record<string, unknown>[
         Array.isArray(tiles) &&
         tiles.every(
             (tile) =>
-                tile !== null && typeof tile === "object" && !Array.isArray(tile) && Object.values(tile).every(isPlainValue)
+                tile !== null &&
+                typeof tile === "object" &&
+                !Array.isArray(tile) &&
+                Object.values(tile).every(isPlainValue)
         )
     );
 }
