@@ -149,7 +149,7 @@ describe("POST /services/chat/global/:session_key -- what a line may carry", () 
         const sessionB = sessionHandler.getSession("session_key", b.session_key)!;
         sessionA.data = [];
         sessionB.data = [];
-        return { a, sessionA, sessionB };
+        return { a, b, sessionA, sessionB };
     }
 
     it("delivers nothing when the body is JSON rather than text", async () => {
@@ -189,6 +189,20 @@ describe("POST /services/chat/global/:session_key -- what a line may carry", () 
 
         expect(sessionB.data).toHaveLength(1);
         expect(sessionB.data[0].msg).toBe("bhi/b");
+    });
+
+    // The game reads each poll reply in one piece, so a line that looks like the server's own
+    // packaging must arrive as written and leave the reply readable.
+    it("delivers a line that looks like the old packaging placeholder unchanged, in a readable reply", async () => {
+        const { a, b, sessionB } = await twoPlayers("631", "632");
+
+        await sendText(a.session_key, "__RAWINT_01__");
+        const poll = await request(app).get(`/services/game/${b.session_key}`);
+
+        expect(poll.status).toBe(200);
+        expect(() => JSON.parse(poll.text)).not.toThrow();
+        expect(JSON.parse(poll.text)).toEqual([expect.objectContaining({ msg: "__RAWINT_01__" })]);
+        expect(sessionB.data).toHaveLength(0);
     });
 
     it("delivers nothing when a line was only markup", async () => {
