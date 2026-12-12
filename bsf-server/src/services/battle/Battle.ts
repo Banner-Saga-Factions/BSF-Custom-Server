@@ -11,6 +11,7 @@ import { calculateNewElo } from "./ranking";
 import { computeRenownAwards } from "./renownAwards";
 import { buildOrderedPartyDefs, renownMessage } from "../account";
 import type { ChatMessage } from "../chat";
+import { fieldsArePlain, targetIdsArePlain, tilesArePlain } from "./relayShapes";
 
 const generateBattleId = () => {
     return crypto.randomBytes(10).toString("hex");
@@ -661,12 +662,19 @@ BattleRouter.post("/ready/:session_key", (req, res) => {
     res.send();
 });
 
+// Refuse a relay that carries a value the game never sends (see relayShapes.ts), before anything
+// is passed on or logged. Logs which route and who, never the values.
+function refuseOddShape(route: string, req: any, res: any): void {
+    console.warn(`[BATTLE] refused ${route} from account=${req.session?.account_id}: a value the game never sends`);
+    res.sendStatus(400);
+}
+
 BattleRouter.post("/deploy/:session_key", (req, res) => {
     const data = req as any;
 
-    // MED-2: validate tiles before iterating
-    if (!Array.isArray(req.body.tiles)) {
-        res.sendStatus(400);
+    // MED-2: validate tiles before iterating; each must be an object of plain values
+    if (!tilesArePlain(req.body.tiles)) {
+        refuseOddShape("/deploy", req, res);
         return;
     }
     const tiles = req.body.tiles;
@@ -692,6 +700,11 @@ BattleRouter.post("/deploy/:session_key", (req, res) => {
 BattleRouter.post("/sync/:session_key", (req, res) => {
     const data = req as any;
     const battle: Battle = data.battle;
+
+    if (!fieldsArePlain(req.body, ["turn", "entity", "hash"])) {
+        refuseOddShape("/sync", req, res);
+        return;
+    }
 
     const turn = parseInt(req.body.turn, 10);
     if (isNaN(turn) || turn < 0) {
@@ -761,9 +774,13 @@ BattleRouter.post("/move/:session_key", (req, res) => {
     const data = req as any;
     const battle: Battle = data.battle;
 
-    // MED-2: validate tiles
+    // MED-2: validate tiles; they and every relayed field must be plain values
     if (!Array.isArray(req.body.tiles)) {
         res.sendStatus(400);
+        return;
+    }
+    if (!tilesArePlain(req.body.tiles) || !fieldsArePlain(req.body, ["turn", "entity", "ordinal"])) {
+        refuseOddShape("/move", req, res);
         return;
     }
     // HIGH-7: validate turn and ensure slot is initialised before push
@@ -802,9 +819,17 @@ BattleRouter.post("/action/:session_key", (req, res) => {
     const data = req as any;
     const battle: Battle = data.battle;
 
-    // MED-2: validate tiles
+    // MED-2: validate tiles; they, the target ids and every relayed field must be plain values
     if (!Array.isArray(req.body.tiles)) {
         res.sendStatus(400);
+        return;
+    }
+    if (
+        !tilesArePlain(req.body.tiles) ||
+        !targetIdsArePlain(req.body.target_ids) ||
+        !fieldsArePlain(req.body, ["action", "executed_id", "level", "terminator", "turn", "entity", "ordinal"])
+    ) {
+        refuseOddShape("/action", req, res);
         return;
     }
     // HIGH-7: validate turn and ensure slot is initialised before push
@@ -846,6 +871,12 @@ BattleRouter.post("/action/:session_key", (req, res) => {
 BattleRouter.post("/killed/:session_key", (req, res) => {
     const data = req as any;
     const battle: Battle = data.battle;
+
+    // First: this route passes the report on to the opponent before its other checks.
+    if (!fieldsArePlain(req.body, ["turn", "entity", "ordinal", "killedparty", "killer", "killerparty"])) {
+        refuseOddShape("/killed", req, res);
+        return;
+    }
 
     const killData: BattleData.BattleKilledData = {
         ...battle.setBaseBattleData(

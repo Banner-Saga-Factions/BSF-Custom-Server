@@ -696,13 +696,13 @@ Key|Value|Description
 
   `room` is `global` for the town chat, the `battle_id` string for in-battle chat, or `lobby_` followed by the lobby's number for the friend lobby's chat (`game/cfg/Lobby.as`).
 
-  Request body is **plaintext** (not JSON) — the raw chat message string.
+  Request body is **plaintext** (not JSON) — the raw chat message string. A line longer than **140 characters**, the game's own input limit (`CHAT_MAX_CHARS`), or a body that is not text, is dropped. Markup is removed (plain text only; the rule is `stripMarkup` in `src/util/playerText.ts`), and a line left empty is dropped too. Each drop is logged without the line.
 
   Response
 
-  `200 OK`
+  `200 OK`, whether the line was delivered or dropped: the game re-sends a refused line every second.
 
-  Pushes a `ChatMessage` object to every signed-in player for `global`, and to both players of the sender's battle for a battle's room; recipients receive it on their next `GET services/game/{session_key}` long-poll. A friend lobby's line does not reach the lobby today (#249).
+  Pushes a `ChatMessage` object to every signed-in player for `global`, and to both players of the sender's battle when the room is the sender's own `battle_id`; recipients receive it on their next `GET services/game/{session_key}` long-poll. A line for any other room reaches nobody, so a friend lobby's line does not reach the lobby today (#249), nor a battle opponent. The message's `user` is the sender's **player number** (`account_id`), as the game expects, not their Steam number.
 
 ---
 

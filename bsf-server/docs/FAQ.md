@@ -107,7 +107,7 @@ These cause real bugs when editing `src/`, so they live **in full** in [`.claude
 - **On the Steam sign-in route, refuse before the session is replaced, and compare Steam numbers as text** (#326).
 - **Express strips the `/services` prefix** inside routers — match on `/session/...`, not `/services/session/...`.
 - **A lookup table keyed by anything from a request must have no built-in entries** — use a `Map` or `Object.create(null)`, never `{}`, which already answers to names such as `constructor` (#311). [`security.md`](security.md#adding-a-route--a-short-checklist) → *Adding a route*.
-- **Text the server adds to chat must lose every `<` and `>`**, a player's name inside it included — the game's chat guards only part of a message. [`security.md`](security.md#what-the-server-enforces-today) → *Text from outside*.
+- **Text one player's game shows to another keeps plain text only** (`stripMarkup`, names `cleanDisplayName`), and so does text the server adds to chat. [`security.md`](security.md#what-the-server-enforces-today) → *Text players show to other players*.
 - **The client re-sends failed requests forever** on `0` / `404` / `5xx` — make every change safe to repeat; a test checks the codes.
 - **`roster_rows` is a grid-row count**, not a unit count — only `expandBarracks()` / `upsertAccount()` may write it.
 - **32-bit `account_id` vs 64-bit `user_id`** — using the wrong one diverges the DJB battle hash at turn 0.
