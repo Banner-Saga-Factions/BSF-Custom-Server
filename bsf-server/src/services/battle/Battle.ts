@@ -775,10 +775,6 @@ BattleRouter.post("/move/:session_key", (req, res) => {
     const battle: Battle = data.battle;
 
     // MED-2: validate tiles; they and every relayed field must be plain values
-    if (!Array.isArray(req.body.tiles)) {
-        res.sendStatus(400);
-        return;
-    }
     if (!tilesArePlain(req.body.tiles) || !fieldsArePlain(req.body, ["turn", "entity", "ordinal"])) {
         refuseOddShape("/move", req, res);
         return;
@@ -820,10 +816,6 @@ BattleRouter.post("/action/:session_key", (req, res) => {
     const battle: Battle = data.battle;
 
     // MED-2: validate tiles; they, the target ids and every relayed field must be plain values
-    if (!Array.isArray(req.body.tiles)) {
-        res.sendStatus(400);
-        return;
-    }
     if (
         !tilesArePlain(req.body.tiles) ||
         !targetIdsArePlain(req.body.target_ids) ||
