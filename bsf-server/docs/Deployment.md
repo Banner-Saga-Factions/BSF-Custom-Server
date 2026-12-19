@@ -771,6 +771,8 @@ Four things in that sequence are the whole of it.
 
 > **The server may upgrade a restored database on first start.** Note its recorded schema version before and after — that is what the `migration` lines in the log above are for. On 2026-09-02 an archive already at the current version was restored and nothing ran, which is what to expect from a recent backup. An older one will be upgraded in place, which is normal and is not reversible.
 
+**A restore brings deleted accounts back.** Any player who deleted their account (#412) after the backup was made is in the restored file again, and nothing records who they were: keeping such a list would defeat the deletion. The privacy policy tells players to delete again if this happens, so **post in the community Discord** once the server is back: "The server was restored from a backup made on <date>. If you deleted your account after that, please delete it again."
+
 For the harder case of merging two *split* volumes, see pitfall #10.
 
 ---

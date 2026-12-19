@@ -4,6 +4,7 @@ import path from "path";
 import { config } from "dotenv";
 import { runMigrations } from "./migrations";
 import { seedAccountNumbers } from "./accountNumberSeed";
+import { runTransaction, TransactionSteps } from "./transaction";
 
 config();
 
@@ -87,4 +88,10 @@ export async function queryOne<T>(sql: string, params?: any[]): Promise<T | null
 
 export async function queryUpdate(sql: string, params?: any[]): Promise<number> {
     return db.prepare(sql).run(...(params ?? [])).changes as number;
+}
+
+// Runs `work` as one all-or-nothing unit on this database (#412). `work` must not wait: see
+// src/db/transaction.ts.
+export function inTransaction<T>(work: (tx: TransactionSteps) => T): T {
+    return runTransaction(db, work);
 }

@@ -4,6 +4,9 @@ vi.mock("../src/db/connection", () => ({
     query: vi.fn().mockResolvedValue([]),
     queryOne: vi.fn().mockResolvedValue(null),
     queryUpdate: vi.fn().mockResolvedValue(1),
+    // All-or-nothing database work (#412) runs against an empty stand-in. Tests that need the
+    // real steps point it at their own database (src/db/accountErasure.integration.test.ts).
+    inTransaction: vi.fn((work: (tx: unknown) => unknown) => work({ all: () => [], get: () => null, run: () => 0 })),
 }));
 
 // With the database replaced above, the stored player number (#140) could never be read back.
