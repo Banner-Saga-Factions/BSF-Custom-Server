@@ -54,7 +54,7 @@ The evidence behind every statement in the privacy policy (`data/privacy-policy.
 
 ## Deleting
 
-The deletion paragraph describes Waves 3 and 4 of #412. Wave 3 (the erasing itself) is built; Wave 4 (the page) is not, and re-reads the paragraph against what it builds.
+The deletion paragraph describes Waves 3 and 4 of #412: the erasing itself, and the page at `/account/delete` (`src/services/accountDelete.ts`). Wave 4 re-read the paragraph against what it built (2026-12-20).
 
 | Policy says | Where it is, or will be, true |
 |---|---|
@@ -62,7 +62,13 @@ The deletion paragraph describes Waves 3 and 4 of #412. Wave 3 (the erasing itse
 | Matches kept with that side's number and names removed | `eraseAccount`: in each `battle` row, that side of `winner_account_id`, `loser_account_id`, `battle_victor_team` is emptied, and in `parties_json` its `display_name`, `user`, `team` and every unit name; the opponent's side is not changed |
 | Signing in again starts a new account | `eraseAccount` keeps no list of deleted ids, and the log line written after erasing (`src/services/accountErasure.ts`) gives counts only |
 | Cannot be signed in to the game at the same time | `eraseAccountUnlessSignedIn` (`src/services/accountErasure.ts`) refuses while the account has a session; lobby lists are not checked |
-| Made-up numbers cannot be deleted on the page | Wave 4: no proof exists for them. The operator tool for these is its own issue |
+| Delete it yourself at `/account/delete`, signing in with Steam or Discord | `src/services/accountDelete.ts`: Steam's own sign-in page (`src/services/auth/steamOpenId.ts`) or Discord (the shared return step in `discord.ts`); a Steam proof only reaches a Steam account and a Discord proof only a Discord account (`src/db/accountLookup.ts`, and again in `eraseAccount`) |
+| A crashed game is let go after about 35 minutes | `SESSION_TTL_MS` (30 minutes, `auth.ts`) plus the sweep that runs every 5 minutes (`reapStaleSessions`, `auth.ts`) |
+| The page shows which account before deleting | The confirm step shows the `accounts.username`, or the player number when there is no account row, with a tick box |
+| Steam and Discord accounts are deleted separately | Each proof reaches only its own route's account (row above) |
+| Made-up numbers, and a few early Discord accounts, cannot be deleted on the page | Made-up numbers have no proof. An early Discord id (before August 2015) filed under Steam (`accountNumberSeed.ts -> providerOfExistingAccount`, `docs/security.md`) is found as "other route" by `findAccountToDelete`, and the page says it cannot check it. Both are sent to GitHub or the community Discord; the operator tool for them is #428 |
+| Steam, on the delete page, tells us only the Steam account number | Steam's sign-in reply carries the account's address and a signature; the server keeps none of it and posts it back to Steam to confirm (`steamOpenId.ts`) |
+| Signing in on the page creates nothing | `findAccountToDelete` only reads; the Discord return step's delete branch runs before `accountNumberFor`; tested in `accountLookup.integration.test.ts` and `accountDelete.test.ts` |
 | Leaderboards show 2013 names deletion cannot reach | `data/lboard.json`, the original game's baseline, read by `src/db/leaderboard.ts` |
 
 ## Checks only the live server can answer

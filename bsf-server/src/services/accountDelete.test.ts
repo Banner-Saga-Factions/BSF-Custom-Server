@@ -1,0 +1,451 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import request from "supertest";
+
+// The delete page's own steps (#412). The database lookup and the erase are replaced:
+// src/db/accountLookup.integration.test.ts and src/db/accountErasure.integration.test.ts test
+// them on a real database. Steam and Discord are replaced by stubbed answers.
+vi.mock("../db/accountLookup", () => ({ findAccountToDelete: vi.fn() }));
+vi.mock("./accountErasure", () => ({ eraseAccountUnlessSignedIn: vi.fn() }));
+
+import app from "../app";
+import { findAccountToDelete } from "../db/accountLookup";
+import { accountNumberFor } from "../db/accountNumbers";
+import { eraseAccountUnlessSignedIn } from "./accountErasure";
+import { PAGE_ORIGIN } from "./auth/discord";
+import { STEAM_OPENID_URL } from "./auth/steamOpenId";
+import { clearAccountDeleteForTest, waitingCounts } from "./accountDelete";
+
+const STEAM_ID = "76561198000000012";
+const DISCORD_ID = "1100000000000000000";
+const ERASED = { erased: true, accountRow: true, unlocks: 1, ranking: 2, battles: 3 } as const;
+
+beforeEach(() => {
+    clearAccountDeleteForTest();
+    vi.mocked(findAccountToDelete).mockReset().mockResolvedValue({ kind: "found", accountId: 12, username: "Alice" });
+    vi.mocked(eraseAccountUnlessSignedIn).mockReset().mockReturnValue(ERASED);
+    vi.mocked(accountNumberFor).mockClear();
+    vi.unstubAllGlobals();
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+});
+
+// Every Set-Cookie line of a reply, as a list whether there was one line or several.
+const setCookies = (res: request.Response): string[] => {
+    const raw: unknown = res.headers["set-cookie"];
+    if (Array.isArray(raw)) return raw.map(String);
+    return typeof raw === "string" ? [raw] : [];
+};
+const cookieValue = (res: request.Response, name: string): string =>
+    setCookies(res)
+        .map((c) => c.match(new RegExp(`^${name}=([^;]*)`))?.[1])
+        .find((v) => v !== undefined) ?? "";
+const setCookieLine = (res: request.Response, name: string): string =>
+    setCookies(res).find((c) => c.startsWith(`${name}=`)) ?? "";
+
+// Step 1: open the page; returns the form token (cookie and field carry the same value).
+async function openPage(): Promise<string> {
+    const page = await request(app).get("/account/delete");
+    expect(page.status).toBe(200);
+    const form = cookieValue(page, "bsf_delete_form");
+    expect(page.text).toContain(`name="form" value="${form}"`);
+    return form;
+}
+
+// ── Steam ────────────────────────────────────────────────────────────────────
+
+async function startSteam(): Promise<string> {
+    const form = await openPage();
+    const res = await request(app)
+        .post("/account/delete/steam")
+        .type("form")
+        .set("Cookie", `bsf_delete_form=${form}`)
+        .send({ form });
+    expect(res.status).toBe(303);
+    return cookieValue(res, "bsf_delete_state");
+}
+
+function steamReply(state: string, overrides: Record<string, string> = {}): Record<string, string> {
+    return {
+        state,
+        "openid.ns": "http://specs.openid.net/auth/2.0",
+        "openid.mode": "id_res",
+        "openid.op_endpoint": STEAM_OPENID_URL,
+        "openid.claimed_id": `https://steamcommunity.com/openid/id/${STEAM_ID}`,
+        "openid.identity": `https://steamcommunity.com/openid/id/${STEAM_ID}`,
+        "openid.return_to": `${PAGE_ORIGIN}/account/delete/steam-return?state=${state}`,
+        "openid.response_nonce": "2026-12-20T00:00:00Zabc",
+        "openid.assoc_handle": "1234567890",
+        "openid.signed": "signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle",
+        "openid.sig": "c2lnbmF0dXJl",
+        ...overrides,
+    };
+}
+
+function stubSteam(answer: string) {
+    const fetchStub = vi.fn().mockResolvedValue({ ok: true, status: 200, text: async () => answer });
+    vi.stubGlobal("fetch", fetchStub);
+    return fetchStub;
+}
+
+const steamReturn = (state: string, reply = steamReply(state), cookieState = state) =>
+    request(app).get("/account/delete/steam-return").query(reply).set("Cookie", `bsf_delete_state=${cookieState}`);
+
+// Steps 1-3 through Steam; returns the pass the confirm page carries.
+async function provenBySteam(): Promise<string> {
+    const state = await startSteam();
+    stubSteam("is_valid:true");
+    const res = await steamReturn(state);
+    expect(res.status).toBe(200);
+    const pass = cookieValue(res, "bsf_delete_pass");
+    expect(res.text).toContain(`name="pass" value="${pass}"`);
+    return pass;
+}
+
+const confirm = (pass: string, fields: Record<string, string> = { pass, understood: "yes" }, cookiePass = pass) =>
+    request(app)
+        .post("/account/delete/confirm")
+        .type("form")
+        .set("Cookie", `bsf_delete_pass=${cookiePass}`)
+        .send(fields);
+
+describe("GET /account/delete", () => {
+    it("offers Steam and Discord, and warns to close the game", async () => {
+        const page = await request(app).get("/account/delete");
+        expect(page.text).toContain('action="/account/delete/steam"');
+        expect(page.text).toContain('action="/account/delete/discord"');
+        expect(page.text).toMatch(/close the game first/i);
+        expect(page.text).toContain("https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues");
+        expect(page.text).not.toMatch(/e-?mail/i);
+        expect(setCookieLine(page, "bsf_delete_form")).toMatch(
+            /HttpOnly; Secure; SameSite=Lax; Path=\/account\/delete/
+        );
+    });
+});
+
+describe("Starting a sign-in", () => {
+    it("sends the browser to Steam with our own return address", async () => {
+        const form = await openPage();
+        const res = await request(app)
+            .post("/account/delete/steam")
+            .type("form")
+            .set("Cookie", `bsf_delete_form=${form}`)
+            .send({ form });
+        const to = new URL(res.headers.location);
+        expect(to.origin + to.pathname).toBe(STEAM_OPENID_URL);
+        const state = cookieValue(res, "bsf_delete_state");
+        expect(to.searchParams.get("openid.return_to")).toBe(
+            `${PAGE_ORIGIN}/account/delete/steam-return?state=${state}`
+        );
+        expect(to.searchParams.get("openid.realm")).toBe(PAGE_ORIGIN);
+        expect(setCookieLine(res, "bsf_delete_state")).toMatch(
+            /HttpOnly; Secure; SameSite=Lax; Path=\/account\/delete/
+        );
+    });
+
+    it("ignores a Host header: the return address comes from our settings", async () => {
+        const form = await openPage();
+        const res = await request(app)
+            .post("/account/delete/steam")
+            .type("form")
+            .set("Host", "evil.example")
+            .set("Cookie", `bsf_delete_form=${form}`)
+            .send({ form });
+        expect(new URL(res.headers.location).searchParams.get("openid.return_to")).toMatch(
+            new RegExp(`^${PAGE_ORIGIN}/`)
+        );
+    });
+
+    it("refuses a form sent without the page's token, as another site would send it", async () => {
+        for (const provider of ["steam", "discord"]) {
+            const noCookie = await request(app).post(`/account/delete/${provider}`).type("form").send({ form: "abc" });
+            expect(noCookie.status).toBe(400);
+            const mismatched = await request(app)
+                .post(`/account/delete/${provider}`)
+                .type("form")
+                .set("Cookie", "bsf_delete_form=abc")
+                .send({ form: "def" });
+            expect(mismatched.status).toBe(400);
+        }
+        expect(waitingCounts().steam).toBe(0);
+    });
+
+    it("sends the browser to Discord with the game's return address and the state cookie on /login/discord", async () => {
+        const form = await openPage();
+        const res = await request(app)
+            .post("/account/delete/discord")
+            .type("form")
+            .set("Cookie", `bsf_delete_form=${form}`)
+            .send({ form });
+        expect(res.status).toBe(303);
+        expect(res.headers.location).toMatch(/^https:\/\/discord\.com\/api\/v10\/oauth2\/authorize\?/);
+        expect(new URL(res.headers.location).searchParams.get("redirect_uri")).toMatch(
+            /\/login\/discord\/oauth-callback$/
+        );
+        expect(setCookieLine(res, "bsf_oauth_state")).toMatch(/Secure; SameSite=Lax; Path=\/login\/discord;/);
+    });
+});
+
+describe("Coming back from Steam", () => {
+    it("shows which account will be deleted, and deletes nothing yet", async () => {
+        const state = await startSteam();
+        stubSteam("is_valid:true");
+        const res = await steamReturn(state);
+        expect(res.status).toBe(200);
+        expect(res.text).toContain("<strong>Alice</strong>");
+        expect(findAccountToDelete).toHaveBeenCalledWith("steam", STEAM_ID);
+        expect(eraseAccountUnlessSignedIn).not.toHaveBeenCalled();
+        expect(setCookieLine(res, "bsf_delete_pass")).toMatch(/HttpOnly; Secure; SameSite=Lax; Path=\/account\/delete/);
+    });
+
+    it("shows the player number when there is no name", async () => {
+        vi.mocked(findAccountToDelete).mockResolvedValue({ kind: "found", accountId: 40, username: null });
+        const state = await startSteam();
+        stubSteam("is_valid:true");
+        expect((await steamReturn(state)).text).toContain("player number 40");
+    });
+
+    it("refuses a forged reply: Steam says it is not genuine", async () => {
+        const state = await startSteam();
+        stubSteam("is_valid:false");
+        const res = await steamReturn(state);
+        expect(res.status).toBe(400);
+        expect(findAccountToDelete).not.toHaveBeenCalled();
+        expect(cookieValue(res, "bsf_delete_pass")).toBe("");
+    });
+
+    it("refuses a replayed reply, without asking Steam again", async () => {
+        const state = await startSteam();
+        const fetchStub = stubSteam("is_valid:true");
+        expect((await steamReturn(state)).status).toBe(200);
+        const again = await steamReturn(state);
+        expect(again.status).toBe(410);
+        expect(fetchStub).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses a reply carried to another browser (state cookie missing or different)", async () => {
+        const state = await startSteam();
+        const fetchStub = stubSteam("is_valid:true");
+        expect((await steamReturn(state, steamReply(state), "")).status).toBe(410);
+        expect((await steamReturn(state, steamReply(state), "0".repeat(32))).status).toBe(410);
+        expect(fetchStub).not.toHaveBeenCalled();
+    });
+
+    it("refuses a reply made for another sign-in of ours", async () => {
+        const mine = await startSteam();
+        const theirs = await startSteam();
+        stubSteam("is_valid:true");
+        const res = await steamReturn(mine, { ...steamReply(theirs), state: mine });
+        expect(res.status).toBe(400);
+        expect(findAccountToDelete).not.toHaveBeenCalled();
+    });
+
+    it("refuses a state after five minutes", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const state = await startSteam();
+        vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 1);
+        stubSteam("is_valid:true");
+        expect((await steamReturn(state)).status).toBe(410);
+    });
+
+    it("tells a stranger there is no account, offers no delete, and creates no number", async () => {
+        vi.mocked(findAccountToDelete).mockResolvedValue({ kind: "none" });
+        const state = await startSteam();
+        stubSteam("is_valid:true");
+        const res = await steamReturn(state);
+        expect(res.status).toBe(404);
+        expect(res.text).not.toContain("/account/delete/confirm");
+        expect(cookieValue(res, "bsf_delete_pass")).toBe("");
+        expect(accountNumberFor).not.toHaveBeenCalled();
+    });
+
+    it("sends an account filed under the other route to GitHub or the Discord, never email", async () => {
+        vi.mocked(findAccountToDelete).mockResolvedValue({ kind: "other-route" });
+        const state = await startSteam();
+        stubSteam("is_valid:true");
+        const res = await steamReturn(state);
+        expect(res.status).toBe(409);
+        expect(res.text).toContain("https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues");
+        expect(res.text).toContain("https://discord.gg/Jf3FNpV8gv");
+        expect(res.text).not.toMatch(/e-?mail/i);
+        expect(res.text).not.toContain("/account/delete/confirm");
+    });
+});
+
+describe("Coming back from Discord", () => {
+    async function startDiscord(): Promise<string> {
+        const form = await openPage();
+        const res = await request(app)
+            .post("/account/delete/discord")
+            .type("form")
+            .set("Cookie", `bsf_delete_form=${form}`)
+            .send({ form });
+        return cookieValue(res, "bsf_oauth_state");
+    }
+    function stubDiscord(id: string) {
+        vi.stubGlobal(
+            "fetch",
+            vi
+                .fn()
+                .mockResolvedValueOnce({
+                    status: 200,
+                    json: async () => ({ access_token: "tok", token_type: "Bearer" }),
+                })
+                .mockResolvedValueOnce({ status: 200, json: async () => ({ id, username: "alice" }) })
+        );
+    }
+    const callback = (state: string, query = "code=valid_code") =>
+        request(app)
+            .get(`/login/discord/oauth-callback?${query}&state=${state}`)
+            .set("Cookie", `bsf_oauth_state=${state}`);
+
+    it("shows the confirm page for a Discord account, without giving the id a number", async () => {
+        const state = await startDiscord();
+        stubDiscord(DISCORD_ID);
+        const res = await callback(state);
+        expect(res.status).toBe(200);
+        expect(res.text).toContain("Delete this account?");
+        expect(findAccountToDelete).toHaveBeenCalledWith("discord", DISCORD_ID);
+        expect(accountNumberFor).not.toHaveBeenCalled();
+
+        const pass = cookieValue(res, "bsf_delete_pass");
+        expect((await confirm(pass)).status).toBe(200);
+        expect(eraseAccountUnlessSignedIn).toHaveBeenCalledWith("discord", DISCORD_ID);
+    });
+
+    it("sends an early Discord id filed under Steam to GitHub or the Discord", async () => {
+        vi.mocked(findAccountToDelete).mockResolvedValue({ kind: "other-route" });
+        const state = await startDiscord();
+        stubDiscord("3000000000");
+        const res = await callback(state);
+        expect(res.status).toBe(409);
+        expect(res.text).toContain("https://discord.gg/Jf3FNpV8gv");
+        expect(findAccountToDelete).toHaveBeenCalledWith("discord", "3000000000");
+    });
+
+    it("says 'start again here', not 'go back to the game', when the player says no on Discord", async () => {
+        const state = await startDiscord();
+        const res = await callback(state, "error=access_denied");
+        expect(res.status).toBe(400);
+        expect(res.text).toContain('href="/account/delete"');
+        expect(res.text).not.toMatch(/back to the game/i);
+    });
+
+    it("refuses a replayed Discord return", async () => {
+        const state = await startDiscord();
+        stubDiscord(DISCORD_ID);
+        expect((await callback(state)).status).toBe(200);
+        expect((await callback(state)).status).toBe(410);
+        expect(findAccountToDelete).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("POST /account/delete/confirm", () => {
+    it("deletes the proven account once the box is ticked", async () => {
+        const pass = await provenBySteam();
+        const res = await confirm(pass);
+        expect(res.status).toBe(200);
+        expect(res.text).toMatch(/has been deleted/);
+        expect(eraseAccountUnlessSignedIn).toHaveBeenCalledWith("steam", STEAM_ID);
+        expect(setCookieLine(res, "bsf_delete_pass")).toMatch(/Max-Age=0/);
+    });
+
+    it("deletes nothing until the box is ticked", async () => {
+        const pass = await provenBySteam();
+        const res = await confirm(pass, { pass });
+        expect(res.status).toBe(400);
+        expect(res.text).toMatch(/tick the box/i);
+        expect(eraseAccountUnlessSignedIn).not.toHaveBeenCalled();
+        expect((await confirm(pass)).status).toBe(200);
+    });
+
+    it("refuses a pass used twice", async () => {
+        const pass = await provenBySteam();
+        expect((await confirm(pass)).status).toBe(200);
+        expect((await confirm(pass)).status).toBe(410);
+        expect(eraseAccountUnlessSignedIn).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses a form from another site: the cookie and the field must match", async () => {
+        const pass = await provenBySteam();
+        expect((await confirm(pass, { pass, understood: "yes" }, "")).status).toBe(400);
+        expect((await confirm(pass, { pass, understood: "yes" }, "0".repeat(32))).status).toBe(400);
+        expect(eraseAccountUnlessSignedIn).not.toHaveBeenCalled();
+    });
+
+    it("refuses a made-up pass", async () => {
+        const made = "f".repeat(32);
+        expect((await confirm(made)).status).toBe(410);
+        expect(eraseAccountUnlessSignedIn).not.toHaveBeenCalled();
+    });
+
+    it("refuses a pass after five minutes", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const pass = await provenBySteam();
+        vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 1);
+        expect((await confirm(pass)).status).toBe(410);
+        expect(eraseAccountUnlessSignedIn).not.toHaveBeenCalled();
+    });
+
+    it("tells a signed-in player to close the game, and lets them press again", async () => {
+        vi.mocked(eraseAccountUnlessSignedIn).mockReturnValueOnce({ erased: false, reason: "signed-in" });
+        const pass = await provenBySteam();
+        const res = await confirm(pass);
+        expect(res.status).toBe(409);
+        expect(res.text).toMatch(/close the game/i);
+        expect(res.text).toMatch(/35 minutes/);
+        expect((await confirm(pass)).status).toBe(200);
+    });
+
+    it("on a failed erase, logs only that it failed: no id, no number, no error text", async () => {
+        vi.mocked(eraseAccountUnlessSignedIn).mockImplementation(() => {
+            throw new Error(`boom ${STEAM_ID} Alice`);
+        });
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        const pass = await provenBySteam();
+        const res = await confirm(pass);
+        expect(res.status).toBe(500);
+        expect(res.text).not.toContain(STEAM_ID);
+        const written = logged.mock.calls.map((args) => args.join(" ")).join("\n");
+        expect(written).toContain("Account erase failed");
+        expect(written).not.toContain(STEAM_ID);
+        expect(written).not.toContain("boom");
+    });
+});
+
+describe("The log", () => {
+    it("never holds the Steam or Discord id across a whole delete", async () => {
+        const spies = (["log", "warn", "error", "debug"] as const).map((level) =>
+            vi.spyOn(console, level).mockImplementation(() => {})
+        );
+        await confirm(await provenBySteam());
+
+        const form = await openPage();
+        const start = await request(app)
+            .post("/account/delete/discord")
+            .type("form")
+            .set("Cookie", `bsf_delete_form=${form}`)
+            .send({ form });
+        const state = cookieValue(start, "bsf_oauth_state");
+        vi.stubGlobal(
+            "fetch",
+            vi
+                .fn()
+                .mockResolvedValueOnce({
+                    status: 200,
+                    json: async () => ({ access_token: "tok", token_type: "Bearer" }),
+                })
+                .mockResolvedValueOnce({ status: 200, json: async () => ({ id: DISCORD_ID, username: "alice" }) })
+        );
+        const back = await request(app)
+            .get(`/login/discord/oauth-callback?code=c&state=${state}`)
+            .set("Cookie", `bsf_oauth_state=${state}`);
+        await confirm(cookieValue(back, "bsf_delete_pass"));
+
+        const written = spies.flatMap((s) => s.mock.calls.map((args) => args.join(" "))).join("\n");
+        expect(written).not.toContain(STEAM_ID);
+        expect(written).not.toContain(DISCORD_ID);
+    });
+});

@@ -45,15 +45,21 @@ if (process.env.NODE_ENV === "production" && !process.env.DISCORD_REDIRECT_URI) 
 }
 
 // The address the game opens in the browser: this server's own address, which the redirect
-// address already holds.
-const PAGE_ORIGIN = new URL(DISCORD_REDIRECT_URI).origin;
+// address already holds. The account delete page (#412) builds its Steam return address from it.
+export const PAGE_ORIGIN = new URL(DISCORD_REDIRECT_URI).origin;
 
 // Issue #54: OAuth state CSRF protection. The cookie binds the callback to the same
 // browser that started the flow; the map turns each state into a one-shot
-// replay-protected nonce that expires after OAUTH_STATE_TTL_MS. Each state also remembers
-// which hand-off's code it was started for (#251).
+// replay-protected nonce that expires after OAUTH_STATE_TTL_MS.
+//
+// Each state also remembers what the sign-in is for. Signing in to the game (#251) remembers
+// which hand-off's code it was started for. Deleting an account (#412) shares the same Discord
+// return address, so Discord's settings need no second one, and remembers what to do with the
+// proven id instead.
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000;
-const pendingStates = new Map<string, { expiry: number; code: string }>();
+export type DeleteProofStep = (discordId: string, res: Response) => Promise<void>;
+type Purpose = { kind: "game"; code: string } | { kind: "delete"; finish: DeleteProofStep };
+const pendingStates = new Map<string, { expiry: number; purpose: Purpose }>();
 
 setInterval(() => {
     const now = Date.now();
@@ -104,9 +110,12 @@ const MAX_PENDING_STATES = 10_000;
 // Read by the tests, which cannot see the map itself.
 export const pendingStateCount = (): number => pendingStates.size;
 
-export const getDiscordOAuthURL = (code: string = ""): { url: string; state: string } => {
+export const getDiscordOAuthURL = (
+    code: string = "",
+    purpose: Purpose = { kind: "game", code }
+): { url: string; state: string } => {
     const state = crypto.randomBytes(16).toString("hex");
-    pendingStates.set(state, { expiry: Date.now() + OAUTH_STATE_TTL_MS, code });
+    pendingStates.set(state, { expiry: Date.now() + OAUTH_STATE_TTL_MS, purpose });
 
     const url = new URL(OAuth2Routes.authorizationURL);
     url.searchParams.set("client_id", DISCORD_CLIENT_ID);
@@ -206,6 +215,20 @@ function readCookie(req: Request, name: string): string {
 // an exception for http://localhost, so local testing still works.
 const COOKIE_PATH = "Path=/login/discord";
 
+const stateCookie = (state: string): string =>
+    `bsf_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; ${COOKIE_PATH}; Max-Age=${OAUTH_STATE_TTL_MS / 1000}`;
+
+// The account delete page's way into Discord (#412). The state cookie is still scoped to
+// /login/discord, because that is where Discord sends the player back. Returns false, storing
+// nothing, when too many sign-ins are already waiting (#301).
+export function startDiscordForDelete(res: Response, finish: DeleteProofStep): boolean {
+    if (pendingStates.size >= MAX_PENDING_STATES) return false;
+    const { url, state } = getDiscordOAuthURL("", { kind: "delete", finish });
+    res.setHeader("Set-Cookie", stateCookie(state));
+    res.redirect(303, url);
+    return true;
+}
+
 // The page the game opens: the code, and a question.
 DiscordLoginRouter.get("/", discordStartLimiter, (req, res) => {
     const code = typeof req.query.code === "string" ? req.query.code : "";
@@ -261,7 +284,7 @@ DiscordLoginRouter.post("/start", discordStartLimiter, express.urlencoded({ exte
     }
     const { url, state } = getDiscordOAuthURL(code);
     res.setHeader("Set-Cookie", [
-        `bsf_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; ${COOKIE_PATH}; Max-Age=${OAUTH_STATE_TTL_MS / 1000}`,
+        stateCookie(state),
         `bsf_confirm=; HttpOnly; Secure; SameSite=Lax; ${COOKIE_PATH}; Max-Age=0`,
     ]);
     // 303: the browser follows it with a GET, as Discord's page expects.
@@ -288,13 +311,20 @@ DiscordLoginRouter.get("/oauth-callback", async (req, res) => {
     const cookieState = readCookie(req, "bsf_oauth_state");
     const pending = pendingStates.get(queryState);
     if (!queryState || queryState !== cookieState || !pending || Date.now() > pending.expiry) {
-        expiredPage(res);
+        // Nothing here says which page the player came from, so the advice covers both.
+        sendPage(
+            res,
+            410,
+            "This sign-in has expired",
+            `<p>If you were signing in to play, start again from the game. ` +
+                `If you were deleting your account, start again at <a href="/account/delete">/account/delete</a>.</p>`
+        );
         return;
     }
     pendingStates.delete(queryState);
-    const code = pending.code;
+    const purpose = pending.purpose;
 
-    const tryAgain = `<p>Go back to the game and press Retry to open this page again, or Cancel to stop.</p>`;
+    const tryAgain = tryAgainFor(purpose);
 
     const discordError = textOrEmpty(req.query?.error);
     const grantCode = textOrEmpty(req.query?.code);
@@ -314,8 +344,29 @@ DiscordLoginRouter.get("/oauth-callback", async (req, res) => {
         sendPage(res, 502, "Not signed in", `<p>We could not reach Discord.</p>${tryAgain}`);
         return;
     }
-    await finishDiscordStep(code, discord_user, res);
+    if (purpose.kind === "delete") {
+        await finishDeleteStep(purpose.finish, discord_user.id, res, tryAgain);
+        return;
+    }
+    await finishDiscordStep(purpose.code, discord_user, res);
 });
+
+// What a failure page tells the player to do next, by where they started.
+const tryAgainFor = (purpose: Purpose): string =>
+    purpose.kind === "game"
+        ? `<p>Go back to the game and press Retry to open this page again, or Cancel to stop.</p>`
+        : `<p>Nothing was deleted. <a href="/account/delete">Start again</a>.</p>`;
+
+// #412: the delete page's sign-in. This runs instead of finishDiscordStep, never after it, because
+// that step's accountNumberFor would give a stranger's id a number; the delete step only reads.
+// Nothing here logs the id.
+async function finishDeleteStep(finish: DeleteProofStep, discordId: string, res: Response, tryAgain: string) {
+    if (!isValidSnowflake(discordId)) {
+        sendPage(res, 400, "Not signed in", `<p>This Discord account cannot be used here.</p>${tryAgain}`);
+        return;
+    }
+    await finish(discordId, res);
+}
 
 // Discord has said who the player is: check the id, then mark the hand-off finished or failed.
 async function finishDiscordStep(

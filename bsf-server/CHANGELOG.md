@@ -41,6 +41,24 @@ accounts back, so the restore steps now say to tell players.
 (`eraseAccountUnlessSignedIn`); `docs/database-schema.md`, `docs/Deployment.md`,
 `docs/privacy-data-map.md`. #412.
 
+### Players can delete their own account
+
+A new web page, `/account/delete`, lets a player delete their own account. They prove it is theirs
+by signing in with Steam or Discord in the browser, see which account will be deleted, tick a box
+and confirm. Steam sign-in only reaches a Steam account and Discord sign-in only a Discord one.
+Signing in there creates nothing, and nothing that identifies the player is written to the log. The
+page refuses while the player is in the game. Players it cannot serve (made-up numbers, and a few
+Discord accounts from before August 2015) are pointed to GitHub or the community Discord. The
+privacy policy now says all of this.
+
+*Technical:* `src/services/accountDelete.ts` (routes under `/account/delete`, outside the session
+gate), `src/services/auth/steamOpenId.ts` (Steam OpenID 2.0 with `check_authentication` posted to
+the fixed Steam address), `src/db/accountLookup.ts` (`findAccountToDelete`, read-only);
+`discord.ts`: `PAGE_ORIGIN` exported, each OAuth state carries a purpose, the callback's delete
+branch runs before `accountNumberFor`, `startDiscordForDelete`; `test/protocol/session-required.test.ts`;
+`data/privacy-policy.html`, `docs/privacy-data-map.md`, `docs/security.md`,
+`docs/serverEndpoints.md`. #412.
+
 ## [1.2.1] - 2026-11-20
 
 Live on the server since 2026-11-20. The repair below was run on the live server the same day: 134 units in 13 accounts ([#409](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/409)).
