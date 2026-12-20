@@ -60,7 +60,7 @@ The deletion paragraph describes Waves 3 and 4 of #412. Wave 3 (the erasing itse
 |---|---|
 | Removes account, units, progress, unlocks, ranking, player number | `eraseAccount` (`src/db/accountErasure.ts`) deletes the `accounts`, `unlocks` and `account_numbers` rows and every `ranking` row, in one all-or-nothing step, also when there is a number and no `accounts` row |
 | Matches kept with that side's number and names removed | `eraseAccount`: in each `battle` row, that side of `winner_account_id`, `loser_account_id`, `battle_victor_team` is emptied, and in `parties_json` its `display_name`, `user`, `team` and every unit name; the opponent's side is not changed |
-| Signing in again starts a new account | `eraseAccount` keeps no list of deleted ids, and its log line (`src/services/accountErasure.ts`) gives counts only |
+| Signing in again starts a new account | `eraseAccount` keeps no list of deleted ids, and the log line written after erasing (`src/services/accountErasure.ts`) gives counts only |
 | Cannot be signed in to the game at the same time | `eraseAccountUnlessSignedIn` (`src/services/accountErasure.ts`) refuses while the account has a session; lobby lists are not checked |
 | Made-up numbers cannot be deleted on the page | Wave 4: no proof exists for them. The operator tool for these is its own issue |
 | Leaderboards show 2013 names deletion cannot reach | `data/lboard.json`, the original game's baseline, read by `src/db/leaderboard.ts` |

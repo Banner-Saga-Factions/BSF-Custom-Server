@@ -200,6 +200,36 @@ describe("eraseAccount (#412)", () => {
         expect(battle("won")).toEqual(before);
     });
 
+    it("will not let a Steam proof erase a Discord account", () => {
+        const discordPlayer = { id: "300000000000000012", provider: "discord", number: 12, name: "Erased" };
+        addPlayer(discordPlayer);
+
+        expect(eraseAccount("steam", discordPlayer.id)).toEqual({ erased: false, reason: "not-found" });
+        expect(rowsHeldBy(discordPlayer)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2 });
+    });
+
+    it("keeps the player's name out of the error when a match record is not valid text", () => {
+        addPlayer(ERASED);
+        addPlayer(OTHER);
+        addBattle("good", ERASED, OTHER);
+        addBattle("broken", OTHER, ERASED);
+        db.prepare("UPDATE battle SET parties_json = ? WHERE battle_id = 'broken'").run(
+            `[{"user":12,"display_name":Erased}]`
+        );
+        const goodBefore = battle("good");
+
+        let message = "";
+        try {
+            eraseAccount("steam", ERASED.id);
+        } catch (err) {
+            message = (err as Error).message;
+        }
+        expect(message).toMatch(/cannot be read/);
+        expect(message).not.toContain(ERASED.name);
+        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2 });
+        expect(battle("good")).toEqual(goodBefore);
+    });
+
     it("undoes everything when one match record cannot be read", () => {
         addPlayer(ERASED);
         addPlayer(OTHER);
@@ -224,5 +254,24 @@ describe("runTransaction (#412)", () => {
             })
         ).toThrow(/must not wait/);
         expect(rowsHeldBy(ERASED).accounts).toBe(1);
+    });
+
+    it("lets nothing land that the work tries after it waits", async () => {
+        addPlayer(ERASED);
+        addPlayer(OTHER);
+        let work: Promise<void> | undefined;
+        expect(() =>
+            runTransaction(db, (tx) => {
+                work = (async () => {
+                    tx.run("DELETE FROM accounts WHERE user_id = ?", [ERASED.id]);
+                    await Promise.resolve();
+                    tx.run("DELETE FROM accounts WHERE user_id = ?", [OTHER.id]);
+                })();
+                return work;
+            })
+        ).toThrow(/must not wait/);
+        await expect(work).rejects.toThrow(/already ended/);
+        expect(rowsHeldBy(ERASED).accounts).toBe(1);
+        expect(rowsHeldBy(OTHER).accounts).toBe(1);
     });
 });

@@ -103,7 +103,13 @@ function clearFromBattles(tx: TransactionSteps, accountId: number): number {
 // player's names behind unnoticed.
 function clearFromParties(partiesJson: string | null, accountId: number): { json: string | null; touched: boolean } {
     if (partiesJson === null) return { json: null, touched: false };
-    const parties: unknown = JSON.parse(partiesJson);
+    let parties: unknown;
+    try {
+        parties = JSON.parse(partiesJson);
+    } catch {
+        // The parser's own message quotes the record, which can hold a player's name (#412).
+        throw new Error("eraseAccount: a match's recorded parties cannot be read");
+    }
     if (!Array.isArray(parties)) throw new Error("eraseAccount: a match's recorded parties are not a list");
 
     let touched = false;
