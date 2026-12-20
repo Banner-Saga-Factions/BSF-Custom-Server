@@ -32,9 +32,9 @@ start-up lines only from a replaced container; `docs/privacy-data-map.md`. #377.
 The server can now erase a player's account: their account, units, unlocks, ranking and player
 number are deleted, and in old matches their number and names (their own and their units') are
 removed while the scores and the opponent's side stay. It all happens as one step, so a failure
-part-way leaves nothing half-deleted. It refuses while the player is signed in. Nothing uses it yet: the page where players delete their
-own account comes next. A restored backup brings deleted accounts back, so the restore steps now
-say to tell players.
+part-way leaves nothing half-deleted. It refuses while the player is signed in. Nothing uses it
+yet: the page where players delete their own account comes next. A restored backup brings deleted
+accounts back, so the restore steps now say to tell players.
 
 *Technical:* `src/db/accountErasure.ts` (`eraseAccount`), `src/db/transaction.ts`
 (`runTransaction`), `inTransaction` in `src/db/connection.ts`, `src/services/accountErasure.ts`

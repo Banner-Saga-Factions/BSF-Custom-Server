@@ -256,6 +256,18 @@ describe("runTransaction (#412)", () => {
         expect(rowsHeldBy(ERASED).accounts).toBe(1);
     });
 
+    it("undoes everything, and leaves no transaction open, when the final save fails", () => {
+        db.exec("PRAGMA foreign_keys = ON");
+        db.exec(`CREATE TABLE parent (id INTEGER PRIMARY KEY);
+                 CREATE TABLE child (parent_id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED)`);
+        // The missing parent is only noticed at the save, so the save itself fails.
+        expect(() => runTransaction(db, (tx) => tx.run("INSERT INTO child (parent_id) VALUES (1)"))).toThrow(
+            /FOREIGN KEY/
+        );
+        expect(db.isTransaction).toBe(false);
+        expect(count("SELECT COUNT(*) AS n FROM child")).toBe(0);
+    });
+
     it("lets nothing land that the work tries after it waits", async () => {
         addPlayer(ERASED);
         addPlayer(OTHER);

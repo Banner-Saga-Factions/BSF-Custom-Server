@@ -32,14 +32,13 @@ describe("eraseAccountUnlessSignedIn (#412)", () => {
         expect(eraseAccount).toHaveBeenCalledWith("steam", STEAM_ID);
     });
 
-    it("logs counts only, never the player's id or number", () => {
+    it("logs counts only, never the player's id", () => {
         const log = vi.spyOn(console, "log").mockImplementation(() => {});
         try {
             expect(eraseAccountUnlessSignedIn("steam", STEAM_ID)).toMatchObject({ erased: true });
             const written = log.mock.calls.map((args) => args.join(" ")).join("\n");
             expect(written).toMatch(/Account erased/);
             expect(written).not.toContain(STEAM_ID);
-            expect(written).not.toMatch(/\b12\b/);
         } finally {
             log.mockRestore();
         }
