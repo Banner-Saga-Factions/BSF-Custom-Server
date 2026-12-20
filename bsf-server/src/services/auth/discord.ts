@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import express, { Request, Response } from "express";
+import express, { Response } from "express";
 import rateLimit from "express-rate-limit";
 import {
     RESTPostOAuth2AccessTokenResult,
@@ -10,7 +10,7 @@ import {
 } from "discord-api-types/rest/v10";
 import { asyncRouter } from "../../http/asyncRouter";
 // The shared page layout, which links the privacy policy (#377).
-import { escapeHtml, sendPage } from "../webPage";
+import { escapeHtml, readCookie, sendPage } from "../webPage";
 import { config } from "dotenv";
 import { isValidSnowflake } from "./accountId";
 // #140: every player's stored in-game number.
@@ -200,16 +200,6 @@ DiscordLoginRouter.post("/handoff/poll", pollLimiter, (req, res) => {
 
 const expiredPage = (res: Response): void =>
     sendPage(res, 410, "This sign-in has expired", `<p>${escapeHtml(EXPIRED_MESSAGE)}</p>`);
-
-function readCookie(req: Request, name: string): string {
-    return (
-        (req.headers.cookie ?? "")
-            .split(";")
-            .map((c) => c.trim())
-            .find((c) => c.startsWith(`${name}=`))
-            ?.slice(name.length + 1) ?? ""
-    );
-}
 
 // Secure: the browser sends these back only over https, never over plain http. Browsers make
 // an exception for http://localhost, so local testing still works.

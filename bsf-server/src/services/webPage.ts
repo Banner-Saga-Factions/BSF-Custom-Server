@@ -1,4 +1,16 @@
-import { Response } from "express";
+import { Request, Response } from "express";
+
+// One cookie's value from the request, or "" when it is not there. Shared by the Discord sign-in
+// pages and the account delete page (#412).
+export function readCookie(req: Request, name: string): string {
+    return (
+        (req.headers.cookie ?? "")
+            .split(";")
+            .map((c) => c.trim())
+            .find((c) => c.startsWith(`${name}=`))
+            ?.slice(name.length + 1) ?? ""
+    );
+}
 
 // The plain web pages this server shows in a browser: the Discord sign-in steps (#251) and the
 // privacy policy (#377). Moved here from auth/discord.ts so both can use them.

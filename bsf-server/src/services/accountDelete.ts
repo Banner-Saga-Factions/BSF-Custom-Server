@@ -2,7 +2,7 @@ import crypto from "crypto";
 import express, { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncRouter } from "../http/asyncRouter";
-import { escapeHtml, sendPage } from "./webPage";
+import { escapeHtml, readCookie, sendPage } from "./webPage";
 import { PAGE_ORIGIN, startDiscordForDelete } from "./auth/discord";
 import { checkSteamOpenIdReply, steamSignInUrl } from "./auth/steamOpenId";
 import { findAccountToDelete } from "../db/accountLookup";
@@ -86,16 +86,6 @@ const newToken = (): string => crypto.randomBytes(16).toString("hex");
 // not Strict: Strict would drop them on the way back from Steam.
 const cookie = (name: string, value: string, maxAgeSeconds: number): string =>
     `${name}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/account/delete; Max-Age=${maxAgeSeconds}`;
-
-function readCookie(req: Request, name: string): string {
-    return (
-        (req.headers.cookie ?? "")
-            .split(";")
-            .map((c) => c.trim())
-            .find((c) => c.startsWith(`${name}=`))
-            ?.slice(name.length + 1) ?? ""
-    );
-}
 
 const textOrEmpty = (value: unknown): string => (typeof value === "string" ? value : "");
 
