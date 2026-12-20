@@ -101,6 +101,15 @@ const textOrEmpty = (value: unknown): string => (typeof value === "string" ? val
 
 const PROVIDER_NAME: Record<AccountProvider, string> = { steam: "Steam", discord: "Discord" };
 
+// The name Steam's sign-in page shows the player ("Sign into <this>"): our address without its
+// port (seen on Steam's page, 2026-12-20).
+const SITE_NAME = new URL(PAGE_ORIGIN).hostname;
+
+// Every step says which account is meant: an owner test (2026-12-20) read "delete your account",
+// beside Steam's own sign-in page, as deleting their Steam account.
+const NOT_STEAM_OR_DISCORD = (provider: AccountProvider): string =>
+    `Your ${PROVIDER_NAME[provider]} account is not affected.`;
+
 // ── Step 1: the page ─────────────────────────────────────────────────────────
 
 AccountDeleteRouter.get("/", pageLimiter, (_req, res) => {
@@ -115,9 +124,15 @@ AccountDeleteRouter.get("/", pageLimiter, (_req, res) => {
     sendPage(
         res,
         200,
-        "Delete your account",
-        `<p>To prove the account is yours, sign in with the same Steam or Discord account you play with. ` +
-            `You will see which account will be deleted before anything happens.</p>` +
+        "Delete your Banner Saga Factions account",
+        `<p>This page deletes your account in <strong>Banner Saga Factions</strong> on the community server: ` +
+            `your units, progress and ranking in this game. ` +
+            `<strong>It does not delete or change your Steam or Discord account.</strong></p>` +
+            `<p>To prove the game account is yours, sign in with the same Steam or Discord account you play ` +
+            `with. Steam's page will ask you to sign in to <strong>${escapeHtml(SITE_NAME)}</strong>, and ` +
+            `Discord's will ask you to authorize our Discord app: both mean this ` +
+            `server, which learns only which account you used. You will see which game account will be ` +
+            `deleted before anything happens.</p>` +
             `<p><strong>Close the game first.</strong> An account cannot be deleted while it is signed in. ` +
             `If the game crashed, the server lets go of it after about 35 minutes.</p>` +
             `<p>Deleting removes your account, units, progress, unlocks, ranking and player number, and your ` +
@@ -197,9 +212,10 @@ async function showConfirm(provider: AccountProvider, externalId: string, res: R
         sendPage(
             res,
             404,
-            "No account found",
-            `<p>This ${PROVIDER_NAME[provider]} account has no account on this server, so there is nothing to ` +
-                `delete. If you play with your other sign-in, start again and choose that one.</p>${START_AGAIN}`
+            "No game account found",
+            `<p>This ${PROVIDER_NAME[provider]} account has no Banner Saga Factions account on this server, so ` +
+                `there is nothing to delete. If you play with your other sign-in, start again and choose ` +
+                `that one.</p>${START_AGAIN}`
         );
         return;
     }
@@ -209,7 +225,9 @@ async function showConfirm(provider: AccountProvider, externalId: string, res: R
             res,
             409,
             "We cannot delete this one here",
-            `<p>Your account was stored in a way this page cannot check, so it cannot be deleted here.</p>` + ASK_US
+            `<p>Your Banner Saga Factions account was stored in a way this page cannot check, so it cannot be ` +
+                `deleted here.</p>` +
+                ASK_US
         );
         return;
     }
@@ -232,15 +250,16 @@ function confirmPage(
     sendPage(
         res,
         status,
-        "Delete this account?",
+        "Delete this Banner Saga Factions account?",
         note +
-            `<p>Signed in with ${PROVIDER_NAME[provider]}. This will delete the account ` +
-            `<strong>${escapeHtml(label)}</strong>, for good.</p>` +
+            `<p>Signed in with ${PROVIDER_NAME[provider]}. This will delete the Banner Saga Factions account ` +
+            `<strong>${escapeHtml(label)}</strong> on the community server, for good. ` +
+            `${NOT_STEAM_OR_DISCORD(provider)}</p>` +
             `<form method="post" action="/account/delete/confirm">` +
             `<input type="hidden" name="pass" value="${pass}">` +
             `<p><label><input type="checkbox" name="understood" value="yes"> ` +
-            `I understand this cannot be undone.</label></p>` +
-            `<button type="submit">Delete my account</button></form>` +
+            `I understand this deletes my Banner Saga Factions account and cannot be undone.</label></p>` +
+            `<button type="submit">Delete my Banner Saga Factions account</button></form>` +
             `<p>If this is not your account, or you changed your mind, close this page. Nothing has been deleted yet.</p>`
     );
 }
@@ -285,14 +304,15 @@ AccountDeleteRouter.post("/confirm", confirmLimiter, express.urlencoded({ extend
     passes.delete(sent);
     res.append("Set-Cookie", cookie("bsf_delete_pass", "", 0));
     if (!result.erased) {
-        sendPage(res, 404, "No account found", `<p>There is no longer an account to delete.</p>`);
+        sendPage(res, 404, "No game account found", `<p>There is no longer a game account to delete.</p>`);
         return;
     }
     sendPage(
         res,
         200,
-        "Account deleted",
-        `<p>Your account has been deleted. If you sign in to the game again, you will start a new account ` +
-            `from the beginning.</p>`
+        "Game account deleted",
+        `<p>Your Banner Saga Factions account has been deleted from the community server. ` +
+            `${NOT_STEAM_OR_DISCORD(pass.provider)} If you sign in to the game again, you will start a new ` +
+            `game account from the beginning.</p>`
     );
 });

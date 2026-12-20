@@ -117,6 +117,9 @@ describe("GET /account/delete", () => {
         expect(page.text).toContain('action="/account/delete/steam"');
         expect(page.text).toContain('action="/account/delete/discord"');
         expect(page.text).toMatch(/close the game first/i);
+        // An owner test (2026-12-20) read the page as deleting their Steam account.
+        expect(page.text).toContain("It does not delete or change your Steam or Discord account.");
+        expect(page.text).toContain(`sign in to <strong>${new URL(PAGE_ORIGIN).hostname}</strong>`);
         expect(page.text).toContain("https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues");
         expect(page.text).not.toMatch(/e-?mail/i);
         expect(setCookieLine(page, "bsf_delete_form")).toMatch(
@@ -306,7 +309,8 @@ describe("Coming back from Discord", () => {
         stubDiscord(DISCORD_ID);
         const res = await callback(state);
         expect(res.status).toBe(200);
-        expect(res.text).toContain("Delete this account?");
+        expect(res.text).toContain("Delete this Banner Saga Factions account?");
+        expect(res.text).toContain("Your Discord account is not affected.");
         expect(findAccountToDelete).toHaveBeenCalledWith("discord", DISCORD_ID);
         expect(accountNumberFor).not.toHaveBeenCalled();
 
@@ -347,7 +351,8 @@ describe("POST /account/delete/confirm", () => {
         const pass = await provenBySteam();
         const res = await confirm(pass);
         expect(res.status).toBe(200);
-        expect(res.text).toMatch(/has been deleted/);
+        expect(res.text).toContain("Your Banner Saga Factions account has been deleted from the community server.");
+        expect(res.text).toContain("Your Steam account is not affected.");
         expect(eraseAccountUnlessSignedIn).toHaveBeenCalledWith("steam", STEAM_ID);
         expect(setCookieLine(res, "bsf_delete_pass")).toMatch(/Max-Age=0/);
     });
