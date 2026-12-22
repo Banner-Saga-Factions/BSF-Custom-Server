@@ -1,11 +1,5 @@
 # BSF Project Root Guide
 
-## Repository Structure
-
-- **Backend:** `./bsf-server` (Node.js/TypeScript)
-- **Frontend:** `./bsf-client` (ActionScript/AIR, git submodule of `Banner-Saga-Factions/BSF-Client`)
-- **Reference codebases:** `%USERPROFILE%\Code\bsf-refs\` (read-only, outside repo — see below)
-
 ## Start-of-Session Git Check
 
 At the **start of every new or resumed chat**, before doing other work, run a quick git orientation and report it to me up front (keep it to a few lines):
@@ -36,6 +30,8 @@ My global guide's waves apply. In BSF:
   workflow (branches build on each other; never auto-rebase or reset them).
 - **Put each wave's kickoff prompt on its issue as a comment**, as #224 does.
   `%USERPROFILE%\.claude\plans\` is scratch space: archive per global item 6.
+- **A wave step that edits `bsf-client/` needs its own BSF-Client pull request** (a separate
+  repository), so a server pull request cannot carry it.
 
 ## The backlog
 
@@ -51,9 +47,6 @@ The live backlog is the public [BSF Roadmap board](https://github.com/orgs/Banne
 
 Some claims cannot be settled by reading code or running tests — anything about what a player sees on screen, and any prediction about what the client does while it runs. Those are checked by starting the real game and looking. `bsf-client/docs/driving-the-client.md` ([local](./bsf-client/docs/driving-the-client.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/driving-the-client.md)) covers launching it, reading the screen, and the traps that otherwise cost an afternoon.
 
-- **Two ways to drive it, and they split the work.** The **mod bridge** — a small text channel between the game and a helper program — owns setting up state, reading a battle, and stepping turns: scriptable, and it needs no screen. A **screenshot** owns layout, rendering, and anything a player sees. Set the state up over the bridge, then take one picture; the expensive part of screen testing is reaching the moment worth photographing, not the looking.
-- **During a run, the server's log is the readable witness.** The client's own log file is locked shut until the game exits, and the launcher's copy still holds the *previous* session — believing it is today's output is an easy and convincing mistake.
-
 ## Shell & Command Output
 
 - The user's default shell is **PowerShell** (Windows). When suggesting commands for the user to run, write them in PowerShell-friendly form (e.g. `;` for sequencing instead of `&&`, `$env:VAR=...` for env vars).
@@ -62,6 +55,10 @@ Some claims cannot be settled by reading code or running tests — anything abou
 - **Say where every command you hand over runs.** Open each command block with one line naming the machine (this PC, the production server, the test server), the shell (PowerShell, the server's bash, or inside the app's container), the folder, and which database it touches and whether it writes. Never hand over bare SQL: the production server has no `sqlite3` tool, so its database is read through the app's container, opened read-only (`deploy/inspect-db.mjs` in `bsf-server` shows how).
 
 **A run that nobody will watch is started with the overnight rules**, so it is refused rather than left waiting on a question: [`.claude/overnight/README.md`](./.claude/overnight/README.md).
+
+## Say When AI Helped
+
+Anything a Claude session writes for other people to read must say so, in plain words: `Drafted with Claude (Anthropic); reviewed by <name>.` That covers GitHub issues, issue and pull-request comments, pull-request descriptions (the template has the line), wiki pages and public web pages (commits already carry the `Co-Authored-By` line). Put the line at the end of a comment or issue body. Never strip one that is already there.
 
 ## Plain Language
 
