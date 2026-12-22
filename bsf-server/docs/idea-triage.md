@@ -849,6 +849,26 @@ decompile) and
 2026-11-10: `status=429`, then `AccountInfoState skipping due to lack of credentials`, then a second
 `429` after Combat._
 
+### Giving back missing starting units at sign-in
+
+**Verdict: not building it.** The 2013 server checked every roster at sign-in, and when it held
+fewer than six units it put back whichever starting units were missing. Ours never does.
+
+**Why not.** The game refuses to dismiss a unit when the roster holds six or fewer, so a player
+using the game's own screens cannot get below six. A changed game or a hand-made request can,
+because our retire route does not count. The worst case is an empty roster, which the game throws
+away without a word (#190) and nothing here restores. Sixteen of the eighteen units for hire cost
+nothing on this server, so a player with a few units left can rebuild.
+
+**If it is picked up.** The narrower change is to refuse a retire that would leave fewer than six,
+which is the game's own rule. Giving units back at sign-in also changes what a returning player
+finds, and should be measured in the game first.
+
+_Read from the code on 2026-11-16 (`AccountInit.java:55-80`; decompile `GuiBio.as` →
+`onDismissButtonClick`), in the review recorded in
+[`audits/2026-11-original-rules-roster.md`](./audits/2026-11-original-rules-roster.md). Not tried in
+the game._
+
 ### Asking before every `gh` command except the read-only ones
 
 **Verdict: not building it for everyday chats (owner, 2026-11-27).** Raised on [#312](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/312): the list
@@ -858,6 +878,51 @@ commands is hard to finish. An unwatched run started with the
 the gap there is closed for commands Claude types. Whoever builds the everyday version needs a trial first: some reading
 commands take a flag that writes or runs things. *The overnight half is measured (2026-11-27); the
 everyday half is not.*
+
+### Three limits the review of #347 left in the blocking checks
+
+**Verdict: all three dismissed by the owner on 2026-12-04, as known limits.** Re-open one if it is
+ever seen on a real pull request. *Measured: each was shown with a made-up description or change
+during the review; none has been seen on a real pull request.*
+
+**The check for new ESLint warnings (the server's code-style tool) compares one total for each kind
+of warning.** A pull request that fixes one old warning and adds a new one of the same kind
+elsewhere passes. Comparing file by file was not built: moving code between files would then look
+like new warnings.
+
+**The description checks read a few rare layouts differently from GitHub:** a comment opened
+mid-sentence and closed paragraphs later, a code block made by indenting four spaces, and words
+inside the hidden parts of an HTML tag or a link. These can let a long description through, hide a
+review record or a size reason the page shows, or count words the page hides. Not built: a full
+Markdown reader.
+
+**The review-record check reads only the format.** Five lines with nothing after their labels, or a
+record inside a fenced code block, count as complete. The check exists to catch a forgotten record;
+a reviewer reads what the record says.
+
+_Technical: the per-rule total is the `per_rule` filter in `.github/workflows/quality-report.yml`;
+the description reading is `stripHidden` in `scripts/check-word-caps.js`, `check-pr-size.js` and
+`review-tier.js`, and the record check is `missingRecordLines` in `review-tier.js`._
+
+### Barring an account from signing in
+
+**Verdict: not building it yet.** The 2013 server kept an "enabled" mark on every account and
+refused a sign-in for one that was switched off, with `401` and the text `account_disabled`. Ours
+has no such mark, so the operator cannot keep a player out.
+
+**Why not yet.** Nobody has needed to. A player kept out by account would come back on a new
+Discord account, so a bar is only as strong as the sign-in behind it. A made-up Steam number needs no proof at
+all, which is an even cheaper way round.
+
+**If it is picked up.** A refusal at sign-in is not enough on its own: the player's session at the
+time would run on until it ends. The game shows a refused sign-in's text, so the reason can be
+plain words, but that is only known for the Discord route: on the Steam route the patched game
+reads a `401` or `400` as "Steam refused" and offers a Discord sign-in, which would be a way back
+in for a barred Steam player. Pick the refusal with that in mind.
+
+_Read from the code on 2026-12-07 (`LoginSvc.java:251-254`, `auth/AccountData.java`), in the review
+recorded in [`audits/2026-12-original-rules-session.md`](./audits/2026-12-original-rules-session.md).
+Not tried in the game._
 
 ## How something gets onto this page
 

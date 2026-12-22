@@ -22,7 +22,7 @@ A custom server reimplementing the backend for **The Banner Saga Factions** (a d
 
 **This section steers what a session tries; the `ask` rules in the settings files are what Claude Code enforces.** They make the common REACH commands prompt even in auto mode, so do not trim them to save a prompt.
 
-**Write shorter, in the same plain voice.** A new `CHANGELOG.md` entry gets about **120 words** plus its existing `*Technical:*` line; anything longer goes on the issue instead. A new pull-request body gets about **250 words**. The cap exists because new prose written to correct `docs/client-contract.md` brought about **3.8 errors per 100 lines** whatever its format, so length is a source of errors, not only a cost to the reader. Existing entries and bodies are not rewritten to fit. **Never write a *because* you have not traced into the code, and fix a wrong explanation by deleting it rather than rewriting it.**
+**Write shorter, in the same plain voice.** CI fails a new `CHANGELOG.md` entry over **120 words** (its `*Technical:*` line does not count) and a pull-request body over **250**; anything longer goes on the issue. New prose correcting `docs/client-contract.md` brought about **3.8 errors per 100 lines**, so length is a source of errors. Existing entries and bodies are not rewritten to fit. **Never write a *because* you have not traced into the code, and fix a wrong explanation by deleting it rather than rewriting it.**
 
 ## The backlog, and how work moves
 
@@ -31,6 +31,7 @@ A custom server reimplementing the backend for **The Banner Saga Factions** (a d
 - **One item in progress at a time** — one wave, one chat, one pull request.
 - **Process work waits while a v1.0 issue is open and unstarted.** Tidying documents, rules and tooling is real work and it is allowed — but it always has an obvious next step where product work needs a decision first, so it wins by default unless this rule stops it.
 - **A card moves to Ready only when its issue stands on its own.** If you had to read a plan file to understand it, the issue is not finished. A new issue carries an "Acceptance criteria" section: statements somebody could check, which the review is held to.
+- **A new issue is filed complete, in either repository.** In the same step that creates it: its Effort on the board, one `P0`–`P3` label, one of `bug`, `enhancement`, `documentation` or `question` (tests and developer tools are `enhancement`, "check whether X" is `question`), `security` where it crosses a security boundary, and a blocked-by link or parent for any dependency it names. A client issue must first be added to the board by hand (see the trap below).
 - **Verify in game is a real step.** Some claims are settled only by starting the client and looking; those items are not Done until somebody has.
 - **Nothing outside the board records status.** A document may link to an issue; it may not say the issue is ready, blocked, postponed or done. Dated history ("shipped 2026-08-27, #91") is fine, and a plan's status line says what the document *is*, not where its work stands.
 - **Once a month:** empty the Inbox, re-read Parked, and check that anything whose confidence is marked Measured still is.
@@ -46,7 +47,7 @@ A custom server reimplementing the backend for **The Banner Saga Factions** (a d
 
 Link only a dependency somebody has **observed**, not a theory: #249 was once said to block three items, and only one was shown to depend on it.
 
-**Each field answers one question.** Status is where the work stands (*Parked* means looked at and set aside); Track is how soon it is planned, so a parked card has none; Milestone is which release it belongs to. The `P0`–`P3` labels answer a different question again — how bad it is if left alone — so a `P3` inside v1.0 is normal rather than a mistake, and the four labels carry their own one-line definitions on GitHub; read them there instead of keeping a second copy here. Do not add an option that repeats another field — the board once had *Parked* in both Status and Track, and a *Blocked* status that repeated the blocked-by link.
+**Each field answers one question.** Status is where the work stands (*Parked* means looked at and set aside); Track is how soon it is planned, so a parked card has none; Milestone is which release it belongs to; Effort is how big the work is: *XS* under an hour, *S* one small pull request, *M* one full wave (one chat, one pull request), *L* several waves. The `P0`–`P3` labels answer a different question again — how bad it is if left alone — so a `P3` inside v1.0 is normal rather than a mistake, and the four labels carry their own one-line definitions on GitHub; read them there instead of keeping a second copy here. Do not add an option that repeats another field.
 
 **One trap:** the board's setting that adds new issues automatically covers `BSF-Custom-Server` only, and a free GitHub organisation gets one such setting, so add an issue from any other repository by hand. The exception is a sub-issue of a card already on the board, which a separate setting adds.
 
@@ -54,14 +55,7 @@ Link only a dependency somebody has **observed**, not a theory: #249 was once sa
 
 ## Commands
 
-```bash
-yarn test           # Run the automated test suite (no DB needed)
-yarn test:watch     # Re-run on file changes during development
-yarn test:coverage  # Run tests + generate coverage report
-yarn build          # Compile TypeScript → build/
-yarn dev            # ts-node-dev hot-reload (dev only)
-node build/index.js # Run compiled server (requires .env)
-```
+The `yarn` commands are in [`docs/Development.md`](docs/Development.md#run-server): *Run Server* and *Automated Tests*.
 
 **start-server.bat** — builds, kills any running node process, then starts fresh. Always use this instead of `node build/index.js` directly, except beside another session (see `.claude/rules/ops.md`) — running the old build after code changes is the most common cause of "my change isn't working" during testing.  
 **test-2p-match.bat** — headless 2-player API smoke test (login → queue → match creation).  
@@ -74,8 +68,8 @@ A pre-commit hook runs `yarn build && yarn test` automatically — commits are b
 ## After Completing Changes
 
 After finishing any bug fix, stream, or feature, follow this order — do not skip steps:
-1. Prompt user to manually test the changes and wait for confirmation.
-2. Only after the user confirms, ask: "Do you want me to update the documentation to reflect these changes?"
+1. If only a hand check, such as launching the game, can settle something, ask the user to run it and wait.
+2. Then ask: "Do you want me to update the documentation to reflect these changes?"
 3. Only after docs are updated (or skipped), ask: "Do you want me to create a commit?" If yes, stage the intended files by name and run `scripts/verify-and-commit.ps1 -Message "..."` — it builds and tests once and then commits, instead of a separate `yarn test` round-trip followed by a commit that silently re-runs the same check. If it reports a build or test failure, fix the regression and try again before committing. Give that call a 10-minute timeout (`timeout: 600000`, the most the command tool allows) instead of the default 2 minutes. This helper is the exception to the root guide's "ask the user to run `yarn build`/`yarn test`" rule, which exists to keep their long output out of the chat — the helper already does that.
 
 Do not update docs or commit automatically. Always prompt first.
@@ -138,25 +132,13 @@ The goal is the same as for commit messages: a non-programmer reads the changelo
 ## Documentation conventions
 
 - **Durable concepts vs issue-specifics — cross-link, never duplicate.** Put reusable knowledge — a mental model, a parity/verification method, a recurring gotcha — in the durable docs suite (`docs/`), or a rules file under `.claude/rules/` for a short trap — `gotchas.md` for code, `ops.md` for deployment — **not** in an issue plan. Keep `misc/Plan-*.md` for issue-specific findings, decisions, and milestone/wave breakdowns, and have them *link* to the concept in `docs/`. Burying a reusable finding inside one issue's plan means the next session re-derives it — which is how the matchmaking-window math, the Elo parity rules, and the 32-bit account-id model each got re-explained more than once before they were written down.
-- **Where durable knowledge lives:** [`docs/README.md`](docs/README.md) says which of the 25 documents answers which question — open that rather than searching across all of them. Tracked missing docs are inventoried in [`docs/doc-gaps.md`](docs/doc-gaps.md) — fill the linked issue, don't expand the plan.
+- **Where durable knowledge lives:** [`docs/README.md`](docs/README.md) says which of the 32 documents answers which question — open that rather than searching across all of them. Tracked missing docs are inventoried in [`docs/doc-gaps.md`](docs/doc-gaps.md) — fill the linked issue, don't expand the plan.
 - **"Did Stoic do it, or did we?"** When a behavior, formula, or wire shape is reverse-engineered or ported, cross-check it against the read-only Java reference (`%USERPROFILE%\Code\bsf-refs\server-2013-java\`; see [`../REFERENCE.md`](../REFERENCE.md) for the pinned commit and the highest-value paths, and [`docs/protocol-cross-reference.md`](docs/protocol-cross-reference.md) for the route-by-route map) and the recorded traffic from the original servers. The reference is the source of truth when they conflict — record divergences (and *why* we diverge) in `docs/`, not only in a plan.
 - **Where scratch and dead plans go — keep the tracked tree lean.** Private or throwaway working notes → `misc/local/`; superseded plans and old reviews → `misc/archive/`. Both folders are git-ignored, so their files stay on your disk but never get tracked, published to the public repo, shipped in the Docker build, or pulled into an AI session's search context. Only *live* plans stay tracked at the top of `misc/`. (Heavy binaries — `misc/*.docx`, `misc/*.bin`, `misc/discord-chatexport/` — are ignored separately in `.gitignore`.)
 - **Moving a plan is checked for you — attempt it.** The `path-rot` check fails a pull request that deletes or moves a file some other document still points at, and it now looks for all three ways we cite files: the full path, the same path with Windows slashes, and the bare file name on its own. (It only searches for the bare name when that name no longer belongs to any tracked file, so moving a file between folders without renaming it does not flood the log.) So archiving a finished plan is safe to try: if a link would break, the check names the document and the line. When the target lands somewhere a reader cannot follow — `misc/archive/` is git-ignored, so it does not exist on github.com — **reword the sentence rather than relinking it**.
 - **But the check only sees whole files — moving a *section* is invisible to it.** It inspects the paths of files a change deletes or renames, so a change that moves text between documents without deleting a file gives it nothing to look at: it passes green having checked nothing, which reads like coverage and is not. Measured on 2026-09-09, when trimming this file moved four sections: **ten** citations needed repointing and the check saw none of them. So when you move a section, do the search yourself — `git grep -n -F "<file>#<anchor>"` for links and `git grep -n -F "<section name>"` for prose, across every file type, because two of those ten were comments in the code. Nothing else in CI resolves a Markdown link or a heading anchor either. Tracked as **#255**.
 - **Re-read moved text where it now sits, as though you had never seen the original.** Broken links are the visible half of a move; the invisible half is a sentence that was precise only because of what surrounded it. Reading the two versions side by side — the obvious way to review a move — cannot catch this, because **both copies say the same thing** ([two cases](docs/retrospectives.md#sentences-that-were-precise-only-where-they-stood-2026-09-09)). So after moving a section, open it where it landed and check it against `src/`, not against where it came from.
 - **The one place a removed file name belongs is a record that it was removed.** The roadmap's *Archived plans* table exists to say what a file was and why it went; that is not a broken link, but the check cannot tell the difference, because it now searches bare file names. So write the names in that table **without their `.md` ending** — `Plan-Foo`, not `Plan-Foo.md`. It reads the same to a person and stops looking like a citation to the check. A note above the table says so; please do not "fix" the names back. **Outside that table, prefer the other way out: don't name the file at all.** **But do not take it as far as hiding a name the reader genuinely needs** ([the case](docs/retrospectives.md#hiding-a-file-name-the-reader-needed-2026-09-08)). The rule is therefore: drop the name when it is decoration, and when a reader must have it, write it **without its extension** — the same trick the archive table uses. Both halves are needed; neither is the whole rule.
-
-## Environment Setup
-
-Copy `.env.example` to `.env` and fill in values:
-```
-DB_PATH=./data/bsf.db
-JWT_SECRET=replace-with-a-strong-random-secret
-```
-
-No database initialization step needed — `src/db/connection.ts` creates `data/bsf.db` and runs `CREATE TABLE IF NOT EXISTS` automatically on server startup.
-
-The server fails fast at startup if `JWT_SECRET` is missing or empty.
 
 ## Architecture
 
