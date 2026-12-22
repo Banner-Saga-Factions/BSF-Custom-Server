@@ -92,7 +92,7 @@ The rule table marks each one *different, small*; the ones that need more than a
 | `lobby`, `account_info.lobby_ready` | Saved to the database and never read back | same on the wire: ours keeps lobbies in memory ([`serverEndpoints.md`](../serverEndpoints.md#how-the-lobby-behaves)) |
 | `LobbySvc`, every route | A body that cannot be read: `unready` answers `400`, and the other seven have no such check, so the request fails | different, small: ours has a check on every route, but a blank body passes it on the six that expect a number |
 | `ChatSvc.post` (`:23-30`) | A line goes to everyone listening to the named room | same for the town and, while the server holds the battle, a battle; recorded: a friend lobby's line does not reach the lobby in ours (#249) |
-| | The sender is named by their in-game number | recorded: ours sends a Steam player's Steam number; fixed in draft PR #432 (#377) |
+| | The sender is named by their in-game number | recorded: ours sent a Steam player's Steam number; fixed in 1.3.0 (#377) |
 | `ChatSystem.persistChat` (`:85-113`) | Every line is saved with the sender's session, room and time | recorded: ours saves none; the privacy page drafted for #377 says so (PR #432) |
 | `ChatSystem.sessionStarted`, `sessionEnded` (`:164-177`), `LocationSvc` (`:34-36`) | Every signed-in player hears the town chat; the town or versus screen puts them back in it | same |
 | `BattleMonitor.handleBattleReady` (`:665-673`), `GameConfig.java:73,441` | A player leaves the town chat on entering a battle unless a setting keeps them, and it does by default | same by default |
