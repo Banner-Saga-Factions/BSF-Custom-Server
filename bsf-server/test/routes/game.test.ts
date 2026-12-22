@@ -164,6 +164,42 @@ describe("GET /services/game/:session_key (long-poll)", () => {
         expect(session.data).toHaveLength(1);
         expect(session.data[0]).toMatchObject({ class: "survived_disconnect" });
     });
+
+    // One message that cannot be packaged must not take the rest of the batch with it: the game
+    // reads a batch in one piece and does not ask again for a batch it could not read.
+    function unpackageable(): any {
+        let v: unknown = "x";
+        for (let i = 0; i < 20_000; i++) v = [v];
+        return { class: "bad_event", deep: v };
+    }
+
+    it("still answers, with the good messages, when one waiting message cannot be packaged (Path A)", async () => {
+        const { session_key } = await loginPlayer("811");
+        const session = sessionHandler.getSession("session_key", session_key)!;
+        session.data = [unpackageable(), { class: "good_event" }];
+
+        const res = await request(app).get(`/services/game/${session_key}`);
+
+        expect(res.status).toBe(200);
+        expect(JSON.parse(res.text)).toEqual([{ class: "good_event" }]);
+        expect(session.data).toHaveLength(0);
+    });
+
+    it("still answers, with the good messages, when one arriving message cannot be packaged (Path B)", async () => {
+        const { session_key } = await loginPlayer("812");
+        const session = sessionHandler.getSession("session_key", session_key)!;
+        session.data = [];
+
+        const responsePromise = request(app).get(`/services/game/${session_key}`);
+        setImmediate(() => {
+            session.pushData(unpackageable(), { class: "good_event" });
+        });
+
+        const res = await responsePromise;
+        expect(res.status).toBe(200);
+        expect(JSON.parse(res.text)).toEqual([{ class: "good_event" }]);
+        expect(session.data).toHaveLength(0);
+    });
 });
 
 describe("POST /services/game/location/:session_key", () => {

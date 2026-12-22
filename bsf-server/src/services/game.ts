@@ -2,7 +2,7 @@ import express from "express";
 import { asyncRouter } from "../http/asyncRouter";
 import { Session } from "./auth/auth";
 import { GAME_LOCATIONS, announceLocation } from "./friends";
-import { safeJsonStringify } from "../util/serialization";
+import { packageMessages } from "../util/serialization";
 import { buildLeaderboards, STATIC_LEADERBOARDS_RAW } from "../db/leaderboard";
 
 export const GameRouter = asyncRouter();
@@ -48,7 +48,7 @@ GameRouter.get("/:session_key", (req, res) => {
         console.log(
             `[GAME-POLL] Immediate response: ${session.data.length} buffered messages to ${session.display_name}`
         );
-        res.type("json").send(safeJsonStringify(session.data));
+        res.type("json").send(packageMessages(session.data, `account=${session.account_id}`));
         session.data = [];
     } else {
         // Path B (Long-Polling): Wait for data or timeout after 5 seconds
@@ -79,7 +79,7 @@ GameRouter.get("/:session_key", (req, res) => {
                 console.log(
                     `[GAME-POLL] ⚡ DATA ARRIVED: ${session.display_name} received in ${elapsedMs}ms (${session.data.length} messages)`
                 );
-                res.type("json").send(safeJsonStringify(session.data));
+                res.type("json").send(packageMessages(session.data, `account=${session.account_id}`));
                 session.data = [];
             } catch (err) {
                 console.error(`[GAME-POLL] onData error for ${session.display_name}:`, err);

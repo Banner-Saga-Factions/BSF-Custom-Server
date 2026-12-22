@@ -9,6 +9,7 @@ import { asyncRouter } from "../http/asyncRouter";
 import { Session, sessionHandler } from "./auth/auth";
 import { ServerClasses, normalizeTurnTimer } from "../const";
 import { buildOrderedPartyDefs } from "./account";
+import { cleanDisplayName, defaultDisplayName, stripMarkup } from "../util/playerText";
 
 // In-memory lobby state, ported from tbs/srv/util/LobbySystem.java.
 //
@@ -241,11 +242,14 @@ LobbyRouter.post("/invite/:session_key", (req, res) => {
     if (!lobby) {
         lobby = {
             id: lobby_id,
-            display_name: String(data.display_name ?? ""),
+            // The lobby is named after its owner, as the game itself does (LobbyManager.as sends
+            // its own name here), and the owner's name is already plain text. The request's
+            // name is not used: the invitee's game shows it as formatted text.
+            display_name: session.display_name,
             scene: String(data.scene ?? ""),
             // 30 is the game's own default for a new lobby (LobbyOptionsData.as: timer:int = 30).
             timer: normalizeTurnTimer(data.timer, 30),
-            msg: data.msg != null ? String(data.msg) : null,
+            msg: data.msg != null ? stripMarkup(String(data.msg)) : null,
             members: new Map(),
         };
         lobby.members.set(session.account_id, {
@@ -258,10 +262,12 @@ LobbyRouter.post("/invite/:session_key", (req, res) => {
     } else {
         // Refresh options off the new invite — matches Java's invite()
         // calling sendRabbit(config, data) with the full LobbyOptionsData.
-        lobby.display_name = String(data.display_name ?? lobby.display_name);
+        // Only the owner reaches here (/invite refuses anyone else's lobby), so the name is
+        // the owner's own, as above.
+        lobby.display_name = session.display_name;
         lobby.scene = String(data.scene ?? lobby.scene);
         lobby.timer = normalizeTurnTimer(data.timer, lobby.timer);
-        lobby.msg = data.msg != null ? String(data.msg) : lobby.msg;
+        lobby.msg = data.msg != null ? stripMarkup(String(data.msg)) : lobby.msg;
     }
 
     // 1-invitee-per-lobby cap. Only check NON-owner members so re-inviting
@@ -281,8 +287,9 @@ LobbyRouter.post("/invite/:session_key", (req, res) => {
     // accounts table has no by-32-bit-account-id index, so the live session
     // is the most accurate cheap source.
     const inviteeSession = sessionByAccountId(invitee_id);
+    // The name from the request goes through the same name rule as a sign-in.
     const inviteeDisplayName: string =
-        inviteeSession?.display_name ?? String(data.account_display_name ?? `player_${invitee_id}`);
+        inviteeSession?.display_name ?? cleanDisplayName(data.account_display_name) ?? defaultDisplayName(invitee_id);
 
     lobby.members.set(invitee_id, {
         account_id: invitee_id,
@@ -515,13 +522,16 @@ LobbyRouter.post("/options/:session_key", (req, res) => {
         return;
     }
 
-    lobby.display_name = String(data.display_name ?? lobby.display_name);
+    // A joined invitee may send this too, so the name is NOT replaced by the sender's own here:
+    // it is taken from the request as before, but still kept to plain text, as is the message.
+    // (The game does not show this name as formatted text today, Lobby.as:236-262.)
+    lobby.display_name = stripMarkup(String(data.display_name ?? lobby.display_name));
     lobby.scene = String(data.scene ?? lobby.scene);
     // A length the game does not offer keeps the current one (#222). Both players'
     // games send this number back when the match starts (FriendLobbyPage.as:168), so
     // an unchecked value here would set the clock for both of them.
     lobby.timer = normalizeTurnTimer(data.timer, lobby.timer);
-    lobby.msg = data.msg != null ? String(data.msg) : lobby.msg;
+    lobby.msg = data.msg != null ? stripMarkup(String(data.msg)) : lobby.msg;
     // A change of settings un-readies everyone (#224). The game clears its own ready
     // toggle on this message and tells us separately (Lobby.as:242-245), so our copy
     // would otherwise sit stale. Nothing reads it today; this keeps it honest for

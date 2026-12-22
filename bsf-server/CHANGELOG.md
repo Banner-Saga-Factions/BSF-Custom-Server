@@ -9,21 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### A privacy policy, and two fixes it turned up
+### A privacy policy, and a cookie fix it turned up
 
 The server now shows a privacy policy at `/privacy`, in plain language: what it keeps about a
 player, who can see it, which outside services are involved, how long things last, and how to
 delete an account. Each statement is matched to the code in a new guide. The sign-in pages link it.
 
-Writing it turned up two things, both fixed. A Steam player's chat lines carried their Steam
-number, which every other player received; they now carry the in-game number, as the original
-server sent and the game expects. And the Discord sign-in cookies could be sent over plain
-http; they are now sent only over https. The server's logs are also capped by size, so they no
-longer grow without end, and the deploy check copes with that.
+Writing it showed that the Discord sign-in cookies could be sent over plain http; they are now
+sent only over https. The server's logs are also capped by size, so they no longer grow without
+end, and the deploy check copes with that.
 
 *Technical:* `data/privacy-policy.html`, `src/services/privacy.ts`, `src/services/webPage.ts`
 (`sendPage`, `escapeHtml` moved from `auth/discord.ts`, with a footer link), `Secure` on
-`bsf_confirm` and `bsf_oauth_state`, `chat.ts` sends `account_id`; `logging` in
+`bsf_confirm` and `bsf_oauth_state`; `logging` in
 `docker-compose.yml` (10 MB × 5, both services); `scripts/deploy-common.ps1` step 7 requires the
 start-up lines only from a replaced container; `docs/privacy-data-map.md`. #377.
 
@@ -56,6 +54,16 @@ the fixed Steam address), `src/db/accountLookup.ts` (`findAccountToDelete`, read
 branch runs before `accountNumberFor`, `startDiscordForDelete`; `test/protocol/session-required.test.ts`;
 `data/privacy-policy.html`, `docs/privacy-data-map.md`, `docs/security.md`,
 `docs/serverEndpoints.md`. #412.
+
+## [1.3.0]
+
+Not deployed yet. The date goes on this heading on the day it goes live, as for 1.2.1.
+
+### Messages are packaged one at a time, and chat and names keep only plain text
+
+One player's message could stop other players' games from receiving anything for a while. Each waiting message is now packaged on its own, so one that cannot be sent is left out and the rest still arrive. Battle messages carrying values the game never sends are refused. Chat, player names and friend-lobby invitations now keep only plain text; saved names are cleaned once at start-up. Chat over 140 characters, the game's own limit, is dropped. No name may start with "[server]", and a player without a name is shown as "Player" and their number. Chat now carries the sender's player number, and battle chat reaches only that battle.
+
+*Technical:* new `src/util/playerText.ts` (`stripMarkup`, `cleanDisplayName`); `serialization.ts` (`packageMessages` replaces `safeJsonStringify` and `RawInt`), `game.ts`; `chat.ts` (`CHAT_MAX_CHARS`, `user: account_id`); `auth.ts` (both sign-in routes); `lobby.ts`; `Battle.ts` with new `relayShapes.ts`; `queue.ts` (`match_handle`); new `src/db/storedNameCleanup.ts`, run from `connection.ts`; `messageOfTheDay.ts` (`cleanText` now uses `stripMarkup`).
 
 ### The Discord sign-in page now checks that its Continue button is its own
 

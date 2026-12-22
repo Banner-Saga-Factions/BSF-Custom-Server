@@ -49,6 +49,30 @@ describe("POST /services/vs/start/:session_key", () => {
         expect(res.body[0]).toHaveProperty("session_count");
     });
 
+    // The game sends a small counting integer and the server sends it back; anything else is
+    // stored as 0 so it cannot reach another message.
+    it.each([
+        ["a list", [[1]]],
+        ["an object", { a: 1 }],
+        ["text", "7"],
+        ["a fraction", 1.5],
+    ])("stores a match handle that is %s as 0", async (_label, match_handle) => {
+        const { session_key } = await loginPlayer("301");
+        const res = await request(app)
+            .post(`/services/vs/start/${session_key}`)
+            .send({ vs_type: "QUICK", match_handle });
+
+        expect(res.status).toBe(200);
+        expect(sessionHandler.getSession("session_key", session_key)!.match_handle).toBe(0);
+    });
+
+    it("keeps an integer match handle", async () => {
+        const { session_key } = await loginPlayer("302");
+        await request(app).post(`/services/vs/start/${session_key}`).send({ vs_type: "QUICK", match_handle: 7 });
+
+        expect(sessionHandler.getSession("session_key", session_key)!.match_handle).toBe(7);
+    });
+
     it("returns 409 when the player is already in the queue", async () => {
         const { session_key } = await loginPlayer("301");
 
