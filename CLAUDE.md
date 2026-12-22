@@ -46,6 +46,7 @@ The live backlog is the public [BSF Roadmap board](https://github.com/orgs/Banne
 ## Checking Work That Only the Real Game Can Settle
 
 Some claims cannot be settled by reading code or running tests — anything about what a player sees on screen, and any prediction about what the client does while it runs. Those are checked by starting the real game and looking. `bsf-client/docs/driving-the-client.md` ([local](./bsf-client/docs/driving-the-client.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/driving-the-client.md)) covers launching it, reading the screen, and the traps that otherwise cost an afternoon.
+
 ## Shell & Command Output
 
 - The user's default shell is **PowerShell** (Windows). When suggesting commands for the user to run, write them in PowerShell-friendly form (e.g. `;` for sequencing instead of `&&`, `$env:VAR=...` for env vars).
