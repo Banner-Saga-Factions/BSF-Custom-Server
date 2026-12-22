@@ -815,7 +815,7 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   HTML: the code, large, and "Is this the code shown in your game?" with a **Continue** button. Sets a
   `bsf_confirm` cookie that the button must echo. `410` page for an unknown or expired code. Works again
   and again while the hand-off waits, so the game's Retry can reopen it. Never framed by another site
-  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start`.
+  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start` and `POST /account/delete/discord`.
 
   ### Continue (browser)
 
