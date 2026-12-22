@@ -21,9 +21,9 @@
     nothing is committed and whatever was already staged stays staged.
 
     Before the build it also runs a quick style check on the staged TypeScript files only (ESLint and
-    Prettier, a few seconds). That check is report-only for now (issue #343): it prints one line, keeps
-    the detail in logs/verify-lint.log, and never stops the commit - not even when a tool crashes, in
-    which case it says the check did not run. A plain `git commit` does not run it.
+    Prettier, a few seconds). It prints one line, keeps the detail in logs/verify-lint.log, and never
+    stops the commit - not even when a tool crashes, in which case it says the check did not run. The
+    same tools fail the pull request in CI (issue #347). A plain `git commit` does not run it.
 
     Never runs `git add` - stage the files you want committed first. The check builds and tests
     the working folder, so unstaged edits are included in it.
@@ -120,7 +120,7 @@ try {
                 Write-Host "Style OK on $($tsFiles.Count) staged file(s). [$seconds s]" -ForegroundColor Green
             }
             else {
-                Write-Host "Style: $($warningLines.Count) warning(s), $($layoutLines.Count) file(s) not in standard layout - see logs/verify-lint.log (does not block yet). [$seconds s]" -ForegroundColor Yellow
+                Write-Host "Style: $($warningLines.Count) warning(s), $($layoutLines.Count) file(s) not in standard layout - see logs/verify-lint.log (CI fails a pull request on layout and on new warnings). [$seconds s]" -ForegroundColor Yellow
             }
         }
     }

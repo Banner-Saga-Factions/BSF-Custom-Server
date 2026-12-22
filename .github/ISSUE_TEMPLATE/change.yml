@@ -26,4 +26,4 @@ body:
     id: notes
     attributes:
       label: Anything else
-      description: Links, screenshots, related issues. Optional.
+      description: Links, screenshots, related issues. If AI helped write this issue, say so here. Optional.

@@ -228,21 +228,21 @@ every file in that layout. It is listed in `.git-blame-ignore-revs` at the top
 of the repository, which GitHub reads on its own, so its blame view skips that
 commit.
 
-Four more checks only **report**, and none of them can block a commit or a pull
-request yet: `yarn lint` (functions that are too long or too tangled, a `let`
-that is never reassigned, lines over 120 columns), `yarn knip` (files and
-packages nothing uses), `yarn dupes` (copy-pasted blocks in `src/`) and the
-word caps for new changelog entries and pull-request bodies. On a pull request
-they appear on the summary page of the `quality-report` check, together with a
-size alarm for changes over about 12 files or 400 lines. When you commit with
-`scripts/verify-and-commit.ps1`, a quick version (ESLint and Prettier on the
-staged TypeScript files, a few seconds once the tools are warm) prints one line first. Once the
-project has seen how noisy each one is, the useful ones will start to block.
+On a pull request, the `quality-report / gate` check **fails** when code is not
+in that layout, when `yarn lint` finds more of a kind of warning than the base
+branch has (functions too long or too tangled, a `let` never reassigned, lines
+over 120 columns), when a new changelog entry is over 120 words or the
+description over 250, or when the change is over 12 files or 400 lines and the
+description has no line starting "Over the size alarm:" with five or more words
+of reason. Its summary page
+says what to fix. `yarn knip` (unused files and packages) and `yarn dupes`
+(copied blocks) only report. `scripts/verify-and-commit.ps1` prints a quick
+ESLint and Prettier line for the staged files; it does not stop the commit.
 
 You can bypass the hook with `git commit --no-verify`. **Don't, except in
 true emergencies.** The build and the tests run in CI (continuous-integration —
 GitHub's automated check that runs against every PR) on push, and will fail
-there too. The report-only checks above cannot fail anywhere yet. Bypassing locally just moves the problem to the PR.
+there too. Bypassing locally just moves the problem to the PR.
 
 ### Commit messages
 
@@ -320,8 +320,8 @@ branch into `main`. The PR is also where code review happens.
 A PR template (`.github/pull_request_template.md`) pre-fills these as
 checkboxes when you open a PR — tick each box honestly. It also asks for
 acceptance criteria (how we know the change is done; point at the issue if
-they are written there) and leaves a place for a review record, which a
-maintainer fills in if a review ran before the PR opened.
+they are written there) and leaves a place for a review record. A tier-2 PR
+fails without all five lines.
 
 ### Linking PRs to issues (closing keywords)
 
