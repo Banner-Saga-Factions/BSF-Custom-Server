@@ -5,6 +5,7 @@ import { config } from "dotenv";
 import { runMigrations } from "./migrations";
 import { seedAccountNumbers } from "./accountNumberSeed";
 import { runTransaction, TransactionSteps } from "./transaction";
+import { cleanStoredNames } from "./storedNameCleanup";
 
 config();
 
@@ -61,6 +62,10 @@ runMigrations(db);
 // #140: give every account made before migration 006 its stored player number. Only
 // accounts with none yet, so on most boots this does nothing.
 seedAccountNumbers(db);
+// Every stored name through the name rule (src/util/playerText.ts), before the server takes
+// requests, so the leaderboard, which reads stored names, shows plain text from the first boot.
+// After the line above, which gives each account the number its default name needs.
+cleanStoredNames(db);
 
 // Strip SQL comments before inspecting the verb so leading /* */ or -- comments don't fool the check.
 function firstSqlVerb(sql: string): string {
