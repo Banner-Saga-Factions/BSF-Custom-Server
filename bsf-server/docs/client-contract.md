@@ -855,7 +855,7 @@ gone stale against this document before.
   reasoning, the counts and the live instances stay here. Since 2026-09-10 it is read automatically only for work under `src/`, `test/`,
   `data/` and the settings files, so it reaches a developer at the moment they are about to edit a route — which is why a
   wrong rule there costs more than a wrong sentence here.
-- [`serverEndpoints.md`](./serverEndpoints.md#how-the-lobby-behaves) carries the lobby bullets — the invariants, the four deliberate divergences, and the `text/plain` wire format. They lived in `../CLAUDE.md` until 2026-09-09.
+- [`serverEndpoints.md`](./serverEndpoints.md#how-the-lobby-behaves) carries the lobby bullets — the invariants, the deliberate divergences, and the `text/plain` wire format. They lived in `../CLAUDE.md` until 2026-09-09.
 - [`error-handling.md`](./error-handling.md) is where a developer goes to pick a status code. It
   restated the lobby `404` in four places and nothing on *this* list pointed at it, so the lobby fix had
   to find it by accident rather than by following the list.
