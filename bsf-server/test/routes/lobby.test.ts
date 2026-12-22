@@ -96,7 +96,8 @@ describe("POST /services/lobby/invite", () => {
         expect(lobby!.members.size).toBe(2);
         expect(lobby!.members.get(ownerId)?.joined).toBe(true);
         expect(lobby!.members.get(bSession.account_id)?.joined).toBe(false);
-        expect(lobby!.display_name).toBe("Test lobby");
+        // The lobby is named after its owner's own (already cleaned) name, whatever the request says.
+        expect(lobby!.display_name).toBe(aSession.display_name);
         expect(lobby!.timer).toBe(45);
 
         const aInvite = lastPushOfType(aSession, "INVITE");
@@ -254,6 +255,65 @@ describe("POST /services/lobby/invite", () => {
         const lobby = _getLobbyForTest(ownerId)!;
         expect(lobby.members.size).toBe(2);
         expect(lobby.members.has(bSession.account_id)).toBe(true);
+    });
+
+    // The invitee's game shows the lobby's name and message as formatted text, so both must
+    // reach it as plain text. The name is the inviter's own, as the game itself sends.
+    it("carries the inviter's own name and a plain-text message, whatever the request says", async () => {
+        const { a, aSession, bSession } = await loginTwo();
+        const ownerId = aSession.account_id;
+
+        await request(app).post(`/services/lobby/invite/${a.session_key}`).send({
+            lobby_id: ownerId,
+            account_id: bSession.account_id,
+            display_name: "<b>Someone else</b>",
+            scene: "s",
+            timer: 30,
+            msg: '<font color="#ff0000">come</font> &#60;play',
+        });
+
+        const bInvite = lastPushOfType(bSession, "INVITE");
+        expect(bInvite.display_name).toBe(aSession.display_name);
+        expect(bInvite.msg).toBe('font color="#ff0000"come/font play');
+    });
+
+    it("cleans the name and message again when a repeat invite refreshes an existing lobby", async () => {
+        const { a, aSession, bSession } = await loginTwo();
+        const ownerId = aSession.account_id;
+        const invite = (display_name: string, msg: string) =>
+            request(app).post(`/services/lobby/invite/${a.session_key}`).send({
+                lobby_id: ownerId,
+                account_id: bSession.account_id,
+                display_name,
+                scene: "s",
+                timer: 30,
+                msg,
+            });
+
+        await invite("plain", "plain");
+        await invite("<b>bold</b>", "<b>bold</b>");
+
+        const lobby = _getLobbyForTest(ownerId)!;
+        expect(lobby.display_name).toBe(aSession.display_name);
+        expect(lobby.msg).toBe("bbold/b");
+    });
+
+    it("cleans the invitee's name taken from the request when the invitee is not signed in", async () => {
+        const { a, aSession } = await loginTwo();
+        const ownerId = aSession.account_id;
+        const offlineId = 9999;
+
+        await request(app).post(`/services/lobby/invite/${a.session_key}`).send({
+            lobby_id: ownerId,
+            account_id: offlineId,
+            account_display_name: "<b>Far</b>\naway",
+            display_name: "L",
+            scene: "s",
+            timer: 30,
+        });
+
+        const lobby = _getLobbyForTest(ownerId)!;
+        expect(lobby.members.get(offlineId)?.display_name).toBe("bFar/b away");
     });
 });
 
@@ -528,7 +588,7 @@ describe("POST /services/lobby/options", () => {
 
         expect(res.status).toBe(403);
         const lobby = _getLobbyForTest(ownerId)!;
-        expect(lobby.display_name).toBe("Old");
+        expect(lobby.display_name).toBe(aSession.display_name);
         expect(lobby.timer).toBe(30);
     });
 
@@ -559,7 +619,7 @@ describe("POST /services/lobby/options", () => {
 
         expect(res.status).toBe(403);
         const lobby = _getLobbyForTest(ownerId)!;
-        expect(lobby.display_name).toBe("Old");
+        expect(lobby.display_name).toBe(aSession.display_name);
         expect(lobby.scene).toBe("old");
         expect(lobby.timer).toBe(30);
         expect(aSession.data.slice(aLenBefore).find((d: any) => d.type === "OPTIONS")).toBeUndefined();
@@ -595,6 +655,37 @@ describe("POST /services/lobby/options", () => {
         expect(res.status).toBe(200);
         expect(lobby.members.get(aSession.account_id)?.ready).toBe(false);
         expect(lobby.members.get(bSession.account_id)?.ready).toBe(false);
+    });
+
+    // A joined invitee may send this too. The lobby's name is taken from the request here (not
+    // replaced by the sender's name), but it and the message keep plain text only.
+    it("keeps only plain text in the lobby's name and message", async () => {
+        const { a, b, aSession, bSession } = await loginTwo();
+        const ownerId = aSession.account_id;
+
+        await postJsonAsText(`/services/lobby/invite/${a.session_key}`, {
+            lobby_id: ownerId,
+            account_id: bSession.account_id,
+            display_name: "L",
+            scene: "s",
+            timer: 30,
+        });
+        await postRaw(`/services/lobby/join/${b.session_key}`, String(ownerId));
+        const aLenBefore = aSession.data.length;
+
+        await postJsonAsText(`/services/lobby/options/${b.session_key}`, {
+            lobby_id: ownerId,
+            display_name: "<b>Room</b>",
+            scene: "s",
+            timer: 30,
+            msg: '<font color="#00ff00">go</font>&#60;',
+        });
+
+        const lobby = _getLobbyForTest(ownerId)!;
+        expect(lobby.display_name).toBe("bRoom/b");
+        expect(lobby.msg).toBe('font color="#00ff00"go/font');
+        const aOpts = aSession.data.slice(aLenBefore).find((d: any) => d.type === "OPTIONS");
+        expect(aOpts.msg).toBe('font color="#00ff00"go/font');
     });
 });
 

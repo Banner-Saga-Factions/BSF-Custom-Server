@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0]
+
+Not deployed yet. The date goes on this heading on the day it goes live, as for 1.2.1.
+
+### Messages are packaged one at a time, and chat and names keep only plain text
+
+One player's message could stop other players' games from receiving anything for a while. Each waiting message is now packaged on its own, so one that cannot be sent is left out and the rest still arrive. Battle messages carrying values the game never sends are refused. Chat, player names and friend-lobby invitations now keep only plain text; saved names are cleaned once at start-up. Chat over 140 characters, the game's own limit, is dropped. No name may start with "[server]", and a player without a name is shown as "Player" and their number. Chat now carries the sender's player number, and battle chat reaches only that battle.
+
+*Technical:* new `src/util/playerText.ts` (`stripMarkup`, `cleanDisplayName`); `serialization.ts` (`packageMessages` replaces `safeJsonStringify` and `RawInt`), `game.ts`; `chat.ts` (`CHAT_MAX_CHARS`, `user: account_id`); `auth.ts` (both sign-in routes); `lobby.ts`; `Battle.ts` with new `relayShapes.ts`; `queue.ts` (`match_handle`); new `src/db/storedNameCleanup.ts`, run from `connection.ts`; `messageOfTheDay.ts` (`cleanText` now uses `stripMarkup`).
+
 ### The Discord sign-in page now checks that its Continue button is its own
 
 The page asks "is this the code shown in your game?" and its Continue button carries a secret value that must match a cookie. Until now the server never checked that it had made that value, so anyone who could plant a cookie could pair it with a made-up value. The server now remembers each value it hands out, for that page's code only, accepts it once, lets it time out after five minutes, and holds at most 10,000 (beyond that the page answers "Too busy"). A request carrying the cookie twice is refused. The test-only renown route now answers 400 when its session key is not text or its account number is neither a number nor text.

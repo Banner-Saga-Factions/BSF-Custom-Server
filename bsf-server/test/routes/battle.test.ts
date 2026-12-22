@@ -677,3 +677,133 @@ describe("A battle we no longer hold (#164)", () => {
         expect(bSession.battle_id).toBe("a-newer-battle");
     });
 });
+
+// Every relayed field the shipped game sends is a plain value: text, a number, true/false or
+// null (client BattleTxn*Send.as). Anything else is refused before it reaches the opponent,
+// because the opponent's game reads every waiting message in one piece.
+describe("battle relays refuse values the game never sends", () => {
+    const nested = { a: { b: [1] } };
+
+    async function matchWithClearedBuffers() {
+        const { a, b, battle } = await createMatch();
+        const aSession = sessionHandler.getSession("session_key", a.session_key)!;
+        const bSession = sessionHandler.getSession("session_key", b.session_key)!;
+        aSession.data = [];
+        bSession.data = [];
+        return { a, b, battle, aSession, bSession };
+    }
+
+    it("refuses a nested entity on /move, and the opponent receives nothing", async () => {
+        const { a, battle, bSession } = await matchWithClearedBuffers();
+
+        const res = await request(app)
+            .post(`/services/battle/move/${a.session_key}`)
+            .send({ battle_id: battle.battle_id, turn: 0, ordinal: 0, entity: nested, tiles: [{ x: 1, y: 2 }] });
+
+        expect(res.status).toBe(400);
+        expect(bSession.data).toHaveLength(0);
+    });
+
+    it("refuses a nested target id on /action, and the opponent receives nothing", async () => {
+        const { a, battle, bSession } = await matchWithClearedBuffers();
+
+        const res = await request(app)
+            .post(`/services/battle/action/${a.session_key}`)
+            .send({
+                battle_id: battle.battle_id,
+                turn: 0,
+                ordinal: 0,
+                entity: "unit1",
+                action: "abl_x",
+                level: 1,
+                executed_id: 1,
+                terminator: false,
+                target_ids: ["unit2", nested],
+                tiles: [],
+            });
+
+        expect(res.status).toBe(400);
+        expect(bSession.data).toHaveLength(0);
+    });
+
+    it("refuses a nested value inside a tile on /deploy, and the opponent receives nothing", async () => {
+        const { a, battle, bSession } = await matchWithClearedBuffers();
+
+        const res = await request(app)
+            .post(`/services/battle/deploy/${a.session_key}`)
+            .send({ battle_id: battle.battle_id, tiles: [{ x: 1, y: nested }] });
+
+        expect(res.status).toBe(400);
+        expect(bSession.data).toHaveLength(0);
+    });
+
+    it("refuses a nested killer on /killed, and the opponent receives nothing", async () => {
+        const { a, battle, aSession, bSession } = await matchWithClearedBuffers();
+
+        const res = await request(app).post(`/services/battle/killed/${a.session_key}`).send({
+            battle_id: battle.battle_id,
+            entity: "unit1",
+            turn: 0,
+            ordinal: 0,
+            killedparty: bSession.account_id,
+            killer: nested,
+            killerparty: aSession.account_id,
+        });
+
+        expect(res.status).toBe(400);
+        expect(bSession.data).toHaveLength(0);
+    });
+
+    it("refuses a nested hash on /sync, and the opponent receives nothing", async () => {
+        const { a, battle, bSession } = await matchWithClearedBuffers();
+
+        const res = await request(app)
+            .post(`/services/battle/sync/${a.session_key}`)
+            .send({ battle_id: battle.battle_id, turn: 0, entity: "unit1", hash: nested });
+
+        expect(res.status).toBe(400);
+        expect(bSession.data).toHaveLength(0);
+    });
+
+    // Guards: what the real game sends still goes through.
+    it("still relays a real-shaped action", async () => {
+        const { a, battle, bSession } = await matchWithClearedBuffers();
+
+        const res = await request(app)
+            .post(`/services/battle/action/${a.session_key}`)
+            .send({
+                battle_id: battle.battle_id,
+                turn: 0,
+                ordinal: 1,
+                entity: "unit1",
+                action: "abl_x",
+                level: 1,
+                executed_id: 3,
+                terminator: true,
+                target_ids: ["x"],
+                tiles: [{ x: 4, y: 5 }],
+            });
+
+        expect(res.status).toBe(200);
+        expect(bSession.data).toHaveLength(1);
+        expect(bSession.data[0]).toMatchObject({ terminator: true, target_ids: ["x"], tiles: [{ x: 4, y: 5 }] });
+    });
+
+    it("still relays a kill with no killer", async () => {
+        const { a, battle, bSession } = await matchWithClearedBuffers();
+
+        const res = await request(app).post(`/services/battle/killed/${a.session_key}`).send({
+            battle_id: battle.battle_id,
+            entity: "unit1",
+            turn: 0,
+            ordinal: 0,
+            killedparty: bSession.account_id,
+            killer: null,
+            killerparty: 0,
+        });
+
+        expect(res.status).toBe(200);
+        expect(bSession.data).toHaveLength(1);
+        expect(bSession.data[0]).toMatchObject({ killer: null });
+    });
+});
