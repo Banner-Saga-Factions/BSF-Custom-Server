@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.3.0]
+## [1.3.0] - 2026-12-22
 
-Not deployed yet. The date goes on this heading on the day it goes live, as for 1.2.1.
+Live on the server since 2026-12-22. Announced to players in [Community Update #476](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/discussions/476), and described in a [security advisory](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/security/advisories/GHSA-jhrw-p48f-3hxx).
 
 ### Messages are packaged one at a time, and chat and names keep only plain text
 
