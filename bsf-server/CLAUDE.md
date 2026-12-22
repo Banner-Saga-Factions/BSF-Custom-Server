@@ -55,15 +55,6 @@ Link only a dependency somebody has **observed**, not a theory: #249 was once sa
 
 ## Commands
 
-```bash
-yarn test           # Run the automated test suite (no DB needed)
-yarn test:watch     # Re-run on file changes during development
-yarn test:coverage  # Run tests + generate coverage report
-yarn build          # Compile TypeScript → build/
-yarn dev            # ts-node-dev hot-reload (dev only)
-node build/index.js # Run compiled server (requires .env)
-```
-
 **start-server.bat** — builds, kills any running node process, then starts fresh. Always use this instead of `node build/index.js` directly, except beside another session (see `.claude/rules/ops.md`) — running the old build after code changes is the most common cause of "my change isn't working" during testing.  
 **test-2p-match.bat** — headless 2-player API smoke test (login → queue → match creation).  
 **launch-game-2p.ps1** — launches two players side by side in one window, in versus mode against localhost. Two faults in the game otherwise stop the battle starting; the script works around both, by turning the sound off for both halves and asking the server to wait ten seconds before pairing anyone. Do not type the command by hand instead (see [`docs/Development.md`](docs/Development.md#two-player-local-test-same-machine)).  
@@ -146,18 +137,6 @@ The goal is the same as for commit messages: a non-programmer reads the changelo
 - **But the check only sees whole files — moving a *section* is invisible to it.** It inspects the paths of files a change deletes or renames, so a change that moves text between documents without deleting a file gives it nothing to look at: it passes green having checked nothing, which reads like coverage and is not. Measured on 2026-09-09, when trimming this file moved four sections: **ten** citations needed repointing and the check saw none of them. So when you move a section, do the search yourself — `git grep -n -F "<file>#<anchor>"` for links and `git grep -n -F "<section name>"` for prose, across every file type, because two of those ten were comments in the code. Nothing else in CI resolves a Markdown link or a heading anchor either. Tracked as **#255**.
 - **Re-read moved text where it now sits, as though you had never seen the original.** Broken links are the visible half of a move; the invisible half is a sentence that was precise only because of what surrounded it. Reading the two versions side by side — the obvious way to review a move — cannot catch this, because **both copies say the same thing** ([two cases](docs/retrospectives.md#sentences-that-were-precise-only-where-they-stood-2026-09-09)). So after moving a section, open it where it landed and check it against `src/`, not against where it came from.
 - **The one place a removed file name belongs is a record that it was removed.** The roadmap's *Archived plans* table exists to say what a file was and why it went; that is not a broken link, but the check cannot tell the difference, because it now searches bare file names. So write the names in that table **without their `.md` ending** — `Plan-Foo`, not `Plan-Foo.md`. It reads the same to a person and stops looking like a citation to the check. A note above the table says so; please do not "fix" the names back. **Outside that table, prefer the other way out: don't name the file at all.** **But do not take it as far as hiding a name the reader genuinely needs** ([the case](docs/retrospectives.md#hiding-a-file-name-the-reader-needed-2026-09-08)). The rule is therefore: drop the name when it is decoration, and when a reader must have it, write it **without its extension** — the same trick the archive table uses. Both halves are needed; neither is the whole rule.
-
-## Environment Setup
-
-Copy `.env.example` to `.env` and fill in values:
-```
-DB_PATH=./data/bsf.db
-JWT_SECRET=replace-with-a-strong-random-secret
-```
-
-No database initialization step needed — `src/db/connection.ts` creates `data/bsf.db` and runs `CREATE TABLE IF NOT EXISTS` automatically on server startup.
-
-The server fails fast at startup if `JWT_SECRET` is missing or empty.
 
 ## Architecture
 
