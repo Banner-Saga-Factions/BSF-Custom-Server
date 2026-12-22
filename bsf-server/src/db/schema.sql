@@ -2,9 +2,9 @@
 -- Documentation only: schema is initialized automatically by src/db/connection.ts on server startup.
 -- No manual import needed.
 --
--- This file lists the fresh-install base only (the accounts table). The
--- ranking, battle, and schema_version tables -- and every schema change after
--- the base, including the migration-003 drop of the legacy battles table --
+-- This file lists the fresh-install base (the accounts table) and saved_party
+-- (#395, created by migration 007). The other tables -- and every schema change
+-- after the base, including the migration-003 drop of the legacy battles table --
 -- live in src/db/migrations/NNN_*.sql.
 
 CREATE TABLE IF NOT EXISTS accounts (
@@ -19,4 +19,13 @@ CREATE TABLE IF NOT EXISTS accounts (
     party_ids_json      TEXT    NOT NULL DEFAULT '[]',
     created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
     updated_at          TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS saved_party (
+    account_id     INTEGER NOT NULL,
+    slot           INTEGER NOT NULL,
+    name           TEXT    NOT NULL,
+    party_ids_json TEXT    NOT NULL,
+    updated_at     TEXT    NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (account_id, slot)
 );

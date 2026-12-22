@@ -12,6 +12,8 @@ import {
     MAX_ROSTER_ROWS,
     UNITS_PER_ROW,
 } from "../db/account";
+import { deleteSavedParty, getSavedParties, putSavedParty } from "../db/savedParties";
+import { partyPower } from "./queue";
 import { appearanceCountFor } from "../const";
 import { classDefFor, promotionCost, promotionRenownSpent } from "../classRanks";
 import { statsForClass, withAbilityRanks } from "../unitStats";
@@ -19,6 +21,9 @@ import { statsForClass, withAbilityRanks } from "../unitStats";
 export const RosterRouter = asyncRouter();
 
 const MAX_NAME_LEN = 32;
+const MAX_PARTY_UNITS = 6;
+const SAVED_PARTY_SLOTS = 5;
+const MAX_PARTY_NAME_LEN = 24;
 
 // The id the game gives a unit it hires. The game makes it itself ("archer_0") and keeps using it
 // on screen for the rest of the session, so we store it exactly as sent (#304).
@@ -65,6 +70,25 @@ function accountShapeOk(acc: AccountRow, res: Response): boolean {
     return false;
 }
 
+// The ids that are not units in the roster, in the order given.
+function idsNotInRoster(ids: string[], roster: any[]): string[] {
+    const owned = new Set(roster.map((u: any) => u.id));
+    return ids.filter((id) => !owned.has(id));
+}
+
+// What is wrong with a party a player sent, or null when it may be stored. Changing the active
+// party and saving a named one both ask here, so the two cannot come to differ (#395).
+function partyProblem(party: unknown, roster: any[]): { error: string; ids?: string[] } | null {
+    if (!Array.isArray(party)) return { error: "party is not a list" };
+    if (party.length > MAX_PARTY_UNITS) return { error: `party has more than ${MAX_PARTY_UNITS} units` };
+    if (!party.every((id: any) => typeof id === "string" && id.length > 0)) {
+        return { error: "party has an empty unit name" };
+    }
+    const unknown = idsNotInRoster(party, roster);
+    if (unknown.length > 0) return { error: "unknown unit IDs", ids: unknown };
+    return null;
+}
+
 RosterRouter.post("/party/arrange/:session_key?", async (req, res) => {
     const session: Session = (req as any).session;
     const acc = session.accountData;
@@ -75,23 +99,9 @@ RosterRouter.post("/party/arrange/:session_key?", async (req, res) => {
     if (!accountShapeOk(acc, res)) return;
 
     const { party } = req.body;
-    if (!Array.isArray(party)) {
-        res.sendStatus(400);
-        return;
-    }
-    if (party.length > 6) {
-        res.sendStatus(400);
-        return;
-    }
-    if (!party.every((id: any) => typeof id === "string" && id.length > 0)) {
-        res.sendStatus(400);
-        return;
-    }
-
-    const validIds = new Set(acc.roster_json.map((u: any) => u.id));
-    const invalid = party.filter((id: string) => !validIds.has(id));
-    if (invalid.length > 0) {
-        res.status(400).json({ error: "unknown unit IDs", ids: invalid });
+    const problem = partyProblem(party, acc.roster_json);
+    if (problem) {
+        res.status(400).json(problem);
         return;
     }
 
@@ -101,6 +111,98 @@ RosterRouter.post("/party/arrange/:session_key?", async (req, res) => {
         res.send();
     } catch (err) {
         console.error("[ROSTER] DB error during party/arrange:", err);
+        res.sendStatus(500);
+    }
+});
+
+// Saved parties (#395): up to five named parties beside the active one. There is no route to load
+// one: the game puts the units in its party itself and sends /party/arrange.
+//
+// None of the three changes session.accountData or the /account/info reply. A refusal is a 400,
+// never a 404, and deleting an empty slot succeeds, so a request the game re-sends does no harm
+// (docs/client-contract.md -> R10).
+function isPartySlot(slot: unknown): slot is number {
+    return Number.isInteger(slot) && (slot as number) >= 0 && (slot as number) < SAVED_PARTY_SLOTS;
+}
+
+const SLOT_ERROR = { error: `slot must be a whole number from 0 to ${SAVED_PARTY_SLOTS - 1}` };
+
+RosterRouter.get("/parties/:session_key?", async (req, res) => {
+    const session: Session = (req as any).session;
+    const acc = session.accountData;
+    if (!acc) {
+        res.sendStatus(401);
+        return;
+    }
+    if (!accountShapeOk(acc, res)) return;
+
+    try {
+        const saved = await getSavedParties(session.account_id);
+        // A unit retired since the party was saved stays in `party`, is named in `missing`, and
+        // counts for nothing in `power`.
+        const parties = saved.map((p) => ({
+            ...p,
+            power: partyPower(acc.roster_json, p.party),
+            missing: idsNotInRoster(p.party, acc.roster_json),
+        }));
+        res.json({ parties });
+    } catch (err) {
+        console.error("[ROSTER] DB error during parties list:", err);
+        res.sendStatus(500);
+    }
+});
+
+RosterRouter.post("/parties/save/:session_key?", async (req, res) => {
+    const session: Session = (req as any).session;
+    const acc = session.accountData;
+    if (!acc) {
+        res.sendStatus(401);
+        return;
+    }
+    if (!accountShapeOk(acc, res)) return;
+
+    const { slot, name, party } = req.body;
+    if (!isPartySlot(slot)) {
+        res.status(400).json(SLOT_ERROR);
+        return;
+    }
+    if (typeof name !== "string" || name.length === 0 || name.length > MAX_PARTY_NAME_LEN) {
+        res.status(400).json({ error: `name must be 1 to ${MAX_PARTY_NAME_LEN} characters` });
+        return;
+    }
+    const problem = partyProblem(party, acc.roster_json);
+    if (problem) {
+        res.status(400).json(problem);
+        return;
+    }
+
+    try {
+        await putSavedParty(session.account_id, { slot, name, party });
+        res.send();
+    } catch (err) {
+        console.error("[ROSTER] DB error during parties/save:", err);
+        res.sendStatus(500);
+    }
+});
+
+RosterRouter.post("/parties/delete/:session_key?", async (req, res) => {
+    const session: Session = (req as any).session;
+    if (!session.accountData) {
+        res.sendStatus(401);
+        return;
+    }
+
+    const { slot } = req.body;
+    if (!isPartySlot(slot)) {
+        res.status(400).json(SLOT_ERROR);
+        return;
+    }
+
+    try {
+        await deleteSavedParty(session.account_id, slot);
+        res.send();
+    } catch (err) {
+        console.error("[ROSTER] DB error during parties/delete:", err);
         res.sendStatus(500);
     }
 });

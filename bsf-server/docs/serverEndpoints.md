@@ -111,6 +111,42 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
 
   **Side effects:** updates `session.accountData.party_ids_json` in memory and saves it with `saveParty()`. It does not tell a lobby the player is in (#419). `roster_rows` is **only** mutated by `POST /roster/unlock` (calling `expandBarracks()`), which costs 60 renown per row and rejects with `400 {"error":"barracks at max"}` once `roster_rows >= MAX_ROSTER_ROWS` (8).
 
+  **Refusals:** `400` with `{"error"}` when `party` is not a list, has more than 6 units, has an empty unit name, or names a unit that is not in the roster (that one also carries `ids`, the unknown ones). Saving a party (*Saved Parties*, below) uses the same check (`partyProblem()` in `src/services/roster.ts`).
+
+  ### Saved Parties
+
+  Up to five named parties per player, kept beside the active one (#395). Ours only: the 2013 server had nothing like it. **There is no route to load one:** the game puts the saved units in its own party and sends *Party Arrange* above. Nothing here changes the `/account/info` reply.
+
+  All three answer `401` when the session has no account data and `500` when the database fails. List and save also answer `409` when the stored roster or party is not a list. No refusal is a `404`, which the game would re-send for ever ([`client-contract.md`](./client-contract.md) → R10). They live in `src/services/roster.ts` and `src/db/savedParties.ts`; the table is [`saved_party`](./database-schema.md#saved_party).
+
+  #### List
+
+  `GET services/roster/parties/{session_key}`
+
+  Response: `{ "parties": [ … ] }`, in slot order, holding only the slots in use.
+
+  Key|Value|Description
+  ---|---|---|
+  `slot`|`int`|0 to 4.
+  `name`|`string`|As saved.
+  `party`|`string[]`|Unit ids in the order saved, including any the player no longer owns.
+  `power`|`int`|Each unit's rank less one, summed, by the same function matchmaking uses. Worked out when asked, from the units still owned.
+  `missing`|`string[]`|The ids in `party` that are no longer in the roster; empty when all are. *Party Arrange* refuses a party that still names one, so the game must leave these out when it loads the party.
+
+  #### Save
+
+  `POST services/roster/parties/save/{session_key}`
+
+  Request: `{ "slot": 0, "name": "Ranked", "party": ["unit id", …] }`. Replaces whatever the slot held, so a repeat is safe.
+
+  `200` with an empty body, or `400` with `{"error"}` when `slot` is not a whole number from 0 to 4, when `name` is not text of 1 to 24 characters, or for any *Party Arrange* refusal. As there, an empty party is accepted.
+
+  #### Delete
+
+  `POST services/roster/parties/delete/{session_key}`
+
+  Request: `{ "slot": 0 }`. `200` with an empty body, also when the slot was already empty; `400` for a bad `slot`.
+
   ### Roster Stats Purchase
 
   `POST services/roster/unit/stats/purchase/{session_key}`
@@ -880,6 +916,9 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
 | `services/account/info/{key}` | GET | Direct |
 | `services/account/tutorial/{key}` | POST | Direct |
 | `services/roster/party/arrange/{key}` | POST | Direct |
+| `services/roster/parties/{key}` | GET | Direct |
+| `services/roster/parties/save/{key}` | POST | Direct |
+| `services/roster/parties/delete/{key}` | POST | Direct |
 | `services/roster/unit/retire/{key}` | POST | Direct |
 | `services/game/{key}` | GET | Long-poll itself |
 | `services/game/leaderboards/{key}` | POST | Direct |
@@ -905,4 +944,4 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
 
 ---
 
-*Last updated: 2026-09-02*
+*Last updated: 2026-12-22*

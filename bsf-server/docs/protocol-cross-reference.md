@@ -68,6 +68,7 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 | `bsf-server` route | Java handler | Status |
 |---|---|---|
 | `POST /services/roster/party/arrange/:session_key?` | `tbs/srv/web/svc/roster/party/PartySvc.java` | shipped |
+| `GET /services/roster/parties/:session_key?`<br>`POST /services/roster/parties/save/:session_key?`<br>`POST /services/roster/parties/delete/:session_key?` | none | **n/a** — ours only, for #395: up to five named parties per player |
 | `POST /services/roster/unit/hire/:session_key?` | `tbs/srv/web/svc/roster/unit/hire/UnitHireSvc.java` | shipped — sends no renown balance afterwards (diverges from Java, which did; see [`RenownMessage`](./dataStructures.md#renownmessage)) |
 | `POST /services/roster/unit/promote/:session_key?` | `tbs/srv/web/svc/roster/unit/promote/UnitPromoteSvc.java` | shipped |
 | `POST /services/roster/unit/rename/:session_key?` | `tbs/srv/web/svc/roster/unit/rename/UnitRenameSvc.java` | shipped |

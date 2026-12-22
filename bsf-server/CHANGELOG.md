@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### The server can keep up to five named parties for each player
+
+Each player has one battle party, so switching between, say, a small party for ranked and a strong one for quick matches means rebuilding it unit by unit. The server can now save up to five parties under names of the player's choosing, list them with their power, and delete them. Power is worked out the same way matchmaking does it. A saved party that names a unit the player has since retired is still listed, with that unit marked as missing. Players will not see this until the game itself gets the buttons for it.
+
+*Technical:* `GET /services/roster/parties`, `POST /services/roster/parties/save` and `/delete` in `src/services/roster.ts`; `partyProblem` there is now shared with `/party/arrange`, whose three bare `400`s gain an `{error}` body; `partyPower` split out of `calculateLevel` in `src/services/queue.ts`; new `src/db/savedParties.ts` and migration `007_saved_party.sql`. #395; the buttons are BSF-Client#91.
+
 ## [1.3.0] - 2026-12-22
 
 Live on the server since 2026-12-22. Announced to players in [Community Update #476](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/discussions/476), and described in a [security advisory](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/security/advisories/GHSA-jhrw-p48f-3hxx).
