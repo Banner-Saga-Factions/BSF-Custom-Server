@@ -41,7 +41,9 @@ if (!DISCORD_CLIENT_SECRET) {
     console.warn("[DISCORD] DISCORD_CLIENT_SECRET is not set — OAuth login will fail");
 }
 if (process.env.NODE_ENV === "production" && !process.env.DISCORD_REDIRECT_URI) {
-    console.warn("[DISCORD] DISCORD_REDIRECT_URI is not set — the game will be sent a localhost sign-in page");
+    console.warn(
+        "[DISCORD] DISCORD_REDIRECT_URI is not set — the game and the account delete page will send players to localhost"
+    );
 }
 
 // The address the game opens in the browser: this server's own address, which the redirect
@@ -72,7 +74,8 @@ setInterval(() => {
 // the same kind of per-address cap as Steam sign-in (#56, auth.ts -> loginLimiter). Each is its
 // own rateLimit() instance, so it keeps its own count: none of them uses up anyone's Steam
 // sign-ins. Skipped under NODE_ENV=test for the same reason as loginLimiter.
-const discordStartLimiter = rateLimit({
+// The account delete page's Discord button (#412) shares this one.
+export const discordStartLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 10,
     standardHeaders: true,
@@ -330,7 +333,7 @@ DiscordLoginRouter.get("/oauth-callback", async (req, res) => {
         const tokens = await getDiscordOauthToken(grantCode);
         discord_user = await getDiscordUser(tokens.access_token);
     } catch (e) {
-        console.error("[DISCORD] OAuth callback error:", e);
+        console.error("[DISCORD] OAuth callback error:", loggable(purpose, e));
         sendPage(res, 502, "Not signed in", `<p>We could not reach Discord.</p>${tryAgain}`);
         return;
     }
@@ -340,6 +343,13 @@ DiscordLoginRouter.get("/oauth-callback", async (req, res) => {
     }
     await finishDiscordStep(purpose.code, discord_user, res);
 });
+
+// Deleting an account logs only the kind of error (#412): the text of an unreadable reply's error
+// can quote the reply, which holds the player's Discord id.
+const loggable = (purpose: Purpose, e: unknown): unknown => {
+    if (purpose.kind === "game") return e;
+    return e instanceof Error ? e.name : "unknown error";
+};
 
 // What a failure page tells the player to do next, by where they started.
 const tryAgainFor = (purpose: Purpose): string =>

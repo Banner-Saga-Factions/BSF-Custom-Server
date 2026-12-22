@@ -32,9 +32,8 @@ start-up lines only from a replaced container; `docs/privacy-data-map.md`. #377.
 The server can now erase a player's account: their account, units, unlocks, ranking and player
 number are deleted, and in old matches their number and names (their own and their units') are
 removed while the scores and the opponent's side stay. It all happens as one step, so a failure
-part-way leaves nothing half-deleted. It refuses while the player is signed in. Nothing uses it
-yet: the page where players delete their own account comes next. A restored backup brings deleted
-accounts back, so the restore steps now say to tell players.
+part-way leaves nothing half-deleted. It refuses while the player is signed in. A restored
+backup brings deleted accounts back, so the restore steps now say to tell players.
 
 *Technical:* `src/db/accountErasure.ts` (`eraseAccount`), `src/db/transaction.ts`
 (`runTransaction`), `inTransaction` in `src/db/connection.ts`, `src/services/accountErasure.ts`
@@ -48,8 +47,7 @@ by signing in with Steam or Discord in the browser, see which account will be de
 and confirm. Steam sign-in only reaches a Steam account and Discord sign-in only a Discord one.
 Signing in there creates nothing, and nothing that identifies the player is written to the log. The
 page refuses while the player is in the game. Players it cannot serve (made-up numbers, and a few
-Discord accounts from before August 2015) are pointed to GitHub or the community Discord. The
-privacy policy now says all of this.
+Discord accounts from before August 2015) are pointed to GitHub or the community Discord.
 
 *Technical:* `src/services/accountDelete.ts` (routes under `/account/delete`, outside the session
 gate), `src/services/auth/steamOpenId.ts` (Steam OpenID 2.0 with `check_authentication` posted to

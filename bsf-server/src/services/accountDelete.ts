@@ -3,9 +3,9 @@ import express, { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncRouter } from "../http/asyncRouter";
 import { escapeHtml, readCookie, sendPage } from "./webPage";
-import { PAGE_ORIGIN, startDiscordForDelete } from "./auth/discord";
+import { discordStartLimiter, PAGE_ORIGIN, startDiscordForDelete } from "./auth/discord";
 import { checkSteamOpenIdReply, steamSignInUrl } from "./auth/steamOpenId";
-import { findAccountToDelete } from "../db/accountLookup";
+import { AccountToDelete, findAccountToDelete } from "../db/accountLookup";
 import { eraseAccountUnlessSignedIn } from "./accountErasure";
 import type { AccountProvider } from "./auth/accountId";
 
@@ -54,18 +54,12 @@ setInterval(() => {
     for (const [pass, { expiry }] of passes) if (now > expiry) passes.delete(pass);
 }, 60 * 1000).unref();
 
-// Read by the tests.
-export const waitingCounts = (): { steam: number; passes: number } => ({
-    steam: steamStates.size,
-    passes: passes.size,
-});
-export function clearAccountDeleteForTest(): void {
-    steamStates.clear();
-    passes.clear();
-}
+// Used only by the tests, to empty, count and fill them.
+export const waitingForTest = { steamStates, passes };
 
-// Each step gets its own per-address cap, like the Discord pages (#301). Skipped under
-// NODE_ENV=test, as theirs are.
+// Per-address caps, like the Discord pages' (#301). Skipped under NODE_ENV=test, as theirs are.
+// Starting a Discord sign-in uses the game's own cap instead (discordStartLimiter), because both
+// fill the same list of waiting sign-ins: two caps would let one address fill it twice as fast.
 const limiter = (max: number) =>
     rateLimit({
         windowMs: 60 * 1000,
@@ -76,7 +70,7 @@ const limiter = (max: number) =>
         skip: () => process.env.NODE_ENV === "test",
     });
 const pageLimiter = limiter(30);
-const startLimiter = limiter(10);
+const steamStartLimiter = limiter(10);
 const returnLimiter = limiter(10);
 const confirmLimiter = limiter(10);
 
@@ -121,7 +115,7 @@ AccountDeleteRouter.get("/", pageLimiter, (_req, res) => {
             `<p>To prove the game account is yours, sign in with the same Steam or Discord account you play ` +
             `with. Steam's page will ask you to sign in to <strong>${escapeHtml(SITE_NAME)}</strong>, and ` +
             `Discord's will ask you to authorize our Discord app: both mean this ` +
-            `server, which learns only which account you used. You will see which game account will be ` +
+            `server. You will see which game account will be ` +
             `deleted before anything happens.</p>` +
             `<p><strong>Close the game first.</strong> An account cannot be deleted while it is signed in. ` +
             `If the game crashed, the server lets go of it after about 35 minutes.</p>` +
@@ -145,6 +139,9 @@ function formTokenOk(req: Request): boolean {
 const notOpenedUsually = (res: Response): void =>
     sendPage(res, 400, "Please start again", `<p>This page was not opened the usual way.</p>${START_AGAIN}`);
 
+const wentWrong = (res: Response): void =>
+    sendPage(res, 500, "Something went wrong", `<p>Nothing was deleted. Try again later.</p>${START_AGAIN}`);
+
 const tooBusy = (res: Response): void =>
     sendPage(res, 429, "Too busy", `<p>Too many people are signing in at once. Try again in a minute.</p>`);
 
@@ -152,7 +149,7 @@ const tooBusy = (res: Response): void =>
 
 const steamReturnTo = (state: string): string => `${PAGE_ORIGIN}${STEAM_RETURN_PATH}?state=${state}`;
 
-AccountDeleteRouter.post("/steam", startLimiter, express.urlencoded({ extended: false }), (req, res) => {
+AccountDeleteRouter.post("/steam", steamStartLimiter, express.urlencoded({ extended: false }), (req, res) => {
     if (!formTokenOk(req)) return notOpenedUsually(res);
     if (steamStates.size >= MAX_WAITING) return tooBusy(res);
     const state = newToken();
@@ -161,7 +158,7 @@ AccountDeleteRouter.post("/steam", startLimiter, express.urlencoded({ extended: 
     res.redirect(303, steamSignInUrl(steamReturnTo(state), PAGE_ORIGIN));
 });
 
-AccountDeleteRouter.post("/discord", startLimiter, express.urlencoded({ extended: false }), (req, res) => {
+AccountDeleteRouter.post("/discord", discordStartLimiter, express.urlencoded({ extended: false }), (req, res) => {
     if (!formTokenOk(req)) return notOpenedUsually(res);
     if (!startDiscordForDelete(res, (discordId, res) => showConfirm("discord", discordId, res))) tooBusy(res);
 });
@@ -197,7 +194,14 @@ AccountDeleteRouter.get("/steam-return", returnLimiter, async (req, res) => {
 // ── Step 3: which account, and are you sure ──────────────────────────────────
 
 async function showConfirm(provider: AccountProvider, externalId: string, res: Response): Promise<void> {
-    const found = await findAccountToDelete(provider, externalId);
+    let found: AccountToDelete;
+    try {
+        found = await findAccountToDelete(provider, externalId);
+    } catch {
+        // Caught here so the error's text never reaches the log, as with the erase below.
+        console.error("[ACCOUNT] Account lookup for deleting failed");
+        return wentWrong(res);
+    }
     if (found.kind === "none") {
         sendPage(
             res,
@@ -279,15 +283,16 @@ AccountDeleteRouter.post("/confirm", confirmLimiter, express.urlencoded({ extend
         // day quote stored data (Wave 3 review, 2026-12-19).
         passes.delete(sent);
         console.error("[ACCOUNT] Account erase failed");
-        sendPage(res, 500, "Something went wrong", `<p>Nothing was deleted. Try again later.</p>${START_AGAIN}`);
-        return;
+        return wentWrong(res);
     }
 
     if (!result.erased && result.reason === "signed-in") {
         // The pass stays good until it expires, so the player can close the game and press again.
+        // After a crash the wait outlasts the pass, so that player signs in here again.
         const note =
             `<p><strong>This account is signed in to the game.</strong> Close the game, then press Delete again. ` +
-            `If the game crashed, the server lets go of it after about 35 minutes.</p>`;
+            `If the game crashed, the server lets go of it after about 35 minutes: ` +
+            `<a href="/account/delete">start again</a> then.</p>`;
         confirmPage(res, 409, sent, pass.label, pass.provider, note);
         return;
     }

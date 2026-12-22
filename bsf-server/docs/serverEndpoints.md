@@ -857,9 +857,11 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
 Where a player deletes their own account (#412). The player proves the account is theirs by signing in
 with Steam or Discord in the browser, not with a game session, so these sit outside `/services`. A Steam
 proof only reaches a Steam account and a Discord proof only a Discord account. Nothing here creates a
-row, and nothing logs a Steam or Discord id. Every page is a plain HTML page from `sendPage`
-(`src/services/webPage.ts`). Each step has its own cap per address (page 30 a minute, the rest 10),
-skipped under `NODE_ENV=test`.
+row, and nothing logs a Steam or Discord id. The answers are plain HTML pages from `sendPage`
+(`src/services/webPage.ts`), except past a cap, which answers `429` with a short JSON message. The caps
+are per address: 30 a minute for the page, 10 each for the Steam start, the Steam return and Delete.
+The Discord start shares the game's cap (`discordStartLimiter`), and the Discord return has none. All
+are skipped under `NODE_ENV=test`.
 
 Cookies are `HttpOnly; Secure; SameSite=Lax; Path=/account/delete` (`Lax`, because `Strict` would be
 dropped on the way back from Steam). There is no browser session: proving an account gives a one-time
@@ -903,8 +905,9 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
 
   The lookup reads the player's stored number. **404** no account for that id. **409** the id is filed
   under the other route (an early Discord id, before August 2015, filed under Steam): sent to GitHub
-  or the Discord. **200** "Delete this account?" with the account's name (or its player number when
-  it has no account row), a tick box and a **Delete my account** button; sets `bsf_delete_pass`.
+  or the Discord. **429** 10,000 passes are waiting. **500** the lookup failed (the log says only that
+  it failed). **200** the account's name (or its player number when it has no account row), a tick box
+  and the Delete button; sets `bsf_delete_pass`.
 
   ### Delete
 
@@ -914,7 +917,7 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
   the confirm page again when the box is not ticked; `409` with the confirm page again while the
   player is signed in to the game (the pass stays good, so they can close the game and press again);
   `500` when the erase failed and undid itself (the log says only that it failed); `404` nothing left
-  to delete; `200` "Account deleted".
+  to delete; `200` deleted.
 
 ---
 

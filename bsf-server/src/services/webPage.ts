@@ -12,8 +12,8 @@ export function readCookie(req: Request, name: string): string {
     );
 }
 
-// The plain web pages this server shows in a browser: the Discord sign-in steps (#251) and the
-// privacy policy (#377). Moved here from auth/discord.ts so both can use them.
+// The plain web pages this server shows in a browser: the Discord sign-in steps (#251), the
+// privacy policy (#377) and the account delete page (#412).
 
 export const escapeHtml = (text: string): string =>
     text.replace(

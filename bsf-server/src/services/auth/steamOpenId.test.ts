@@ -30,7 +30,10 @@ function stubSteam(answer: string, status = 200) {
     return fetchStub;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+});
 
 describe("steamSignInUrl", () => {
     it("asks Steam to pick the account and send the browser back to our address", () => {
@@ -117,5 +120,23 @@ describe("checkSteamOpenIdReply", () => {
         expect(await checkSteamOpenIdReply(reply(), RETURN_TO)).toEqual({ kind: "unreachable" });
         stubSteam("", 503);
         expect(await checkSteamOpenIdReply(reply(), RETURN_TO)).toEqual({ kind: "unreachable" });
+    });
+
+    it("gives up on Steam after 5 seconds", async () => {
+        vi.useFakeTimers();
+        // Like the real fetch: never answers, and fails when its signal is cancelled.
+        const fetchStub = vi.fn(
+            (_url: string, init: { signal: AbortSignal }) =>
+                new Promise((_resolve, reject) =>
+                    init.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+                )
+        );
+        vi.stubGlobal("fetch", fetchStub);
+        const answer = checkSteamOpenIdReply(reply(), RETURN_TO);
+        await vi.advanceTimersByTimeAsync(4_999);
+        expect(fetchStub.mock.calls[0][1].signal.aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(fetchStub.mock.calls[0][1].signal.aborted).toBe(true);
+        expect(await answer).toEqual({ kind: "unreachable" });
     });
 });

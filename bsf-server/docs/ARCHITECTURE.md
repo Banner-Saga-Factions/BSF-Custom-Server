@@ -46,13 +46,15 @@ Every `/services/*` route is one of three transport patterns. "Long-poll target"
 | `/login/discord/` | GET | — | HTML page | — | Shows the code and asks the player to confirm it; 10 a minute per address (#301). |
 | `/login/discord/start` | POST | — | `303` to Discord | — | Continue on that page; needs the cookie the page set. |
 | `/login/discord/oauth-callback` | GET | — | HTML page | — | Back from Discord; marks the hand-off finished. The game then signs in through `auth/login` with the key as its password. |
+| `/privacy` | GET | — | HTML page | — | The privacy policy (#377). |
+| `/account/delete/*` | GET, POST | — | HTML pages | — | Where a player deletes their own account (#412). See [serverEndpoints.md → Account delete page](serverEndpoints.md#account-delete-page). |
 | `/health` | GET | — | `{status:"ok"}` JSON | — | Liveness probe. No auth, no session. |
 | `/debug/party-limit` | POST | `{limit}` JSON | empty | — | **Dev only — gated by `NODE_ENV !== "production"`.** Caps every party served to the client. |
 | `/debug/match-delay` | POST | `{ms}` JSON | empty | — | **Dev only — gated by `NODE_ENV !== "production"`.** Holds new match searches out of matchmaking until they are `ms` old, capped at 60000. |
 | `/debug/fast-timer` | POST | `{enabled}` JSON | empty | — | **Dev only — gated by `NODE_ENV !== "production"`.** Shortens every turn to 15s. Leaves a "no clock" battle alone. |
 | `/debug/renown` | POST | `{session_key\|account_id, amount}` JSON | `{…}` JSON (`400`/`404` on error) | — | **Dev only — gated by `NODE_ENV !== "production"`.** Adds or subtracts renown for a signed-in player. |
 
-A single middleware in `src/app.ts` extracts the session key from the **last URL path segment** and validates it against the in-memory `sessions` map before any `/services/*` handler runs. The Discord, `/health`, and `/debug/*` routes bypass this middleware entirely. Once a request is through the gate, `req.session` is attached for every route, and `req.battle` / `req.opponent` as well for the `/battle/*` routes, before the handler runs. The order of checks inside the gate, and which refusal each one produces, is in [`error-handling.md`](./error-handling.md).
+A single middleware in `src/app.ts` extracts the session key from the **last URL path segment** and validates it against the in-memory `sessions` map before any `/services/*` handler runs. The Discord, `/privacy`, `/account/delete`, `/health`, and `/debug/*` routes bypass this middleware entirely. Once a request is through the gate, `req.session` is attached for every route, and `req.battle` / `req.opponent` as well for the `/battle/*` routes, before the handler runs. The order of checks inside the gate, and which refusal each one produces, is in [`error-handling.md`](./error-handling.md).
 
 The original Stoic stack (Java / MySQL / RabbitMQ) is documented in [HISTORY.md](HISTORY.md).
 

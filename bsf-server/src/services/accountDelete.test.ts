@@ -13,14 +13,15 @@ import { accountNumberFor } from "../db/accountNumbers";
 import { eraseAccountUnlessSignedIn } from "./accountErasure";
 import { PAGE_ORIGIN } from "./auth/discord";
 import { STEAM_OPENID_URL } from "./auth/steamOpenId";
-import { clearAccountDeleteForTest, waitingCounts } from "./accountDelete";
+import { waitingForTest } from "./accountDelete";
 
 const STEAM_ID = "76561198000000012";
 const DISCORD_ID = "1100000000000000000";
 const ERASED = { erased: true, accountRow: true, unlocks: 1, ranking: 2, battles: 3 } as const;
 
 beforeEach(() => {
-    clearAccountDeleteForTest();
+    waitingForTest.steamStates.clear();
+    waitingForTest.passes.clear();
     vi.mocked(findAccountToDelete).mockReset().mockResolvedValue({ kind: "found", accountId: 12, username: "Alice" });
     vi.mocked(eraseAccountUnlessSignedIn).mockReset().mockReturnValue(ERASED);
     vi.mocked(accountNumberFor).mockClear();
@@ -29,6 +30,7 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.useRealTimers();
 });
 
@@ -172,7 +174,7 @@ describe("Starting a sign-in", () => {
                 .send({ form: "def" });
             expect(mismatched.status).toBe(400);
         }
-        expect(waitingCounts().steam).toBe(0);
+        expect(waitingForTest.steamStates.size).toBe(0);
     });
 
     it("sends the browser to Discord with the game's return address and the state cookie on /login/discord", async () => {
@@ -188,6 +190,47 @@ describe("Starting a sign-in", () => {
             /\/login\/discord\/oauth-callback$/
         );
         expect(setCookieLine(res, "bsf_oauth_state")).toMatch(/Secure; SameSite=Lax; Path=\/login\/discord;/);
+    });
+
+    it("answers 'too busy' once 10,000 Steam sign-ins are waiting, and stores nothing more", async () => {
+        const later = Date.now() + 60_000;
+        for (let i = 0; i < 10_000; i++) waitingForTest.steamStates.set(`filler${i}`, later);
+        const form = await openPage();
+        const res = await request(app)
+            .post("/account/delete/steam")
+            .type("form")
+            .set("Cookie", `bsf_delete_form=${form}`)
+            .send({ form });
+        expect(res.status).toBe(429);
+        expect(waitingForTest.steamStates.size).toBe(10_000);
+    });
+
+    it("answers 'too busy' once 10,000 Discord sign-ins are waiting, the game's included", async () => {
+        // A fresh copy of the server, so the full list does not reach the tests after this one.
+        vi.resetModules();
+        const { default: freshApp } = await import("../app");
+        const fresh = await import("./auth/discord");
+        for (let i = 0; i < 10_000; i++) fresh.getDiscordOAuthURL();
+        const page = await request(freshApp).get("/account/delete");
+        const form = cookieValue(page, "bsf_delete_form");
+        const res = await request(freshApp)
+            .post("/account/delete/discord")
+            .type("form")
+            .set("Cookie", `bsf_delete_form=${form}`)
+            .send({ form });
+        expect(res.status).toBe(429);
+        expect(fresh.pendingStateCount()).toBe(10_000);
+    });
+
+    it("counts a Discord start against the game's own per-address cap", async () => {
+        // The caps are off under NODE_ENV=test. A fresh copy of the server starts them at zero.
+        vi.resetModules();
+        const { default: freshApp } = await import("../app");
+        vi.stubEnv("NODE_ENV", "development");
+        const start = () => request(freshApp).post("/account/delete/discord").type("form").send({ form: "x" });
+        for (let i = 0; i < 10; i++) expect((await start()).status).toBe(400);
+        expect((await start()).status).toBe(429);
+        expect((await request(freshApp).get("/login/discord/")).status).toBe(429);
     });
 });
 
@@ -208,6 +251,47 @@ describe("Coming back from Steam", () => {
         const state = await startSteam();
         stubSteam("is_valid:true");
         expect((await steamReturn(state)).text).toContain("player number 40");
+    });
+
+    it("shows a name holding HTML as plain text", async () => {
+        const username = `<img src=x onerror="alert(1)">`;
+        vi.mocked(findAccountToDelete).mockResolvedValue({ kind: "found", accountId: 12, username });
+        const state = await startSteam();
+        stubSteam("is_valid:true");
+        const res = await steamReturn(state);
+        expect(res.text).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+        expect(res.text).not.toContain("<img");
+    });
+
+    it("says so when Steam cannot be reached, and looks nothing up", async () => {
+        const state = await startSteam();
+        vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+        const res = await steamReturn(state);
+        expect(res.status).toBe(502);
+        expect(res.text).toContain("We could not reach Steam. Nothing was deleted.");
+        expect(findAccountToDelete).not.toHaveBeenCalled();
+    });
+
+    it("answers 'too busy' once 10,000 passes are waiting, and gives no pass", async () => {
+        const filler = { provider: "steam", externalId: "1", label: "x", expiry: Date.now() + 60_000 } as const;
+        for (let i = 0; i < 10_000; i++) waitingForTest.passes.set(`filler${i}`, filler);
+        const state = await startSteam();
+        stubSteam("is_valid:true");
+        const res = await steamReturn(state);
+        expect(res.status).toBe(429);
+        expect(cookieValue(res, "bsf_delete_pass")).toBe("");
+        expect(waitingForTest.passes.size).toBe(10_000);
+    });
+
+    it("on a failed lookup, says nothing was deleted and logs only that it failed", async () => {
+        vi.mocked(findAccountToDelete).mockRejectedValue(new Error(`boom ${STEAM_ID}`));
+        const logged = vi.spyOn(console, "error").mockClear();
+        const state = await startSteam();
+        stubSteam("is_valid:true");
+        const res = await steamReturn(state);
+        expect(res.status).toBe(500);
+        expect(res.text).toContain("Nothing was deleted.");
+        expect(logged.mock.calls).toEqual([["[ACCOUNT] Account lookup for deleting failed"]]);
     });
 
     it("refuses a forged reply: Steam says it is not genuine", async () => {
@@ -337,6 +421,24 @@ describe("Coming back from Discord", () => {
         expect(res.text).not.toMatch(/back to the game/i);
     });
 
+    it("refuses an id that is not a Discord id, and looks nothing up", async () => {
+        const state = await startDiscord();
+        stubDiscord("0");
+        const res = await callback(state);
+        expect(res.status).toBe(400);
+        expect(res.text).toContain("This Discord account cannot be used here.");
+        expect(findAccountToDelete).not.toHaveBeenCalled();
+    });
+
+    it("logs only the kind of error when Discord's answer cannot be read", async () => {
+        const logged = vi.spyOn(console, "error").mockClear();
+        const state = await startDiscord();
+        const unreadable = new SyntaxError(`Unexpected token in {"id":"${DISCORD_ID}"`);
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 200, json: () => Promise.reject(unreadable) }));
+        expect((await callback(state)).status).toBe(502);
+        expect(logged.mock.calls).toEqual([["[DISCORD] OAuth callback error:", "SyntaxError"]]);
+    });
+
     it("refuses a replayed Discord return", async () => {
         const state = await startDiscord();
         stubDiscord(DISCORD_ID);
@@ -400,7 +502,7 @@ describe("POST /account/delete/confirm", () => {
         const res = await confirm(pass);
         expect(res.status).toBe(409);
         expect(res.text).toMatch(/close the game/i);
-        expect(res.text).toMatch(/35 minutes/);
+        expect(res.text).toMatch(/35 minutes: <a href="\/account\/delete">start again<\/a> then/);
         expect((await confirm(pass)).status).toBe(200);
     });
 
@@ -408,7 +510,7 @@ describe("POST /account/delete/confirm", () => {
         vi.mocked(eraseAccountUnlessSignedIn).mockImplementation(() => {
             throw new Error(`boom ${STEAM_ID} Alice`);
         });
-        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        const logged = vi.spyOn(console, "error").mockClear();
         const pass = await provenBySteam();
         const res = await confirm(pass);
         expect(res.status).toBe(500);
@@ -422,9 +524,8 @@ describe("POST /account/delete/confirm", () => {
 
 describe("The log", () => {
     it("never holds the Steam or Discord id across a whole delete", async () => {
-        const spies = (["log", "warn", "error", "debug"] as const).map((level) =>
-            vi.spyOn(console, level).mockImplementation(() => {})
-        );
+        // test/setup.ts already silences these; clear what the tests before this one wrote.
+        const spies = (["log", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level).mockClear());
         await confirm(await provenBySteam());
 
         const form = await openPage();
