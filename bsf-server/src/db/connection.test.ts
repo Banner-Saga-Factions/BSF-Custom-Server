@@ -13,6 +13,19 @@ afterAll(async () => {
     await queryUpdate("DELETE FROM accounts");
 });
 
+// What the clean does is tested in storedNameCleanup.integration.test.ts; this proves it is run.
+describe("start-up", () => {
+    it("runs the stored-name clean", async () => {
+        const log = vi.mocked(console.log);
+        log.mockClear();
+        vi.resetModules();
+
+        await import("./connection");
+
+        expect(log.mock.calls.flat()).toContain("[DB] start-up name clean: 0 stored player name(s) changed");
+    });
+});
+
 describe("query()", () => {
     it("returns an array of typed rows for SELECT", async () => {
         await query(

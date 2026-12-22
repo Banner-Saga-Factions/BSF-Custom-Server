@@ -2,6 +2,7 @@ import { ServerClasses } from "../const";
 // Type only, so nothing is loaded: auth.ts imports this file.
 import type { Session } from "./auth/auth";
 import { serverChatLine } from "./playerNumbers";
+import { stripMarkup } from "../util/playerText";
 
 // #269: the message of the day. The operator posts in a category of this project's GitHub
 // Discussions that only maintainers can start posts in, and the title of the newest post there is
@@ -37,19 +38,12 @@ export function messageCategory(): string {
     return (process.env.MOTD_DISCUSSION_CATEGORY?.trim() || DEFAULT_CATEGORY).toLowerCase();
 }
 
-// Made safe and short for the game. Chat treats text as formatting code and guards only the first
-// `<` and the first `>` in a line, so every one is removed. A numeric character code such as &#10;
-// becomes a space: the game's text engine would read it as a line break, or as the end of the text.
-// That step comes after the `<` and `>` are removed, so removing them cannot build a new code, and
-// the space keeps what is left on either side from joining into one. Line breaks and runs of spaces
-// become one space. A title longer than MAX_LENGTH is cut at a space where it can be, and ends in "…".
+// Made safe and short for the game. Chat treats text as formatting code, so the title goes through
+// the same plain-text rule as everything players write (stripMarkup, in src/util/playerText.ts),
+// which keeps the two from drifting apart. A title longer than MAX_LENGTH is then cut at a space
+// where it can be, and ends in "…".
 export function cleanText(text: string): string {
-    const flat = text
-        .replace(/[<>]/g, "")
-        .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
-        .replace(/&#x?[0-9a-f]+;/gi, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+    const flat = stripMarkup(text);
     if (flat.length <= MAX_LENGTH) return flat;
     const cut = flat.slice(0, MAX_LENGTH - 1);
     const lastSpace = cut.lastIndexOf(" ");

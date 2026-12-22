@@ -7,6 +7,7 @@ import { GameModes, ServerClasses } from "../../src/const";
 import { loginPlayer } from "../helpers";
 import { upsertAccount } from "../../src/db/account";
 import { accountNumberFor } from "../../src/db/accountNumbers";
+import { readyHandoffForTest } from "../../src/services/auth/discordHandoff";
 
 // vi.mock is hoisted to the top of the file by vitest before any imports run.
 // That means imported variables (like MOCK_ACCOUNT_ROW from helpers) don't exist yet.
@@ -217,7 +218,8 @@ describe("POST /services/auth/login/11 -- the display name (#382)", () => {
 
     it.each([
         ["spaces at the ends", "  Name  ", "Name"],
-        ["a nul inside", "Na\u0000me", "Name"],
+        // Like every control character, a nul becomes a space (the plain-text rule, 1.3.0).
+        ["a nul inside", "Na\u0000me", "Na me"],
         ["a nul before a space", "\u0000 Name", "Name"],
         ["40 characters", "a".repeat(40), "a".repeat(32)],
         // An emoji is two of the units JavaScript's length counts; counted that way, this cut would
@@ -229,6 +231,53 @@ describe("POST /services/auth/login/11 -- the display name (#382)", () => {
 
         expect(res.status).toBe(200);
         expect(savedName()).toBe(expected);
+    });
+
+    // Other players' games show names as formatted text, so a name keeps plain text only.
+    it.each([
+        ["markup, a line break and a numeric code", "<b>Na\nme</b>&#60;", "bNa me/b"],
+        // Stripped first (38 characters left), then cut to 32.
+        ["40 characters with markup in them", "<b>" + "a".repeat(37), "b" + "a".repeat(31)],
+    ])("keeps plain text only from a name with %s", async (_label, display_name, expected) => {
+        const res = await signIn(display_name);
+
+        expect(res.status).toBe(200);
+        expect(savedName()).toBe(expected);
+    });
+
+    it.each(["[Server]", "[ server ]x"])(
+        "gives a player who calls themselves %s the default name instead",
+        async (display_name) => {
+            // Not 123456, which data/accounts.json gives a default name of its own.
+            const res = await request(app).post("/services/auth/login/11").send({ steam_id: "654321", display_name });
+
+            expect(res.status).toBe(200);
+            const session = sessionHandler.getSession("session_key", res.body.session_key)!;
+            expect(savedName()).toBe(`Player ${session.account_id}`);
+        }
+    );
+
+    // The old default, player_<Steam number>, showed every player the Steam number.
+    it("names a player who sends no name after their player number, not their Steam number", async () => {
+        const res = await request(app).post("/services/auth/login/11").send({ steam_id: "76561197960265999" });
+
+        expect(res.status).toBe(200);
+        const session = sessionHandler.getSession("session_key", res.body.session_key)!;
+        expect(savedName()).toBe(`Player ${session.account_id}`);
+    });
+
+    it.each([
+        ["<b>Disc</b>", "bDisc/b"],
+        ["[server]", undefined],
+    ])("puts a Discord name (%s) through the same rule", async (username, expected) => {
+        const key = readyHandoffForTest("1122976027140956221", username);
+        const res = await request(app)
+            .post("/services/auth/login/11")
+            .send({ password: `discord:${key}` });
+
+        expect(res.status).toBe(200);
+        const session = sessionHandler.getSession("session_key", res.body.session_key)!;
+        expect(savedName()).toBe(expected ?? `Player ${session.account_id}`);
     });
 });
 

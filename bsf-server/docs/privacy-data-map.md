@@ -11,14 +11,14 @@ The evidence behind every statement in the privacy policy (`data/privacy-policy.
 | Policy says | Where it is true |
 |---|---|
 | A Steam or Discord number | `accounts.user_id` holds the exact id text (`002_tutorial_default_flip.sql` rebuilt the table with it as text); `account_numbers.external_id` and `provider` (`006_account_numbers.sql`) |
-| The name, refreshed at every sign-in | `accounts.username`, overwritten on every sign-in by `upsertAccount` (`src/db/account.ts`, `ON CONFLICT ... username = excluded.username`). Steam: the name the game sends, cut to 32 characters (`displayNameFrom`, `src/services/auth/auth.ts`). Discord: the `username` Discord returns (`finishDiscordStep`, `src/services/auth/discord.ts`) |
+| The name, refreshed at every sign-in | `accounts.username`, overwritten on every sign-in by `upsertAccount` (`src/db/account.ts`, `ON CONFLICT ... username = excluded.username`). Steam: the name the game sends. Discord: the `username` Discord returns (`finishDiscordStep`, `src/services/auth/discord.ts`). Both are kept to plain text and cut to 32 characters (`cleanDisplayName`, `src/util/playerText.ts`), and a player with no usable name is "Player" and their player number; stored names went through the same rule at start-up (`src/db/storedNameCleanup.ts`) |
 | An in-game player number | `account_numbers.account_id` (`006_account_numbers.sql`); handed out by `accountNumberFor` (`src/db/accountNumbers.ts`) |
 | Units and their names, party, renown, unlocks, tutorial | `accounts.roster_json`, `party_ids_json`, `renown`, `roster_rows`, `completed_tutorial`; table `unlocks` (`004_unlocks.sql`) |
 | When you play | `accounts.created_at`, `updated_at`, `login_count`, `daily_login_streak`, `last_sign_in_at` (`005_activity_totals.sql`) |
 | Matches and ranking | table `battle` (`001_ranking_and_battle.sql`): times, scene, turns, renown, kills, ratings, `winner_account_id`, `loser_account_id`, `battle_victor_team`, and `parties_json`, which holds each side's units with their names and the player's `user` and `team`. Table `ranking`: wins, losses, rating, streaks, friend battles |
 | Hourly counts that say nothing about who | table `activity_hourly` (`005_activity_totals.sql`): counts only, no ids |
 | No email, password, Discord messages or servers | Discord is asked for the `identify` scope only (`getDiscordOAuthURL`, `discord.ts`), which carries no email. No table has an email or password column. The game's password field carries only a one-time Discord hand-off key (`discordKeyFrom`, `auth.ts`), which is never stored |
-| Chat is passed on, not stored | `src/services/chat.ts` pushes each line to the sessions that should see it and writes nothing to the database or the log |
+| Chat is passed on, not stored | `src/services/chat.ts` pushes each line to the sessions that should see it and writes nothing to the database. A line it drops is logged by player number and reason, never the line |
 
 ## Who can see it
 
@@ -28,7 +28,7 @@ The evidence behind every statement in the privacy policy (`data/privacy-policy.
 | Everyone signed in is on every friends screen, no opt-out | `src/services/friends.ts`: "everyone signed in right now, except you", with no stored list and no setting; each row carries the player's location (`announceLocation`), which the game shows (`GuiFriendListEntry`, read in the decompile, not seen on screen) |
 | Anyone running the game can be another player | A made-up number of 1 to 2^31 − 1 signs in with no proof (`steamRouteIdKind` in `src/services/auth/accountId.ts`; `steamSignInRefusal` in `auth.ts`) |
 | The player number narrows a Steam account to about 16 | `accountIdFromSteamId` (`accountId.ts`) subtracts a fixed base from the Steam number as a plain JavaScript number, which steps by 16 at that size. The number is sent to every player in a battle and on the friends screen. Discord numbers keep only the low 30 bits (`accountIdFromSnowflake`), so they cannot be turned back |
-| (Not on the page yet: chat names the sender by player number) | `chat.ts` sends `session.account_id` since #377. Before it sent `session.user_id`, which for a Steam player is the Steam number (`addSession` in `auth.ts`) |
+| (Not on the page yet: chat names the sender by player number) | `chat.ts` sends `session.account_id` since 1.3.0. Before it sent `session.user_id`, which for a Steam player is the Steam number (`addSession` in `auth.ts`) |
 
 ## Outside services
 

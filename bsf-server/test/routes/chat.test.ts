@@ -63,22 +63,6 @@ describe("POST /services/chat/global/:session_key", () => {
     });
 });
 
-describe("Who a chat line says it is from (#377)", () => {
-    it("names a Steam player by their in-game number, never their Steam number", async () => {
-        const steamId = "76561198000000123";
-        const a = await loginPlayer(steamId);
-        const sessionA = sessionHandler.getSession("session_key", a.session_key)!;
-        sessionA.data = [];
-
-        await request(app).post(`/services/chat/global/${a.session_key}`).set("Content-Type", "text/plain").send("hi");
-
-        // The number sign-in gave the game, which is what it compares against.
-        expect(sessionA.data[0]).toMatchObject({ user: a.user_id });
-        expect(a.user_id).toBe(sessionA.account_id);
-        expect(String(sessionA.data[0].user)).not.toBe(String(Number(steamId)));
-    });
-});
-
 describe("POST /services/chat/:room/:session_key (battle room)", () => {
     it("delivers the message only to battle participants", async () => {
         const a = await loginPlayer("603");
@@ -127,5 +111,115 @@ describe("POST /services/chat/:room/:session_key (battle room)", () => {
 
         expect(res.status).toBe(200);
         expect(sessionB.data).toHaveLength(0);
+    });
+
+    // The game sends battle chat to the room named by the battle_id the server gave it. A line
+    // for any other room (a friend-lobby line, say) must not reach the battle opponent.
+    it("delivers nothing to the battle when a battle player writes to a room that is not their battle", async () => {
+        const a = await loginPlayer("608");
+        const b = await loginPlayer("609");
+        await request(app).post(`/services/vs/start/${a.session_key}`).send({ vs_type: "QUICK", match_handle: 1 });
+        await request(app).post(`/services/vs/start/${b.session_key}`).send({ vs_type: "QUICK", match_handle: 1 });
+        expect(battleHandler.getBattles().find((bt) => a.session_key in bt.parties)).toBeDefined();
+
+        const sessionA = sessionHandler.getSession("session_key", a.session_key)!;
+        const sessionB = sessionHandler.getSession("session_key", b.session_key)!;
+        sessionA.data = [];
+        sessionB.data = [];
+
+        const res = await request(app)
+            .post(`/services/chat/lobby-608/${a.session_key}`)
+            .set("Content-Type", "text/plain")
+            .send("not for the battle");
+
+        expect(res.status).toBe(200);
+        expect(sessionA.data).toHaveLength(0);
+        expect(sessionB.data).toHaveLength(0);
+    });
+});
+
+describe("POST /services/chat/global/:session_key -- what a line may carry", () => {
+    const sendText = (session_key: string, text: string) =>
+        request(app).post(`/services/chat/global/${session_key}`).set("Content-Type", "text/plain").send(text);
+
+    async function twoPlayers(idA: string, idB: string) {
+        const a = await loginPlayer(idA);
+        const b = await loginPlayer(idB);
+        const sessionA = sessionHandler.getSession("session_key", a.session_key)!;
+        const sessionB = sessionHandler.getSession("session_key", b.session_key)!;
+        sessionA.data = [];
+        sessionB.data = [];
+        return { a, b, sessionA, sessionB };
+    }
+
+    it("delivers nothing when the body is JSON rather than text", async () => {
+        const { a, sessionB } = await twoPlayers("620", "621");
+
+        const res = await request(app)
+            .post(`/services/chat/global/${a.session_key}`)
+            .set("Content-Type", "application/json")
+            .send({ text: "hi" });
+
+        expect(res.status).toBe(200);
+        expect(sessionB.data).toHaveLength(0);
+    });
+
+    it("delivers a line of 140 characters, the game's own limit", async () => {
+        const { a, sessionB } = await twoPlayers("622", "623");
+
+        await sendText(a.session_key, "x".repeat(140));
+
+        expect(sessionB.data).toHaveLength(1);
+        expect(sessionB.data[0].msg).toBe("x".repeat(140));
+    });
+
+    it("answers 200 but delivers nothing for a line of 141 characters", async () => {
+        const { a, sessionB } = await twoPlayers("624", "625");
+
+        const res = await sendText(a.session_key, "x".repeat(141));
+
+        expect(res.status).toBe(200);
+        expect(sessionB.data).toHaveLength(0);
+    });
+
+    it("keeps only plain text", async () => {
+        const { a, sessionB } = await twoPlayers("626", "627");
+
+        await sendText(a.session_key, "<b>hi</b>");
+
+        expect(sessionB.data).toHaveLength(1);
+        expect(sessionB.data[0].msg).toBe("bhi/b");
+    });
+
+    // The game reads each poll reply in one piece, so a line that looks like the server's own
+    // packaging must arrive as written and leave the reply readable.
+    it("delivers a line that looks like the old packaging placeholder unchanged, in a readable reply", async () => {
+        const { a, b, sessionB } = await twoPlayers("631", "632");
+
+        await sendText(a.session_key, "__RAWINT_01__");
+        const poll = await request(app).get(`/services/game/${b.session_key}`);
+
+        expect(poll.status).toBe(200);
+        expect(() => JSON.parse(poll.text)).not.toThrow();
+        expect(JSON.parse(poll.text)).toEqual([expect.objectContaining({ msg: "__RAWINT_01__" })]);
+        expect(sessionB.data).toHaveLength(0);
+    });
+
+    it("delivers nothing when a line was only markup", async () => {
+        const { a, sessionB } = await twoPlayers("628", "629");
+
+        await sendText(a.session_key, "<<>> &#60;");
+
+        expect(sessionB.data).toHaveLength(0);
+    });
+
+    it("names the sender by their player number, as the game expects", async () => {
+        // A Steam number, so the player number and the Steam number differ.
+        const { a, sessionA, sessionB } = await twoPlayers("76561197960265999", "630");
+        expect(sessionA.user_id).not.toBe(sessionA.account_id);
+
+        await sendText(a.session_key, "hello");
+
+        expect(sessionB.data[0].user).toBe(sessionA.account_id);
     });
 });

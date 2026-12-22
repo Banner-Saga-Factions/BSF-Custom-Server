@@ -841,7 +841,9 @@ QueueRouter.post("/start/:session_key", async (req, res) => {
         return;
     }
 
-    session.match_handle = req.body.match_handle;
+    // The game sends a small counting integer here (VersusFindMatchState.as) and the server sends
+    // it back in other messages, so anything else is stored as 0.
+    session.match_handle = Number.isInteger(req.body.match_handle) ? req.body.match_handle : 0;
     const power = calculateLevel(session);
 
     // Per-unit power breakdown for diagnosing "why is my power N?" gaps.

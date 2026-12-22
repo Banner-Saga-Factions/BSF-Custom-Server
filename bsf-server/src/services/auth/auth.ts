@@ -40,6 +40,7 @@ import { sendMessageOfTheDay } from "../messageOfTheDay";
 // #251: signing in with a finished Discord hand-off. That file imports nothing from this one.
 import { claimHandoff } from "./discordHandoff";
 import type { Response } from "express";
+import { cleanDisplayName, defaultDisplayName } from "../../util/playerText";
 
 config();
 
@@ -79,9 +80,12 @@ export const getInitialData = (): any[] => {
     return initialData.concat(_firstJsonData);
 };
 
-// Fix #1/#4: return a safe fallback instead of crashing for unknown user_ids
-const getUser = (user_id: number): { username: string } => {
-    return _accountsData.find((acc) => acc.user_id === user_id) ?? { username: `player_${user_id}` };
+// A player's starting name before sign-in replaces it: the name data/accounts.json gives them, put
+// through the name rule, or else "Player <number>". Never made from the Steam number, which every
+// other player would then see (the old default was player_<Steam number>).
+const startingName = (user_id: number, account_id: number): string => {
+    const listed = _accountsData.find((acc) => acc.user_id === user_id)?.username;
+    return cleanDisplayName(listed) ?? defaultDisplayName(account_id);
 };
 
 // #39: hard cap on a session's pending-message buffer. Generous enough that an
@@ -124,7 +128,7 @@ export class Session extends EventEmitter {
 
     constructor(user_id: number, account_id: number) {
         super();
-        this.display_name = getUser(user_id).username;
+        this.display_name = startingName(user_id, account_id);
         this.user_id = user_id;
         // Set to the exact provider id string by addSession right after construction;
         // initialise empty rather than deriving from the possibly-imprecise number (#34).
@@ -379,16 +383,10 @@ async function steamSignInRefusal(
     return { status: 409, text: STEAM_UNCHECKED_TEXT };
 }
 
-// #382: the name the game sent, ready to use, or undefined to keep the default. Text only: a
-// name sent as anything else is ignored, never read with toString(), which a crafted object can
-// replace. Every nul is removed, the ends are trimmed, and it is cut to 32 characters, counted as
-// whole characters (Array.from), so an emoji is never cut in half.
-const MAX_DISPLAY_NAME_CHARS = 32;
-function displayNameFrom(value: unknown): string | undefined {
-    if (typeof value !== "string") return undefined;
-    const name = Array.from(value.replace(/\0/g, "").trim()).slice(0, MAX_DISPLAY_NAME_CHARS).join("").trim();
-    return name || undefined;
-}
+// #382: the name the game sent, ready to use, or undefined to keep the default. Text only, plain
+// text only, at most 32 whole characters, and never "[server]": the rule is cleanDisplayName in
+// src/util/playerText.ts, shared with the start-up clean of stored names.
+const displayNameFrom = cleanDisplayName;
 
 // The end of every sign-in, once the session exists: save the account, reply, then the extras.
 // `tag` starts the log line if the database fails.
@@ -463,7 +461,9 @@ async function discordSignIn(key: string, res: Response): Promise<void> {
     }
     // The full Snowflake is the session-dedup key and the key for every DB write.
     const session = sessionHandler.addSession(number.account_id, claim.discordId, number.account_id);
-    session.display_name = claim.username;
+    // The Discord name goes through the same rule as a Steam one; with none usable, the session
+    // keeps its starting name.
+    session.display_name = displayNameFrom(claim.username) ?? session.display_name;
     await finishSignIn(session, res, "[DISCORD]");
 }
 
