@@ -21,7 +21,7 @@ export const CHAT_MAX_CHARS = 140;
 export const ChatRouter = asyncRouter();
 
 ChatRouter.post("/:room/:session_key", express.text(), (req, res) => {
-    // Always 200, delivered or not: the game re-sends a refused line every second (Chat.as).
+    // 200 before any check below: the game re-sends a refused line every second (Chat.as).
     res.send();
     const session: Session = (req as any).session;
     const room = req.params.room;

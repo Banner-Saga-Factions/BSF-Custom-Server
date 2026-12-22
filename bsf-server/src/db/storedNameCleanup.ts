@@ -8,7 +8,8 @@
 //
 // A name the rule leaves empty, or that is reserved, becomes "Player <number>", as does the old
 // default name made from the Steam number (player_<digits>), which showed every player that
-// number. Only rows that change are written, so a second run does nothing. The log line gives the
+// number. (Sign-in does not refuse that old form, so a game that sends it gets it back until the
+// next start-up.) Only rows that change are written, so a second run does nothing. The log line gives the
 // count only, never a name.
 //
 // Takes the database itself, like seedAccountNumbers, because connection.ts calls it while it is

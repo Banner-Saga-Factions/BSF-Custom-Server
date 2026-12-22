@@ -42,6 +42,13 @@ describe("stripMarkup", () => {
         expect(stripMarkup("a\u200bb\u00adc\ufeffd")).toBe("abcd");
     });
 
+    // An emoji, or a rare invisible character, is stored as two halves. Kept apart by a "<", the
+    // halves must not join into one character once the "<" is gone.
+    it("cannot build an invisible character by removing a < between its two halves", () => {
+        expect(stripMarkup("a\udb40<\udc01b")).toBe("ab");
+        expect(stripMarkup("a\udb40\u200b\udc01b")).toBe("ab");
+    });
+
     it("leaves ordinary text alone, accents and emoji included", () => {
         expect(stripMarkup("Bolverk the Mender 😀 é")).toBe("Bolverk the Mender 😀 é");
     });
@@ -68,7 +75,7 @@ describe("cleanDisplayName", () => {
         expect(cleanDisplayName("a".repeat(30) + "&#60;")).toBe("a".repeat(30));
     });
 
-    it.each(["[server]", "[Server]", "[ server ]x", "[SERVER] admin", "[ser\u200bver]"])(
+    it.each(["[server]", "[Server]", "[ server ]x", "[SERVER] admin", "[ser\u200bver]", "[ser\udb40<\udc01ver]"])(
         "treats %s as no name, because the server itself uses that name",
         (name) => {
             expect(cleanDisplayName(name)).toBeUndefined();

@@ -3,8 +3,8 @@
 // The opponent's game reads every waiting message in one piece, so a value it cannot take must
 // never reach its list. Every relayed field the shipped game sends is a plain value (client
 // BattleTxn*Send.as, BattleActionData.as, BattleMoveVars.as, TileLocationVars.as), so anything
-// else is refused with 400, which the game treats as final (no re-send). A field that is missing
-// is allowed: the relay passes on only the fields it names, and what was missing stays missing.
+// else is refused with 400, which the game treats as final (no re-send). A missing field
+// other than `tiles` passes these checks, and stays missing in what is passed on.
 
 // Text, a finite number, true/false or null. (JSON can carry an infinite number, as 1e999.)
 export function isPlainValue(value: unknown): boolean {

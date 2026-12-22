@@ -29,7 +29,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   ---|---|---|
   `child_number` | `int` | In the 2013 server, a numbered sub-account that only an administrator's account could open (`LoginSvc.java` → `loginChild`). `Unused`
   `client_config` | `JSON` | Client metadata (e.g. O.S., language, screen resolution) `Unused`
-  `display_name` | `string` | User display name, set by the username launch argument. `Used` on the Steam route as the account's name when it is text: every nul character removed, trimmed, and cut to 32 characters. Sent as anything else, or empty after that, it is treated as if no name was sent, and the sign-in carries on (#382)
+  `display_name` | `string` | User display name, set by the username launch argument. `Used` on the Steam route as the account's name when it is text: kept to plain text and cut to 32 characters (`cleanDisplayName` in `src/util/playerText.ts`). Sent as anything else, empty after that, or starting with "[server]", it is treated as if no name was sent, and the sign-in carries on (#382); a player with no other name is shown as `Player` and their number
   `password` | `string` | Used for Virtual Bulletin Board (VBB) login on official servers. `Used` only when it starts `discord:` — then the rest is a Discord hand-off key and the sign-in is a Discord one, whatever `steam_id` says (#251; see *Discord sign-in* below). The stock game sends `kiosk` or nothing, which goes the Steam way
   `steam_auth_ticket` | `string` | The proof from Steam that the player owns `steam_id`. `Used` only on a server with `STEAM_WEB_API_KEY` set, and only for a number in the real Steam range: the server asks Steam, and answers `401` unless Steam confirms the proof for that same number (#326). When Steam could not be asked (unreachable, or it rejects the server's key) the answer is `409` with plain text instead (#391). `Unused` otherwise
   `steam_id` | `string` | Users Steam ID. Can be overridden with launch arg `--steam_id`. `Used` for user authentication in this implementation. Must be 1–20 digits, sent as text or as a whole number below 2^53, or it gets `400`; leading zeros are then dropped, and `0` or anything above the largest Steam number (76561202255233023) also gets `400` (#231, #326), as does a number a Discord player already holds, or a number from 2,147,483,648 up to the start of the Steam range (76561197960265728), which is too big to be a made-up number and is where early Discord ids sit (#375)
@@ -391,7 +391,7 @@ data = {player current location} e.g. loc_strand, loc_great_hall, loc_proving_gr
 
 Key|Value|Description
 ---|---|---|
-`match_handle`|`int`|The game's number for this search. It adds one for every search, the battle hands it back in each party, and the game ignores a battle that carries an older number (`VersusFindMatchState.as`)
+`match_handle`|`int`|The game's number for this search. It adds one for every search, the battle hands it back in each party, and the game ignores a battle that carries an older number (`VersusFindMatchState.as`). Anything but a whole number is stored as `0`
 `vs_type`|`string`|Indicates the game mode. One of [`QUICK`, `RANKED`, `TOURNEY`, `FRIEND`]
 `tourney_id`|`int`|Tournament id; `0` for quick play
 `party`|`array`|The ids of the units in the player's party. Not read: this server judges the search on the party saved on the account. The original server read it, and dropped a search with no units or with a unit the player did not own
@@ -509,7 +509,7 @@ Key|Value|Description
 
   Response
 
-  `200 OK`
+  `200 OK`; `400` when a relayed field is not a plain value ([`security.md`](./security.md#what-the-server-enforces-today) → *Input shapes*)
 
   Pushes `BattleDeployData` to the opponent's session.
 
@@ -533,7 +533,7 @@ Key|Value|Description
 
   Response
 
-  `200 OK`
+  `200 OK`; `400` when a relayed field is not a plain value ([`security.md`](./security.md#what-the-server-enforces-today) → *Input shapes*)
 
   Pushes `BattleSyncData` to the opponent.
 
@@ -574,7 +574,7 @@ Key|Value|Description
 
   Response
 
-  `200 OK`
+  `200 OK`; `400` when a relayed field is not a plain value ([`security.md`](./security.md#what-the-server-enforces-today) → *Input shapes*)
 
   Pushes `BattleMoveData` to the opponent.
 
@@ -602,7 +602,7 @@ Key|Value|Description
 
   Response
 
-  `200 OK`
+  `200 OK`; `400` when a relayed field is not a plain value ([`security.md`](./security.md#what-the-server-enforces-today) → *Input shapes*)
 
   Pushes `BattleActionData` to the opponent.
 
@@ -627,7 +627,7 @@ Key|Value|Description
 
   Response
 
-  `200 OK`
+  `200 OK`; `400` when a relayed field is not a plain value ([`security.md`](./security.md#what-the-server-enforces-today) → *Input shapes*)
 
   **Side effects:** the killed entity is removed from `battle.aliveUnits[killedparty]`. If `aliveUnits[killedparty]` is now empty, the battle ends: `battle.winner` is **server-derived** (the side still holding units, *not* the client's `killerparty` — #19) and `endgame()` runs (fire-and-forget) — it computes kills from `aliveUnits` deltas, each side's new Elo (`calculateNewElo`), and renown via `computeRenownAwards()` (additive WIN/KILLS/UNDERDOG/EXPERT/STREAK bonuses — **not** the flat `20 + kills × 3`, which is now only the `BSF_RENOWN_LEGACY_FORMULA` rollback), persists the ranking/`battle`/roster rows, then pushes `BattleFinishedData` + `RenownMessage` to **both** sessions. See [`battle-simulation.md`](./battle-simulation.md). Otherwise just `BattleKilledData` is pushed to the opponent.
 
@@ -729,12 +729,13 @@ The Flash client makes eight distinct calls into `/services/lobby/*` for squad c
 - **`uninvite` does NOT push to the kicked invitee.** Java pushes after the removal (`removeInvite()` then `sendRabbit()`), so by the time the fan-out runs the invitee is already gone from `lobby_invite` and only the owner sees the event. We match this verbatim — a quirk we chose to keep, not a bug.
 - **Readying up does not start the battle.** The lobby is only a waiting room; once both people are ready the game asks for the match separately, through the ordinary queue.
 
-**Four deliberate divergences from Java for safety** (don't "fix" these by porting the Java behavior; tests assert each one):
+**Five deliberate divergences from Java for safety** (don't "fix" these by porting the Java behavior; tests assert each one):
 
 - **`/join` returns `409`** when the lobby is gone and **`403`** when the caller was not invited. Java checked neither: it set the caller's stored lobby to whatever number arrived, and sent the join notice and the caller's party to that lobby's owner and guests. **Both numbers matter — they are not cosmetic:** `404` is the only refusal *in the 400s* that the game re-sends for ever with no attempt cap (it also re-sends on a network failure and on any `5xx`, which is why neither of those may answer a permanent "no" either), all 8 lobby routes opt into re-sending, and only a session-expiry or maintenance reply can abandon one — so answering `404` left any client that sent a join against a room that had already gone asking for the life of the process. The trigger is the owner leaving or their session being reaped, **not** a server restart (a restart clears the sessions too, so the gate in `app.ts` answers `401` before `LobbyRouter` is reached). Don't "fix" this back to Java's behaviour, and don't collapse either code to `404`. See [`client-contract.md`](./client-contract.md) → R23.
 - **`/invite` returns 403** when the body's `lobby_id` is not the caller's own `account_id`. Java accepted any `lobby_id` from the body, which lets a hostile client create a phantom lobby in someone else's namespace (the 1-invitee cap only fires once an invitee already exists, not at lobby creation).
 - **`/invite` returns 400** when the caller invites themselves. Without this refusal our lobby code would overwrite the owner's `members` entry with the invitee shape (`joined: false, ready: false`). (Java has no such entry; there, a self-invite filled the lobby's one guest place.)
 - **`/options` returns 403** when the caller has not **joined that lobby** — an invited player who has not accepted is refused too (#224). It also clears every member's ready mark. Java accepted `/options` from any session at all, which lets a hostile client rewrite `display_name`/`scene`/`timer`/`msg` in a room they have nothing to do with. Narrowed from owner-only in #213: both players' screens carry the map and turn-length buttons, so refusing the invited player threw their clicks away while their own screen applied them anyway. The game already handles the rest — an incoming `OPTIONS` message replaces its copy wholesale and clears its own ready toggle — so the last person to click decides and both screens follow. A turn length other than `0`, `30`, `45` or `60` is ignored here and in `/invite`, and the lobby keeps the one it has (a new lobby starts on `30`), because both players' games send it back when the match starts (#222).
+- **`/invite` names the lobby after its owner**, whatever `display_name` the request carries, and `/invite` and `/options` keep `msg` to plain text (`stripMarkup`), as `/options` does `display_name`.
 
 **Wire format:** the AS3 client sends every lobby request with `Content-Type: text/plain` (because `HttpRequest.as:67-69` stamps that on any String body, and every `LobbyTxn` passes a String — either `arg.toString()` or `JSON.stringify(options)`). `lobby.ts` therefore wires `LobbyRouter.use(express.text({ type: "text/plain" }))` and a small `readBody(req)` helper that `JSON.parse`s the raw string in handlers. Do NOT remove either piece — global `express.json()` will leave `req.body` undefined for these requests and every route will 400.
 

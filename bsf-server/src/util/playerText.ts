@@ -7,7 +7,8 @@
 
 // In this order:
 // 1. Remove every invisible format character first (Unicode category Cf, such as a zero-width
-//    space or a soft hyphen), so one cannot hide inside a numeric code or split a reserved name.
+//    space or a soft hyphen), so one cannot hide inside a numeric code. Remove every lone half of
+//    a two-part character too (category Cs), so step 2 cannot join two halves into a new one.
 // 2. Remove every `<` and `>`.
 // 3. Turn every control character into a space.
 // 4. Turn every numeric character code (`&#60;`, `&#x3c;`) into a space, with or without its
@@ -18,7 +19,7 @@
 // A named code such as `&lt;` stays: the game shows it as the character, not as markup.
 export function stripMarkup(text: string): string {
     return text
-        .replace(/\p{Cf}/gu, "")
+        .replace(/[\p{Cf}\p{Cs}]/gu, "")
         .replace(/[<>]/g, "")
         .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
         .replace(/&#x?[0-9a-f]+;?/gi, " ")
