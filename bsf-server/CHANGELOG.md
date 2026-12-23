@@ -15,6 +15,12 @@ Each player has one battle party, so switching between, say, a small party for r
 
 *Technical:* `GET /services/roster/parties`, `POST /services/roster/parties/save` and `/delete` in `src/services/roster.ts`; `partyProblem` there is now shared with `/party/arrange`, whose three bare `400`s gain an `{error}` body; `partyPower` split out of `calculateLevel` in `src/services/queue.ts`; new `src/db/savedParties.ts` and migration `007_saved_party.sql`. #395; the buttons are BSF-Client#91.
 
+### Losing to a stronger party now pays the underdog bonus
+
+The original game paid a small bonus to anyone who faced a stronger party and did not give up, win or lose: one renown for each point of power the other side had over theirs, at most four. Our server paid it only to the winner, so a player who fought to the end against a stronger party and lost earned up to four renown less than they should have. The loser is now paid it too. Giving up still earns no underdog bonus, friend battles still pay nothing, and what the winner earns is unchanged. Past battles are not paid again.
+
+*Technical:* `computeRenownAwards` in `src/services/battle/renownAwards.ts`; `endgame()` in `Battle.ts` already saved and sent the loser's total. Reference: `BattleMonitor.java:1170-1182`. The `BSF_RENOWN_LEGACY_FORMULA` rollback is unchanged. #456.
+
 ## [1.3.0] - 2026-12-22
 
 Live on the server since 2026-12-22. Announced to players in [Community Update #476](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/discussions/476), and described in a [security advisory](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/security/advisories/GHSA-jhrw-p48f-3hxx).

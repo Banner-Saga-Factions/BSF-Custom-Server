@@ -21,8 +21,8 @@ vi.mock("../../db/ranking", () => ({
     applyBattleRankingUpdate: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { Battle, endgame } from "./Battle";
-import { GameModes, ServerClasses } from "../../const";
+import { Battle, endgame, finalizeSurrender } from "./Battle";
+import { BattleRenownAwardTypes, GameModes, ServerClasses } from "../../const";
 import { Session } from "../auth/auth";
 import { addRenown, saveRoster } from "../../db/account";
 import { saveBattle } from "../../db/battles";
@@ -214,6 +214,64 @@ describe("endgame() sends each player their whole renown balance (#307)", () => 
         // No balance to send, so none is invented — and the other player is unaffected.
         expect(pushedClass(s2, ServerClasses.RENOWN_MESSAGE)).toBeUndefined();
         expect(pushedClass(s1, ServerClasses.RENOWN_MESSAGE).total).toBe(s1.accountData!.renown);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// #456 — a loser who fought to the end against a stronger party is paid the
+// underdog bonus. It must reach the saved balance, the battle row, the balance
+// message and the loser's own row on the result screen, and be paid once.
+// ---------------------------------------------------------------------------
+
+describe("endgame() pays a weaker loser the underdog bonus (#456)", () => {
+    const LOSER_START = 250;
+
+    // The winner's party is 3 stronger; both units are still standing.
+    function unevenBattle() {
+        const s1 = fakeSession(1, "key-a", ["a1"]);
+        const s2 = fakeSession(2, "key-b", ["b1"]);
+        s2.accountData!.renown = LOSER_START;
+        const battle = new Battle([s1, s2], GameModes.QUICK, [
+            { power: 9, elo: 0 },
+            { power: 6, elo: 0 },
+        ]);
+        return { s1, s2, battle };
+    }
+
+    function loserReward(s2: Session, battle: Battle) {
+        const finished = pushedClass(s2, ServerClasses.BATTLE_FINISHED_DATA);
+        return finished.rewards[battle.parties[s2.session_key].party_index];
+    }
+
+    it("saves it once and shows it on the loser's result screen", async () => {
+        const { s1, s2, battle } = unevenBattle();
+        battle.winner = s1.account_id;
+        battle.aliveUnits[String(s2.account_id)] = [];
+
+        await endgame({ session: s1, opponent: s2, battle });
+        await vi.waitFor(() => {
+            expect(pushedClass(s2, ServerClasses.BATTLE_FINISHED_DATA)).toBeDefined();
+        });
+
+        const loserWrites = vi.mocked(addRenown).mock.calls.filter(([id]) => id === s2.external_id_str);
+        expect(loserWrites).toEqual([[s2.external_id_str, 3]]);
+        expect(vi.mocked(saveBattle).mock.calls[0][0].loser_renown).toBe(3);
+        expect(s2.accountData!.renown).toBe(LOSER_START + 3);
+        expect(pushedClass(s2, ServerClasses.RENOWN_MESSAGE).total).toBe(LOSER_START + 3);
+        expect(loserReward(s2, battle).awards).toEqual({ [BattleRenownAwardTypes.UNDERDOG]: 3 });
+        expect(loserReward(s2, battle).total_renown).toBe(3);
+    });
+
+    it("pays nothing to a weaker player who gave up", async () => {
+        const { s1, s2, battle } = unevenBattle();
+
+        await finalizeSurrender({ session: s2, opponent: s1, battle });
+        await vi.waitFor(() => {
+            expect(pushedClass(s2, ServerClasses.BATTLE_FINISHED_DATA)).toBeDefined();
+        });
+
+        expect(loserReward(s2, battle).awards).toEqual({});
+        expect(s2.accountData!.renown).toBe(LOSER_START);
     });
 });
 
