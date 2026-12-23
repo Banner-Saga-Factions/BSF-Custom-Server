@@ -9,7 +9,7 @@ description: Review a BSF change before its pull request opens — a checker age
 
 | Tier | The change touches | Agents | The user reads |
 |---|---|---|---|
-| **2** | sign-in, battles, any address the game calls, the wire format, the shape of stored data, deployment, or how changes are checked (CI and the files it reads, the tier list, the commit script, which commands ask first) | checker (Opus) and refuter (Sonnet) | the diff of those files |
+| **2** | sign-in, battles, any address the game calls, the wire format, the shape of stored data, deployment, or how changes are checked (CI and the files it reads, the tier list, the commit script, which commands ask first, the files written for Antigravity alone) | checker (Opus) and refuter (Sonnet) | the diff of those files |
 | **1** | anything else | checker | the summary |
 | **0** | documents only | checker, with most of its effort on the prose | the summary |
 

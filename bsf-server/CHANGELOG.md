@@ -73,6 +73,21 @@ The original game paid a small bonus to anyone who faced a stronger party and di
 
 *Technical:* `computeRenownAwards` in `src/services/battle/renownAwards.ts`; `endgame()` in `Battle.ts` already saved and sent the loser's total. Reference: `BattleMonitor.java:1170-1182`. The `BSF_RENOWN_LEGACY_FORMULA` rollback is unchanged. #456.
 
+### A second coding tool can work here under the same rules
+
+Antigravity, Google's coding tool, does not read the guides Claude Code reads, and nothing in this
+project told it to ask before publishing something. Two short files now hand it those guides and say in words which
+actions need a person's yes. Riskier work stays in Claude Code. A change to those files gets the
+deepest review.
+
+The server guide was cut so that the tool can load it whole: the stories behind some of its rules
+moved to the lessons page, and the rules stayed.
+
+*Technical:* new `AGENTS.md`, `bsf-server/AGENTS.md`, `.agents/skills.json`; tier-2 paths in
+`.github/review-tiers.json` and a `defensive` flag in `scripts/review-tier.js`; budgets in
+`.github/workflows/context-budget.yml`; `bsf-server/CLAUDE.md` evidence moved to
+`docs/retrospectives.md`; `docs/README.md` → *What Antigravity loads*.
+
 ## [1.3.0] - 2026-12-22
 
 Live on the server since 2026-12-22. Announced to players in [Community Update #476](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/discussions/476), and described in a [security advisory](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/security/advisories/GHSA-jhrw-p48f-3hxx).
