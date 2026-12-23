@@ -9,6 +9,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### A privacy policy, and a cookie fix it turned up
+
+The server now shows a privacy policy at `/privacy`, in plain language: what it keeps about a
+player, who can see it, which outside services are involved, how long things last, and how to
+delete an account. Each statement is matched to the code in a new guide. The sign-in pages link it.
+
+Writing it showed that the Discord sign-in cookies could be sent over plain http; they are now
+sent only over https. The server's logs are also capped by size, so they no longer grow without
+end, and the deploy check copes with that.
+
+*Technical:* `data/privacy-policy.html`, `src/services/privacy.ts`, `src/services/webPage.ts`
+(`sendPage`, `escapeHtml` moved from `auth/discord.ts`, with a footer link), `Secure` on
+`bsf_confirm` and `bsf_oauth_state`; `logging` in
+`docker-compose.yml` (10 MB × 5, both services); `scripts/deploy-common.ps1` step 7 requires the
+start-up lines only from a replaced container; `docs/privacy-data-map.md`. #377.
+
+### Erasing a player's account safely
+
+The server can now erase a player's account: their account, units, saved parties, unlocks,
+ranking and player number are deleted, and in old matches their number and names (their own and their units') are
+removed while the scores and the opponent's side stay. It all happens as one step, so a failure
+part-way leaves nothing half-deleted. It refuses while the player is signed in. A restored
+backup brings deleted accounts back, so the restore steps now say to tell players.
+
+*Technical:* `src/db/accountErasure.ts` (`eraseAccount`), `src/db/transaction.ts`
+(`runTransaction`), `inTransaction` in `src/db/connection.ts`, `src/services/accountErasure.ts`
+(`eraseAccountUnlessSignedIn`); `docs/database-schema.md`, `docs/Deployment.md`,
+`docs/privacy-data-map.md`. #412.
+
+### Players can delete their own account
+
+A new web page, `/account/delete`, lets a player delete their own account. They prove it is theirs
+by signing in with Steam or Discord in the browser, see which account will be deleted, tick a box
+and confirm. Steam sign-in only reaches a Steam account and Discord sign-in only a Discord one.
+Signing in there creates nothing, and nothing that identifies the player is written to the log. The
+page refuses while the player is in the game. Players it cannot serve (made-up numbers, and a few
+Discord accounts from before August 2015) are pointed to GitHub or the community Discord.
+
+*Technical:* `src/services/accountDelete.ts` (routes under `/account/delete`, outside the session
+gate), `src/services/auth/steamOpenId.ts` (Steam OpenID 2.0 with `check_authentication` posted to
+the fixed Steam address), `src/db/accountLookup.ts` (`findAccountToDelete`, read-only);
+`discord.ts`: `PAGE_ORIGIN` exported, each OAuth state carries a purpose, the callback's delete
+branch runs before `accountNumberFor`, `startDiscordForDelete`; `test/protocol/session-required.test.ts`;
+`data/privacy-policy.html`, `docs/privacy-data-map.md`, `docs/security.md`,
+`docs/serverEndpoints.md`. #412.
+
 ### The server can keep up to five named parties for each player
 
 Each player has one battle party, so switching between, say, a small party for ranked and a strong one for quick matches means rebuilding it unit by unit. The server can now save up to five parties under names of the player's choosing, list them with their power, and delete them. Power is worked out the same way matchmaking does it. A saved party that names a unit the player has since retired is still listed, with that unit marked as missing. Players will not see this until the game itself gets the buttons for it.

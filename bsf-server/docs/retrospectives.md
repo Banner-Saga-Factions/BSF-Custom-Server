@@ -381,3 +381,12 @@ a plan, a repair script and a stop of the live server.
 already written. Repair them, leave them with a reason written down, or show that none exist.
 Asking costs a sentence while the fix is being planned; answering it later costs a second piece of
 work.
+
+## A page that hands off to someone else's sign-in must name our own product (#412, 2026-12-20)
+
+The account delete page first said only "Delete your account". Beside Steam's own sign-in page, the
+owner read that as deleting their Steam account. Every step now names the Banner Saga Factions
+account and says the Steam or Discord account is not affected.
+
+**The lesson:** on any page that sends a player to another company's sign-in, name our product at
+every step and say the outside account is not touched.
