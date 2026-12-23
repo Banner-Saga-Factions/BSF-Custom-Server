@@ -9,9 +9,9 @@
 # The case is written up in bsf-server/docs/retrospectives.md, under "Trimming a
 # guide does not keep it trimmed".
 #
-# It also looks for files that are not on its list: files named CLAUDE.md,
-# and .md files under a .claude/rules/ folder. One with no budget line fails
-# the check. Otherwise the easiest way past a failing budget would be to split
+# It also looks for files that are not on its list: files named CLAUDE.md, AGENTS.md
+# or GEMINI.md, and .md files under a .claude/rules/ or .agents/rules/ folder. One
+# with no budget line fails the check. Otherwise the easiest way past a failing budget would be to split
 # the guide into a new file, which costs a session just as much and would be
 # watched by nothing. Some files that are loaded the same way still get past
 # this search. Tracked as #309.
@@ -59,7 +59,13 @@ jobs:
           # in bsf-server/docs/README.md under "What it costs now".
           budgets=(
             "CLAUDE.md:12500"                            # every session, both repos - the expensive one
-            "bsf-server/CLAUDE.md:24300"                 # every session that opens anything in bsf-server/
+            "bsf-server/CLAUDE.md:22500"                 # every session that opens anything in bsf-server/
+            # Antigravity, another coding tool, loads an AGENTS.md with the CLAUDE.md beside it pulled in,
+            # and drops whatever passes 24,000 bytes. So each AGENTS.md limit plus the limit of the
+            # CLAUDE.md beside it must stay under 24,000: raise one only by lowering the other. The
+            # AGENTS.md loop below checks that, and that nothing else is pulled in.
+            "AGENTS.md:2600"
+            "bsf-server/AGENTS.md:1300"
             "bsf-server/.claude/rules/gotchas.md:27000"  # code traps: src/, test/, data/, settings files
             "bsf-server/.claude/rules/ops.md:4000"       # deployment traps: deploy/, scripts/, any .ps1 or .bat
             "bsf-server/.claude/rules/db.md:4000"        # database rules: work touching src/db/
@@ -111,12 +117,35 @@ jobs:
             fi
           done
 
+          declare -A budgeted
+          for entry in "${budgets[@]}"; do budgeted[${entry%:*}]=${entry##*:}; done
+
+          # The sizes above do not count what a file pulls in with "@[label](path)". So an
+          # AGENTS.md may pull in the CLAUDE.md beside it and nothing else, that CLAUDE.md may
+          # pull in nothing, and their two limits together must stay under Antigravity's cap.
+          # Every "@[" counts, so one written in an unusual way still fails.
+          pull_count() { git show "HEAD:$1" | grep -aoF '@[' | wc -l; }
+          allowed='@[CLAUDE.md](CLAUDE.md)'
+          cap=24000
+          for path in "${!budgeted[@]}"; do
+            [ "${path##*/}" = "AGENTS.md" ] || continue
+            guide="${path%AGENTS.md}CLAUDE.md"
+            if [ "$(pull_count "$path")" -ne 1 ] || [ "$(pull_count "$guide")" -ne 0 ] ||
+              ! git show "HEAD:$path" | grep -qxF "$allowed"; then
+              echo "::error file=$path::$path must have the line $allowed and no other '@['; $guide must have no '@[' at all"
+              echo "    Anything else that is pulled in counts towards the $cap bytes and is measured by nothing."
+              fail=1
+            fi
+            both=$((${budgeted[$path]} + ${budgeted[$guide]:-0}))
+            if [ "$both" -ge "$cap" ]; then
+              echo "::error file=$path::the limits of $path and $guide add up to $both, and must stay under $cap"
+              fail=1
+            fi
+          done
+
           # The other direction: every file this search finds must be on the list.
           # -z keeps each path intact. Without it, git wraps a path containing
           # unusual characters in quotes, and the pattern below would miss it.
-          declare -A budgeted
-          for entry in "${budgets[@]}"; do budgeted[${entry%:*}]=1; done
-
           found_count=0
           missing=0
           while IFS= read -r -d '' found; do
@@ -130,7 +159,7 @@ jobs:
               missing=$((missing + 1))
               fail=1
             fi
-          done < <(git ls-tree -r -z --name-only HEAD | grep -zE '(^|/)CLAUDE\.md$|(^|/)\.claude/rules/.*\.md$')
+          done < <(git ls-tree -r -z --name-only HEAD | grep -zE '(^|/)(CLAUDE|AGENTS|GEMINI)\.md$|(^|/)\.(claude|agents)/rules/.*\.md$')
 
           if [ "$found_count" -eq 0 ]; then
             echo "::error::Found no guide or rules files at all, so this workflow's search is broken"

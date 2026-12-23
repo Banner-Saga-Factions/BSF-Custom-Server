@@ -1,5 +1,5 @@
 {
-    "about": "Which changed files decide how deeply a pull request is reviewed. The highest tier of any changed file wins: tier 2 gets the full review, tier 0 is documents only, and anything not listed is tier 1. Read by bsf-server/scripts/review-tier.js. What each tier means is in .claude/skills/bsf-review/SKILL.md.",
+    "about": "Which changed files decide how deeply a pull request is reviewed. The highest tier of any changed file wins: tier 2 gets the full review, tier 0 is documents only, and anything not listed is tier 1. Read by bsf-server/scripts/review-tier.js. What each tier means is in .claude/skills/bsf-review/SKILL.md. A group marked 'defensive' names files that may never exist and are protected in case one appears, so its paths are never reported as stale.",
     "tier2": [
         {
             "why": "answers the game: sign-in, sessions, battles and every address the game calls",
@@ -45,6 +45,15 @@
                 ".claude/settings.json",
                 "bsf-server/.claude/settings.json"
             ]
+        },
+        {
+            "why": "the files written for Antigravity alone: it does not enforce our settings files, so these words stand in for them",
+            "paths": ["**/AGENTS.md", "**/.agents/**"]
+        },
+        {
+            "why": "other names Antigravity loads rules and skills from",
+            "defensive": true,
+            "paths": ["**/GEMINI.md", "**/.agent/**", "**/_agents/**", "**/_agent/**"]
         }
     ],
     "tier2Except": ["**/*.test.ts", "**/README.md"],

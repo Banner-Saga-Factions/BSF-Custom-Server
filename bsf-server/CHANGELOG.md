@@ -21,6 +21,12 @@ what warning Windows shows. Until the release it says plainly that the installer
 holds the release tag, file name, version and SHA-256, and `installerProblem` refuses bad ones;
 `src/app.ts`, `test/routes/downloadPage.test.ts`, `test/protocol/session-required.test.ts`. #465.
 
+### A search no longer joins the queue after its player has gone
+
+If a player signed out or signed in again while their search was on its way into the queue, the search joined anyway. Everyone else then saw somebody waiting who was not there. It takes requests arriving almost together, and it was found by a review, not reported by a player. The server now checks that the player is still signed in before a search joins. Two weaknesses that today's database never sets off are closed too: a slow rating lookup would have let one player join twice, and cancelling removed only one search.
+
+*Technical:* `mayStart`, `startingSearches`, `mayStillJoin` and `dequeuePlayer` in `src/services/queue.ts`; a dropped start answers `409`, which the game does not re-send; tests in `test/routes/queue-start-gap.test.ts`. #413.
+
 ### A privacy policy, and a cookie fix it turned up
 
 The server now shows a privacy policy at `/privacy`, in plain language: what it keeps about a
@@ -78,6 +84,21 @@ Each player has one battle party, so switching between, say, a small party for r
 The original game paid a small bonus to anyone who faced a stronger party and did not give up, win or lose: one renown for each point of power the other side had over theirs, at most four. Our server paid it only to the winner, so a player who fought to the end against a stronger party and lost earned up to four renown less than they should have. The loser is now paid it too. Giving up still earns no underdog bonus, friend battles still pay nothing, and what the winner earns is unchanged. Past battles are not paid again.
 
 *Technical:* `computeRenownAwards` in `src/services/battle/renownAwards.ts`; `endgame()` in `Battle.ts` already saved and sent the loser's total. Reference: `BattleMonitor.java:1170-1182`. The `BSF_RENOWN_LEGACY_FORMULA` rollback is unchanged. #456.
+
+### A second coding tool can work here under the same rules
+
+Antigravity, Google's coding tool, does not read the guides Claude Code reads, and nothing in this
+project told it to ask before publishing something. Two short files now hand it those guides and say in words which
+actions need a person's yes. Riskier work stays in Claude Code. A change to those files gets the
+deepest review.
+
+The server guide was cut so that the tool can load it whole: the stories behind some of its rules
+moved to the lessons page, and the rules stayed.
+
+*Technical:* new `AGENTS.md`, `bsf-server/AGENTS.md`, `.agents/skills.json`; tier-2 paths in
+`.github/review-tiers.json` and a `defensive` flag in `scripts/review-tier.js`; budgets in
+`.github/workflows/context-budget.yml`; `bsf-server/CLAUDE.md` evidence moved to
+`docs/retrospectives.md`; `docs/README.md` → *What Antigravity loads*.
 
 ## [1.3.0] - 2026-12-22
 
