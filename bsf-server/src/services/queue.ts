@@ -268,20 +268,25 @@ type QueueDataReport = {
 export const gameQueue: QueueItem[] = [];
 export const QueueRouter = asyncRouter();
 
+// A party's power: each unit's rank less one, summed. Also used for saved parties (#395), so the
+// power a player sees on one is the power matchmaking would give it.
+export const partyPower = (roster: any[], party_ids: string[]): number => {
+    // Order-independent for the rank sum below, but kept consistent with
+    // battle/lobby party construction so future readers don't ask "why is
+    // this one different?" (See buildOrderedPartyDefs in account.ts.)
+    const partyUnits = buildOrderedPartyDefs(roster, party_ids);
+    return partyUnits.reduce((sum: number, unit: any) => {
+        const rank = unit.stats?.find((s: any) => s.stat === "RANK")?.value ?? 1;
+        return sum + (rank - 1);
+    }, 0);
+};
+
 const calculateLevel = (session: Session): number => {
     // The caller always already holds the session, so read accountData directly
     // instead of an O(n) sessionHandler scan by user_id (#35).
     const acc = session.accountData;
     if (!acc) return 0;
-
-    // Order-independent for the rank sum below, but kept consistent with
-    // battle/lobby party construction so future readers don't ask "why is
-    // this one different?" (See buildOrderedPartyDefs in account.ts.)
-    const partyUnits = buildOrderedPartyDefs(acc.roster_json, acc.party_ids_json);
-    return partyUnits.reduce((sum: number, unit: any) => {
-        const rank = unit.stats?.find((s: any) => s.stat === "RANK")?.value ?? 1;
-        return sum + (rank - 1);
-    }, 0);
+    return partyPower(acc.roster_json, acc.party_ids_json);
 };
 
 export const getQueue = (type: GameModes, account_id: number): QueueDataReport => {
