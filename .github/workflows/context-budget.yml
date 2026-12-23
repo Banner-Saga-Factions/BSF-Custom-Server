@@ -9,8 +9,8 @@
 # The case is written up in bsf-server/docs/retrospectives.md, under "Trimming a
 # guide does not keep it trimmed".
 #
-# It also looks for files that are not on its list: files named CLAUDE.md,
-# and .md files under a .claude/rules/ folder. One with no budget line fails
+# It also looks for files that are not on its list: files named CLAUDE.md, AGENTS.md
+# or GEMINI.md, and .md files under a .claude/rules/ or .agents/rules/ folder. One with no budget line fails
 # the check. Otherwise the easiest way past a failing budget would be to split
 # the guide into a new file, which costs a session just as much and would be
 # watched by nothing. Some files that are loaded the same way still get past
@@ -59,7 +59,12 @@ jobs:
           # in bsf-server/docs/README.md under "What it costs now".
           budgets=(
             "CLAUDE.md:12500"                            # every session, both repos - the expensive one
-            "bsf-server/CLAUDE.md:24300"                 # every session that opens anything in bsf-server/
+            "bsf-server/CLAUDE.md:22500"                 # every session that opens anything in bsf-server/
+            # Antigravity, another coding tool, loads an AGENTS.md with the CLAUDE.md beside it pulled in,
+            # and drops whatever passes 24,000 bytes. So each AGENTS.md limit plus the limit of the
+            # CLAUDE.md beside it must stay under 24,000: raise one only by lowering the other.
+            "AGENTS.md:1900"
+            "bsf-server/AGENTS.md:1300"
             "bsf-server/.claude/rules/gotchas.md:27000"  # code traps: src/, test/, data/, settings files
             "bsf-server/.claude/rules/ops.md:4000"       # deployment traps: deploy/, scripts/, any .ps1 or .bat
             "bsf-server/.claude/rules/db.md:4000"        # database rules: work touching src/db/
@@ -130,7 +135,7 @@ jobs:
               missing=$((missing + 1))
               fail=1
             fi
-          done < <(git ls-tree -r -z --name-only HEAD | grep -zE '(^|/)CLAUDE\.md$|(^|/)\.claude/rules/.*\.md$')
+          done < <(git ls-tree -r -z --name-only HEAD | grep -zE '(^|/)(CLAUDE|AGENTS|GEMINI)\.md$|(^|/)\.(claude|agents)/rules/.*\.md$')
 
           if [ "$found_count" -eq 0 ]; then
             echo "::error::Found no guide or rules files at all, so this workflow's search is broken"

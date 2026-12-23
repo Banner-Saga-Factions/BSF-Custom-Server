@@ -23,6 +23,17 @@ The four openings that day all agree with it: `Dockerfile`, `start-server.bat` a
 
 **Check that yourself rather than trusting this page.** Which files a session was handed is recorded by the tool, not by us: every session keeps a log under `%USERPROFILE%\.claude\projects\`, one folder per project, and each automatically-loaded file appears there as its own entry — distinct from the files that session went on to open for itself. Read those entries. **Asking a session what it was given is a report, not a measurement, and can be wrong**: two reviewers reasoned their way to opposite answers about this very file, and searching this repository for the mechanism finds nothing at all, because the mechanism lives in the tool rather than here. The same caution applies to a file that describes its own loading — that is a claim like any other, and this one happened to be true.
 
+## What Antigravity loads
+
+Antigravity is another coding tool used on this project. It reads files named `AGENTS.md`, not `CLAUDE.md` or `.claude/rules/`, so an `AGENTS.md` sits beside a guide and pulls it in. What follows is from the guide that ships inside the app, read on 2026-12-23. None of it had been tried on this project by that date.
+
+- It walks up from the folder the chat opened in to the top of the repository, and loads each `AGENTS.md` on the way. So a chat opened at the top is not given [`../AGENTS.md`](../AGENTS.md).
+- Each file, with what it pulls in, is cut at 24,000 bytes. That is why this folder's guide has the limit it has in [`../../.github/workflows/context-budget.yml`](../../.github/workflows/context-budget.yml).
+- Everything it always loads shares 20,000 tokens (the units a model reads text in); past that, a file is replaced by a pointer to it. The traps file alone is over 24,000 bytes, so `AGENTS.md` names the rules files and says when to read each.
+- It finds skills through `.agents/skills.json`.
+
+It does not enforce our settings files either, which is why [`../../AGENTS.md`](../../AGENTS.md) says in words what they make Claude Code ask about.
+
 ---
 
 ## Working on the server
