@@ -823,8 +823,7 @@ const readElo = async (account_id: number, tourney_id: number): Promise<number> 
  * in again or lost the session. Compares the session object, not the account: a player who signed
  * in again has a session, but not this one.
  *
- * Not async on purpose, and the caller must join without awaiting anything after it: a sign-out
- * can run during any await, however short.
+ * Not async on purpose, and the caller must join without awaiting anything after it.
  */
 const mayStillJoin = (session: Session, starting: { session_key: string }): boolean => {
     // Another start may hold the place by now (cancel, then start again), so clear only our own.
@@ -836,6 +835,13 @@ const mayStillJoin = (session: Session, starting: { session_key: string }): bool
 // join or leave game queue
 QueueRouter.post("/start/:session_key", async (req, res) => {
     let session: Session = (req as any).session;
+
+    // The sign-in check in app.ts passes the request on, and a sign-out or a second sign-in can be
+    // handled before this runs, so the session it found may have ended (#413).
+    if (sessionHandler.getSession("session_key", session.session_key) !== session) {
+        res.sendStatus(409);
+        return;
+    }
 
     // Fix #7: prevent the same player from entering the queue twice. A search still reading its
     // rating counts too (#413).
@@ -918,8 +924,7 @@ QueueRouter.post("/start/:session_key", async (req, res) => {
         elo = await readElo(session.account_id, tourney_id);
         // Nothing may be awaited between this check and the push below (#413).
         if (!mayStillJoin(session, starting)) {
-            // 409, never 401: the game does not re-send it, and a 401 would sign out a game that
-            // has since signed in again (GameFsm.txnProcessedCallback).
+            // 409: the game does not re-send it.
             console.log(`[QUEUE] account=${session.account_id} left while the search was starting; not queued`);
             res.sendStatus(409);
             return;

@@ -7,7 +7,9 @@ import { getOrCreateRanking } from "../../src/db/ranking";
 import { loginPlayer } from "../helpers";
 
 // #413: a ranked or tournament start reads the player's rating before it joins the queue. These
-// tests hold that read open, do something else to the player, and then let it finish.
+// tests hold that read open, do something else to the player, and then let it finish. Today's
+// database finishes the read in one go, so only a held read opens this gap; the last group in this
+// file covers the gap that does open.
 
 vi.mock("../../src/db/account", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../src/db/account")>()),
@@ -109,8 +111,8 @@ describe("a search whose player goes while it is still starting (#413)", () => {
         expect(gameQueue.map((i) => i.session_key)).toEqual([fresh.session_key]);
     });
 
-    // Every real way of losing a session also takes the player out of the queue. This one does
-    // not, so it fails if the start stops looking at the session itself.
+    // A sign-out, a second sign-in and the clear-out of quiet sessions all take the player out of
+    // the queue too. This does not, so it fails if the start stops looking at the session itself.
     it("checks the session itself, not only that the search was taken out", async () => {
         const { session_key } = await loginPlayer("704");
         const starting = start(session_key);
@@ -125,8 +127,7 @@ describe("a search whose player goes while it is still starting (#413)", () => {
     });
 });
 
-// The check and the join must happen in one go. A sign-in that is itself finishing a database read
-// can run in any gap between them, however small, so this signs the player out at each step.
+// The check and the join must happen in one go, so this signs the player out at each step.
 describe("a sign-out in the instant the rating arrives (#413)", () => {
     it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])("leaves no search behind, %i steps after it", async (steps) => {
         const { session_key } = await loginPlayer("709");
@@ -200,5 +201,27 @@ describe("cancelling a search that is still starting (#413)", () => {
         const replies = await Promise.all([first, second]);
         expect(gameQueue.map((i) => i.timer)).toEqual([30]);
         expect(replies.map((r) => r.status)).toEqual([409, 200]);
+    });
+});
+
+// The sign-in check in app.ts passes a request on, and another request can be handled before the
+// start itself runs. This ends the session right after that check has read it.
+describe("a session that ends between the sign-in check and the start (#413)", () => {
+    it.each(["QUICK", "FRIEND", "RANKED"])("never joins the queue (%s)", async (vs_type) => {
+        const { session_key } = await loginPlayer("710");
+        lookup.mockReset().mockResolvedValue({ battle_elo: 1000 } as any);
+        const getSession = sessionHandler.getSession;
+        const spy = vi.spyOn(sessionHandler, "getSession").mockImplementationOnce((key, value) => {
+            const session = getSession(key, value);
+            dequeuePlayer(session_key);
+            sessionHandler.removeSession(session_key);
+            return session;
+        });
+
+        const reply = await start(session_key, { vs_type });
+        spy.mockRestore();
+
+        expect(gameQueue).toHaveLength(0);
+        expect(reply.status).toBe(409);
     });
 });

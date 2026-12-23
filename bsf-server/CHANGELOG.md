@@ -9,11 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### A ranked search no longer joins the queue after its player has gone, or joins twice
+### A search no longer joins the queue after its player has gone
 
-Starting a ranked search takes a moment, because the server looks up the player's rating first. A player who signed out, signed in again or cancelled in that moment was put in the queue anyway, so everyone else saw somebody waiting who was not there. Two start requests close together put the same player in twice, and cancelling removed only one, so a player who had cancelled could still be pulled into a battle. The server now checks again before a search joins, refuses a second start while the first is under way, and removes every search a player has when they cancel or leave.
+If a player's sign-out, or their second sign-in, reached the server just before their search did, the search joined the queue anyway. Everyone else then saw somebody waiting who was not there. It takes requests arriving almost together, and it was found by a review, not reported by a player. The server now checks that the player is still signed in before a search joins. Two weaknesses that today's database never sets off are closed too: a slow rating lookup would have let one player join twice, and cancelling removed only one search.
 
-*Technical:* `startingSearches`, `mayStillJoin` and `dequeuePlayer` in `src/services/queue.ts`; a dropped start answers `409`, which the game does not re-send; tests in `test/routes/queue-start-gap.test.ts`. #413.
+*Technical:* the session check, `startingSearches`, `mayStillJoin` and `dequeuePlayer` in `src/services/queue.ts`; a dropped start answers `409`, which the game does not re-send; tests in `test/routes/queue-start-gap.test.ts`. #413.
 
 ### The server can keep up to five named parties for each player
 
