@@ -416,27 +416,24 @@ matched on its shape, with any version of up to three digits.
 ### R15 — the clients check each other; we are the postman
 
 At the top of every turn each client works out a checksum of the whole board and sends it to us. It is
-tempting to assume we are meant to compare the two. **We are not, and we do not need to.**
+tempting to assume the game relies on us to compare the two. **It does not.**
 
 We **relay** the message to the opponent, and the receiving client compares it against its own. On a
 mismatch it logs a divergence and **ends the battle** — it does not merely notice. So the requirement
 on us is *relay fidelity*: pass `turn` and the checksum along unaltered. We do.
 
 Two corrections worth recording, because earlier versions of this document got them wrong in opposite
-directions. We do **not** *store* the checksum — the sync handler creates an empty turn slot, builds the
-message and pushes it; only move and action data are ever kept. But we do **write both players'
+directions. We do **not** *save* the checksum: it is held in memory with the battle (since #416) and
+never written to the database. But we do **write both players'
 checksum to the log, every turn**, tagged so they can be found. An earlier version of this section said
 "a desync leaves no trace in our logs", and that is simply false: the trace is there.
 
 `[source: Battle.ts → the sync handler and its [BATTLE-SYNC] log line]`
 
-What is missing is narrower than either version claimed. **Nothing compares the two numbers, and
-nothing flags them when they differ** — so the evidence exists but only a person reading the log after
-the fact will ever notice. And we record that a battle ended without recording *why*, so even that
-reader has to infer the connection. Closing this needs less storage than previously
-described: one checksum per turn — whichever side reports first, held until the other arrives — is
-enough to compare against, and it can be discarded as soon as the pair matches. No per-turn history is
-needed. That is #165, re-scoped from a safety gap to a detection-and-flagging one.
+Since #416 the server also compares the two numbers itself, for one purpose: a battle whose numbers ever
+differ is not added to any unit's Battles number. The first difference writes one `[BATTLE-SYNC]`
+warning naming the turn and the battle. It does not end the battle or change its result. The rest of
+the subject is #165.
 
 ### R21 — a refused poll is cheap, but not free
 

@@ -79,6 +79,12 @@ Each player has one battle party, so switching between, say, a small party for r
 
 *Technical:* `GET /services/roster/parties`, `POST /services/roster/parties/save` and `/delete` in `src/services/roster.ts`; `partyProblem` there is now shared with `/party/arrange`, whose three bare `400`s gain an `{error}` body; `partyPower` split out of `calculateLevel` in `src/services/queue.ts`; new `src/db/savedParties.ts` and migration `007_saved_party.sql`. #395; the buttons are BSF-Client#91.
 
+### A unit's page now counts its battles
+
+A unit's page in the game shows how many battles it has fought, but the server never raised that number: most starting units stayed at 23, and hired units had none. After each battle, every unit that took part now gains one, win or lose, and friend battles count too. As in the original game, a player who gives up gains nothing for that battle, and nobody does if a player leaves before their own game has loaded or if the two games stopped agreeing about what was happening. Past battles are not added. Signing in again after a crash also no longer risks losing the kills from that battle.
+
+*Technical:* `countsForUnits`, `recordTurnHash` and `rosterAfterBattle` in `src/services/battle/Battle.ts`; the `BATTLES` stat goes out in the same `saveRoster` as `KILLS`. `finishSignIn` in `src/services/auth/auth.ts` waits for `oldBattleSaved`. Reference: `BattleMonitor.java:809-827`. #416.
+
 ### Losing to a stronger party now pays the underdog bonus
 
 The original game paid a small bonus to anyone who faced a stronger party and did not give up, win or lose: one renown for each point of power the other side had over theirs, at most four. Our server paid it only to the winner, so a player who fought to the end against a stronger party and lost earned up to four renown less than they should have. The loser is now paid it too. Giving up still earns no underdog bonus, friend battles still pay nothing, and what the winner earns is unchanged. Past battles are not paid again.

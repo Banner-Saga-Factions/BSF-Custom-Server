@@ -122,7 +122,7 @@ const pickRandomScene = (): string => BATTLE_SCENES[Math.floor(Math.random() * B
 export type BattleOptions = {
     // True only when BOTH players asked for a friend match (#205). A friendly
     // battle pays no renown and does not advance units' kill counts; it does
-    // still move both players' rating and win/loss record.
+    // still move both players' rating and win/loss record, and units' battle counts.
     friendly?: boolean;
     // The map the friend lobby chose. Honoured when BATTLE_SCENES recognises it,
     // otherwise a random known map is used instead.
@@ -211,9 +211,14 @@ export class Battle {
 
     private turnDeadline?: NodeJS.Timeout;
     // #408: which players' games have reported ready, and the checks still to run on the rest.
-    // Log lines only. Nothing here is sent to a player or changes how a battle ends.
+    // Nothing here is sent to a player or changes how a battle ends. The checks only write log
+    // lines; readyKeys also decides whether an early leave counts as a battle (countsForUnits).
     private readyKeys = new Set<string>();
     private loadChecks: NodeJS.Timeout[] = [];
+    // #416: each game's checksum of the board, by turn and then session key, and whether any
+    // turn's two ever differed.
+    private turnHashes = new Map<number, Map<string, string>>();
+    private diverged: boolean = false;
 
     constructor(partySessions: Session[], GameMode: GameModes, perSide: PerSideMatchData[], opts: BattleOptions = {}) {
         this.battle_id = generateBattleId();
@@ -453,6 +458,39 @@ export class Battle {
             clearTimeout(this.turnDeadline);
             this.turnDeadline = undefined;
         }
+    }
+
+    // Compare the two games' checksums for a turn. Each game checks the other's itself, so this
+    // sends nothing and does not end the battle: it only stops the battle being counted (#416).
+    recordTurnHash(turn: number, sessionKey: string, hash: unknown): void {
+        if (hash === undefined || hash === null) return;
+        let hashes = this.turnHashes.get(turn);
+        if (!hashes) {
+            hashes = new Map();
+            this.turnHashes.set(turn, hashes);
+        }
+        // The game re-sends a request it thinks was lost. The first checksum stands.
+        if (hashes.has(sessionKey)) return;
+        hashes.set(sessionKey, String(hash));
+        if (!this.diverged && new Set(hashes.values()).size > 1) {
+            this.diverged = true;
+            console.warn(
+                `[BATTLE-SYNC] the two games disagree at turn=${turn}, so battle ${this.battle_id} will not count towards any unit's battles`
+            );
+        }
+    }
+
+    // Does this battle add one to the Battles number of this party's units (#416)? The terms
+    // are the 2013 server's (BattleMonitor.java:809-827): not when the two games fell out of
+    // step, not for a player who surrendered, and for nobody when a player left before their own
+    // game had loaded. The original called that last battle off (:475-479); ours still scores
+    // it, which is #449.
+    countsForUnits(party: BattlePartyData): boolean {
+        if (this.diverged) return false;
+        if (!this.endedBySurrender) return true;
+        const parties = Object.values(this.parties) as BattlePartyData[];
+        const leaver = parties.find((p) => p.user !== this.winner);
+        return party !== leaver && leaver !== undefined && this.readyKeys.has(leaver.session_key);
     }
 
     // Bitmask with one bit per party (0b11 for the usual 2-player battle). A unit is
@@ -730,6 +768,7 @@ BattleRouter.post("/sync/:session_key", (req, res) => {
         `[BATTLE-SYNC] ${data.session.display_name} (account_id=${data.session.account_id}) turn=${turn} hash=${req.body.hash} entity=${req.body.entity}`
     );
     data.opponent.pushData(syncData);
+    battle.recordTurnHash(turn, data.session.session_key, req.body.hash);
     battle.refreshTurnDeadline(data.session.session_key);
     res.send();
 });
@@ -982,15 +1021,49 @@ BattleRouter.post("/surrender/:session_key", async (req, res) => {
 });
 
 // #99: Return a CLONE of `roster` with each unit's KILLS stat raised by the kills it
-// scored this battle (from Battle.unitKillCounts). Units that scored nothing are left
-// as-is; a killer id with no matching roster unit is skipped (hardening — never throws).
-// Returns null when nothing changed so the caller can skip a redundant DB write. A unit
-// with no KILLS entry gets one created (every shipped roster def already has one).
+// scored this battle (from Battle.unitKillCounts).
 export function applyKillsToRoster(
     roster: any[] | undefined,
     killCounts: Record<string, number> | undefined
 ): any[] | null {
-    if (!Array.isArray(roster) || !killCounts) return null;
+    return addToRosterStat(roster, "KILLS", killCounts);
+}
+
+// What one player's roster becomes after a battle: the confirmed kills (#99) and one more
+// battle for each unit that was in the party (#416), as one new roster, so both numbers go
+// out in one save. Null when neither changed anything.
+//
+// A friendly battle (#205) adds no kills, as in the original server — unit kill credit is
+// a payment, since it walks a unit towards a promotion. It does count as a battle, also as
+// in the original.
+//
+// Do not read that as "we match the original here". It withheld far more: friendly
+// battles moved neither rating nor win/loss either, and were counted in a separate
+// column instead (BattleMonitor.java:1552-1566). Ours DO move rating and win/loss —
+// a deliberate divergence decided on 2026-08-27, of which only the no-payment half
+// was kept.
+function rosterAfterBattle(battle: Battle, session: Session, party: BattlePartyData): any[] | null {
+    const roster = session.accountData?.roster_json;
+    const withKills = battle.friendly
+        ? null
+        : applyKillsToRoster(roster, battle.unitKillCounts[String(session.account_id)]);
+    if (!battle.countsForUnits(party)) return withKills;
+    // No built-in entries (#311): unit ids come from the game.
+    const oneEach: Record<string, number> = Object.create(null);
+    for (const unit of party.defs) oneEach[unit.id] = 1;
+    return addToRosterStat(withKills ?? roster, "BATTLES", oneEach) ?? withKills;
+}
+
+// Return a CLONE of `roster` with one stat raised by the number given for each unit id.
+// Units not named are left as-is; an id with no matching roster unit is skipped (hardening —
+// never throws). Returns null when nothing changed so the caller can skip a redundant DB
+// write. A unit with no entry for the stat gets one, counting from 0.
+function addToRosterStat(
+    roster: any[] | undefined,
+    statName: "KILLS" | "BATTLES",
+    amounts: Record<string, number> | undefined
+): any[] | null {
+    if (!Array.isArray(roster) || !amounts) return null;
     let changed = false;
     // Unchanged units are returned by reference (not cloned); only changed units get fresh
     // objects, so the caller's original array is never touched (see endgame .then()).
@@ -999,17 +1072,16 @@ export function applyKillsToRoster(
     // never mutated in place". That is NOT true and has not been for a while: promote, rename,
     // stat purchase and now unit/variation all mutate a roster unit in place. What actually
     // makes this safe is the window — a roster edit that lands between this copy and the
-    // saveRoster below is overwritten by it, in the database and in memory both. The window is
-    // milliseconds wide and the player is looking at the results screen, so it is not reachable
-    // in practice; it is a real lost update rather than an impossible one.
+    // saveRoster below is overwritten by it, in the database and in memory both. No request can
+    // land there while src/db/connection.ts runs every query to its end before returning.
     const updated = roster.map((unit) => {
-        const count = unit?.id != null ? killCounts[unit.id] : 0;
-        if (!count) return unit;
+        const amount = unit?.id != null ? amounts[unit.id] : 0;
+        if (!amount) return unit;
         changed = true;
         const stats = Array.isArray(unit.stats) ? unit.stats.map((s: any) => ({ ...s })) : [];
-        const killStat = stats.find((s: any) => s.stat === "KILLS");
-        if (killStat) killStat.value = (killStat.value ?? 0) + count;
-        else stats.push({ class: "tbs.srv.data.Stat", stat: "KILLS", value: count });
+        const entry = stats.find((s: any) => s.stat === statName);
+        if (entry) entry.value = (entry.value ?? 0) + amount;
+        else stats.push({ class: "tbs.srv.data.Stat", stat: statName, value: amount });
         return { ...unit, stats };
     });
     return changed ? updated : null;
@@ -1053,29 +1125,11 @@ export const endgame = async (data: any): Promise<void> => {
     const winnerKills = loserParty.defs.length - (battle.aliveUnits[String(loserSession.account_id)]?.length ?? 0);
     const loserKills = winnerParty.defs.length - (battle.aliveUnits[String(winnerSession.account_id)]?.length ?? 0);
 
-    // #99: apply each side's confirmed per-unit kills to its persistent KILLS stat.
-    // A friendly battle (#205) skips this, as the original server did — unit kill credit
-    // is a payment, since it walks a unit towards a promotion.
-    //
-    // Do not read that as "we match the original here". It withheld far more: friendly
-    // battles moved neither rating nor win/loss either, and were counted in a separate
-    // column instead (BattleMonitor.java:1552-1566). Ours DO move rating and win/loss —
-    // a deliberate divergence decided on 2026-08-27, of which only the no-payment half
-    // was kept.
-    // Each value is null when that side's units scored nothing (skips a needless write).
+    // #99, #416: each side's units after this battle. Null when nothing changed for that
+    // side (skips a needless write).
     const isFriendly: boolean = battle.friendly;
-    const winnerRosterUpdate = isFriendly
-        ? null
-        : applyKillsToRoster(
-              winnerSession.accountData?.roster_json,
-              battle.unitKillCounts[String(winnerSession.account_id)]
-          );
-    const loserRosterUpdate = isFriendly
-        ? null
-        : applyKillsToRoster(
-              loserSession.accountData?.roster_json,
-              battle.unitKillCounts[String(loserSession.account_id)]
-          );
+    const winnerRosterUpdate = rosterAfterBattle(battle, winnerSession, winnerParty);
+    const loserRosterUpdate = rosterAfterBattle(battle, loserSession, loserParty);
 
     console.log(
         `[BATTLE] endgame: winner=${winnerSession.user_id} (${winnerKills} kills) loser=${loserSession.user_id} (${loserKills} kills), ended by: ${battle.endReason}`

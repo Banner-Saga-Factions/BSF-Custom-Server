@@ -4,7 +4,7 @@ import app from "../../src/app";
 import { sessionHandler } from "../../src/services/auth/auth";
 import { gameQueue } from "../../src/services/queue";
 import { battleHandler } from "../../src/services/battle/Battle";
-import { addRenown, saveRoster } from "../../src/db/account";
+import { addRenown, saveRoster, upsertAccount } from "../../src/db/account";
 import { ServerClasses } from "../../src/const";
 import { confirmKill, flushEndgame, loginPlayer } from "../helpers";
 
@@ -454,8 +454,11 @@ describe("per-unit KILLS increment (#99)", () => {
         expect(killsOf(savedRosterArg(aSession.external_id_str), "unit1")).toBe(7); // 5 + 2
         // In-memory roster is updated too (only after the write resolved).
         expect(killsOf(aSession.accountData!.roster_json, "unit1")).toBe(7);
-        // The loser scored nothing, so no roster write happened on their side.
-        expect(savedRosterArg(bSession.external_id_str)).toBeUndefined();
+        // The loser scored nothing. Their units are saved for the battle itself (#416), with no kills.
+        const loserRoster = savedRosterArg(bSession.external_id_str);
+        expect(loserRoster).toBeDefined();
+        expect(killsOf(loserRoster, "unit1")).toBeUndefined();
+        expect(killsOf(loserRoster, "unit2")).toBeUndefined();
     });
 
     it("also credits a losing unit that scored a kill before its team was wiped", async () => {
@@ -493,7 +496,7 @@ describe("per-unit KILLS increment (#99)", () => {
         expect(killsOf(savedRosterArg(bSession.external_id_str), "unit2")).toBe(1); // loser still credited
     });
 
-    it("finishes cleanly with no roster write when the killer id isn't in the roster", async () => {
+    it("finishes cleanly and saves no kills when the killer id isn't in the roster", async () => {
         const { a, b, battle } = await createMatch();
         const aSession = sessionHandler.getSession("session_key", a.session_key)!;
         const bSession = sessionHandler.getSession("session_key", b.session_key)!;
@@ -516,8 +519,224 @@ describe("per-unit KILLS increment (#99)", () => {
         // Battle still finalized and the winner still got their finished message...
         expect(battle.winner).toBe(aSession.account_id);
         expect(aSession.data.find((m: any) => m.class === ServerClasses.BATTLE_FINISHED_DATA)).toBeDefined();
-        // ...but no roster was persisted, because no real unit matched.
+        // ...but no kill was saved on either side, because no real unit matched.
+        for (const session of [aSession, bSession]) {
+            const roster = savedRosterArg(session.external_id_str);
+            expect(roster?.map((u: any) => u.id)).toEqual(["unit1", "unit2"]); // no unit invented
+            expect(killsOf(roster, "unit1")).toBeUndefined();
+            expect(killsOf(roster, "unit2")).toBeUndefined();
+        }
+    });
+});
+
+// ---------------------------------------------------------------------------
+// #416: a unit's page shows how many battles it has fought. The terms are the 2013
+// server's (BattleMonitor.java:809-827): every unit in the party gains one, unless the
+// battle was called off, the two games fell out of step, or that player surrendered.
+// ---------------------------------------------------------------------------
+
+describe("a unit's Battles count goes up after a battle (#416)", () => {
+    type Match = Awaited<ReturnType<typeof readyMatch>>;
+
+    function statOf(roster: any[] | undefined, id: string, stat: string): number | undefined {
+        return roster?.find((u: any) => u.id === id)?.stats.find((s: any) => s.stat === stat)?.value;
+    }
+    function savedRosters(steamId: string): any[][] {
+        return vi
+            .mocked(saveRoster)
+            .mock.calls.filter((c) => c[0] === steamId)
+            .map((c) => c[1] as any[]);
+    }
+    // Every Battles number written for this player, one row per save: [unit1, unit2].
+    function savedBattles(steamId: string) {
+        return savedRosters(steamId).map((r) => [statOf(r, "unit1", "BATTLES"), statOf(r, "unit2", "BATTLES")]);
+    }
+
+    async function sendReady(sessionKey: string, battle_id: string) {
+        await request(app).post(`/services/battle/ready/${sessionKey}`).send({ battle_id });
+    }
+    async function sendSync(sessionKey: string, battle_id: string, turn: number, hash: number) {
+        await request(app).post(`/services/battle/sync/${sessionKey}`).send({ battle_id, turn, entity: "unit1", hash });
+    }
+
+    // Both games loaded. unit1 starts at 23 on both sides, as most starting units do;
+    // unit2 has no number at all, as a hired unit does.
+    async function readyMatch(ready: "both" | "only b" = "both") {
+        const { a, b, battle } = await createMatch();
+        const aSession = sessionHandler.getSession("session_key", a.session_key)!;
+        const bSession = sessionHandler.getSession("session_key", b.session_key)!;
+        for (const session of [aSession, bSession]) {
+            const unit1 = session.accountData!.roster_json.find((u: any) => u.id === "unit1") as any;
+            unit1.stats.push({ class: "tbs.srv.data.Stat", stat: "BATTLES", value: 23 });
+        }
+        if (ready === "both") await sendReady(a.session_key, battle.battle_id);
+        await sendReady(b.session_key, battle.battle_id);
+        vi.mocked(saveRoster).mockClear();
+        return { a, b, battle, aSession, bSession };
+    }
+
+    // a's unit1 kills both of b's units, so a wins and nobody gives up.
+    async function fightToTheEnd({ a, b, battle, aSession, bSession }: Match) {
+        for (const entity of ["unit1", "unit2"]) {
+            await confirmKill({
+                battleId: battle.battle_id,
+                killerSessionKey: a.session_key,
+                victimSessionKey: b.session_key,
+                killerparty: aSession.account_id,
+                killedparty: bSession.account_id,
+                entity,
+                killer: "unit1",
+            });
+        }
+        await flushEndgame();
+    }
+
+    it("adds one to every unit on both sides, in the same save as the kills", async () => {
+        const match = await readyMatch();
+        await fightToTheEnd(match);
+
+        // One save each. The loser's units, all dead, still fought the battle.
+        expect(savedBattles("501")).toEqual([[24, 1]]);
+        expect(savedBattles("502")).toEqual([[24, 1]]);
+        expect(statOf(savedRosters("501")[0], "unit1", "KILLS")).toBe(2);
+        // The copy in memory follows the save.
+        expect(statOf(match.aSession.accountData!.roster_json, "unit1", "BATTLES")).toBe(24);
+        expect(statOf(match.bSession.accountData!.roster_json, "unit2", "BATTLES")).toBe(1);
+    });
+
+    it("treats a unit with no number as 0", async () => {
+        const match = await readyMatch();
+        await fightToTheEnd(match);
+
+        const unit2 = savedRosters("501")[0].find((u: any) => u.id === "unit2");
+        expect(unit2.stats).toContainEqual({ class: "tbs.srv.data.Stat", stat: "BATTLES", value: 1 });
+    });
+
+    it("leaves a unit that stayed in the barracks alone", async () => {
+        const match = await readyMatch();
+        const party = match.battle.parties[match.a.session_key];
+        party.defs = party.defs.filter((u: any) => u.id === "unit1");
+        await fightToTheEnd(match);
+
+        expect(savedBattles("501")).toEqual([[24, undefined]]);
+    });
+
+    // Every other ending goes through finalizeSurrender. Each of these is a different door to it.
+    it.each([
+        ["surrenders", (m: Match) => `/services/battle/surrender/${m.a.session_key}`],
+        ["leaves the battle", (m: Match) => `/services/battle/exit/${m.a.session_key}`],
+        ["signs out", (m: Match) => `/services/auth/logout/${m.a.session_key}`],
+        ["signs in again", () => "/services/auth/login/11"],
+    ])("counts for the other player only when one %s", async (_how, address) => {
+        const match = await readyMatch();
+        await request(app).post(address(match)).send({ battle_id: match.battle.battle_id, turn: 0, steam_id: "501" });
+        await flushEndgame();
+
+        expect(savedBattles("501")).toEqual([]);
+        expect(savedBattles("502")).toEqual([[24, 1]]);
+    });
+
+    it("saves the kills of a player who surrenders, without a battle", async () => {
+        const match = await readyMatch();
+        await confirmKill({
+            battleId: match.battle.battle_id,
+            killerSessionKey: match.a.session_key,
+            victimSessionKey: match.b.session_key,
+            killerparty: match.aSession.account_id,
+            killedparty: match.bSession.account_id,
+            entity: "unit1",
+            killer: "unit1",
+        });
+        await request(app)
+            .post(`/services/battle/surrender/${match.a.session_key}`)
+            .send({ battle_id: match.battle.battle_id, turn: 0 });
+        await flushEndgame();
+
+        expect(savedBattles("501")).toEqual([[23, undefined]]);
+        expect(statOf(savedRosters("501")[0], "unit1", "KILLS")).toBe(1);
+        expect(savedBattles("502")).toEqual([[24, 1]]);
+    });
+
+    // Read any earlier, the new sign-in holds the units without the kills, and saves them that
+    // way after its next battle.
+    it("reads the units of a player who signs in again only after their kills are saved", async () => {
+        const match = await readyMatch();
+        await confirmKill({
+            battleId: match.battle.battle_id,
+            killerSessionKey: match.a.session_key,
+            victimSessionKey: match.b.session_key,
+            killerparty: match.aSession.account_id,
+            killedparty: match.bSession.account_id,
+            entity: "unit1",
+            killer: "unit1",
+        });
+        let killsSavedFirst: number | undefined;
+        const signIn = vi.mocked(upsertAccount).getMockImplementation()!;
+        vi.mocked(upsertAccount).mockImplementationOnce(async (id, name) => {
+            killsSavedFirst = statOf(savedRosters("501")[0], "unit1", "KILLS");
+            return signIn(id, name);
+        });
+        await loginPlayer("501");
+
+        expect(killsSavedFirst).toBe(1);
+    });
+
+    it("counts a battle once when a surrender and both exits follow its end", async () => {
+        const match = await readyMatch();
+        await fightToTheEnd(match);
+        const body = { battle_id: match.battle.battle_id, turn: 0 };
+        await request(app).post(`/services/battle/surrender/${match.b.session_key}`).send(body);
+        await request(app).post(`/services/battle/exit/${match.b.session_key}`).send(body);
+        await request(app).post(`/services/battle/exit/${match.a.session_key}`).send(body);
+        await flushEndgame();
+
+        expect(savedBattles("501")).toEqual([[24, 1]]);
+        expect(savedBattles("502")).toEqual([[24, 1]]);
+    });
+
+    // The 2013 server called such a battle off (#449). Ours still scores it, but does not count it.
+    it("counts for nobody when a player leaves before their own game has loaded", async () => {
+        const match = await readyMatch("only b");
+        await request(app)
+            .post(`/services/battle/surrender/${match.a.session_key}`)
+            .send({ battle_id: match.battle.battle_id, turn: 0 });
+        await flushEndgame();
+
+        expect(match.battle.winner).toBe(match.bSession.account_id);
         expect(vi.mocked(saveRoster)).not.toHaveBeenCalled();
+    });
+
+    it("counts for nobody when the two games fell out of step", async () => {
+        const match = await readyMatch();
+        await sendSync(match.a.session_key, match.battle.battle_id, 1, 1111);
+        await sendSync(match.b.session_key, match.battle.battle_id, 1, 2222);
+        await fightToTheEnd(match);
+
+        // The kill is still saved: only the battle goes uncounted.
+        expect(savedBattles("501")).toEqual([[23, undefined]]);
+        expect(savedBattles("502")).toEqual([]);
+    });
+
+    it("counts when the checksums agree, and when one is sent again", async () => {
+        const match = await readyMatch();
+        await sendSync(match.a.session_key, match.battle.battle_id, 1, 1111);
+        await sendSync(match.b.session_key, match.battle.battle_id, 1, 1111);
+        await sendSync(match.b.session_key, match.battle.battle_id, 1, 1111);
+        await sendSync(match.a.session_key, match.battle.battle_id, 2, 2222);
+        await fightToTheEnd(match);
+
+        expect(savedBattles("501")).toEqual([[24, 1]]);
+        expect(savedBattles("502")).toEqual([[24, 1]]);
+    });
+
+    it("counts a friend battle, which still saves no kills", async () => {
+        const match = await readyMatch();
+        match.battle.friendly = true;
+        await fightToTheEnd(match);
+
+        expect(savedBattles("501")).toEqual([[24, 1]]);
+        expect(savedBattles("502")).toEqual([[24, 1]]);
+        expect(statOf(savedRosters("501")[0], "unit1", "KILLS")).toBeUndefined();
     });
 });
 

@@ -261,6 +261,8 @@ class Battle {
   unitKillCounts: {}    // Per-unit kill tally for the persistent KILLS stat (#99), applied to
                         // each side's own roster at endgame. Paired with killReportKillers,
                         // which holds the killer the first report named
+  diverged: bool        // The two games' per-turn checksums differed at least once. Read at
+                        // endgame: such a battle adds nothing to any unit's BATTLES stat (#416)
   endgameStarted: bool  // One-way flag, set the moment a battle finalizes. If two "last unit
                         // killed" messages arrive at once, only the first runs endgame; the
                         // same flag stops /killed and a surrender racing each other
@@ -398,7 +400,8 @@ Player 1              Server                  Player 2
    │                    │    - new Elo via calculateNewElo (ranking.ts)
    │                    │    - renown via computeRenownAwards (WIN/KILLS/
    │                    │      UNDERDOG/EXPERT/STREAK — see renownAwards.ts)
-   │                    │    - Promise.all: addRenown × 2, ranking rows, saveBattle → SQLite
+   │                    │    - each unit's KILLS and BATTLES (#99, #416)
+   │                    │    - Promise.all: addRenown × 2, ranking rows, saveBattle, rosters → SQLite
    │                    │    - push BattleFinishedData + RenownMessage to both sessions
 
 

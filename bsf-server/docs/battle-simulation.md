@@ -1,6 +1,6 @@
 # Battle simulation — where the rules actually run
 
-**The server runs no combat simulation.** It is a thin **recorder and relay**: it forwards each player's moves to the other client, confirms kills by cross-client agreement, derives the winner, and does endgame bookkeeping (Elo, renown, KILLS). Every actual *rule* — turn order, move range and legality, targeting, the damage formula, ability resolution, even the per-turn lockstep hash — runs **client-side**, identically on both clients. This mirrors the original 2013 Stoic server, which was also a recorder, not a simulator.
+**The server runs no combat simulation.** It is a thin **recorder and relay**: it forwards each player's moves to the other client, confirms kills by cross-client agreement, derives the winner, and does endgame bookkeeping (Elo, renown, KILLS, BATTLES). Every actual *rule* — turn order, move range and legality, targeting, the damage formula, ability resolution, even the per-turn lockstep hash — runs **client-side**, identically on both clients. This mirrors the original 2013 Stoic server, which was also a recorder, not a simulator.
 
 Read this before you go looking for "the combat code" on the server — there isn't any. The pointers below are to where each rule actually lives.
 
@@ -32,6 +32,7 @@ Re-implementing the whole combat engine on the server would create a *second* so
 | Elo rating | `calculateNewElo` at endgame | `ranking.ts` (called from `endgame()`) |
 | Renown | `computeRenownAwards` (see below) | `renownAwards.ts` (called from `endgame()`) |
 | KILLS stat credit | Both clients must name the **same** killer, or no unit is credited (#99) | `applyKillReport` |
+| BATTLES stat | One more for each unit in the party, unless the two games' checksums ever differed, that player surrendered, or somebody left before their own game had loaded (#416) | `countsForUnits`, `recordTurnHash` |
 
 **Deferred to the client — lockstep, never checked server-side:**
 
@@ -41,7 +42,7 @@ Re-implementing the whole combat engine on the server would create a *second* so
 | Move range & legality | `BattleEntity*` / board model |
 | Targeting & ability resolution | `Op_*` effect ops |
 | Damage formula | `BattleCalculationHelper` + `Op_Damage*` |
-| Per-turn DJB lockstep hash | Computed and **compared client-side**. The server only relays each client's hash to the other — the `/sync` handler forwards `req.body.hash` verbatim and stores `hash_str: null`; it never compares them. |
+| Per-turn DJB lockstep hash | Computed and **compared client-side**. The `/sync` handler forwards `req.body.hash` verbatim and sends `hash_str: null`. The server compares the two only to decide whether the battle counts towards its units' BATTLES numbers (#416); a mismatch writes one log line and does not end the battle. |
 
 The client-side classes above are documented in `battle-engine.md` (dual-linked at the top).
 
@@ -68,11 +69,11 @@ On the confirmed final kill (or a surrender), `endgame()` (in `Battle.ts`) runs 
    Three more things about that table are easy to get wrong:
 
    - **STREAK reads the streak from *before* this battle.** The value comes off the `ranking` row already loaded in step 2, so there is no chance of reading the streak this battle has just changed.
-   - **A battle the two players arranged themselves pays nothing at all.** `isFriendly` zeroes every award *and* skips the per-unit KILLS credit. This is slightly **stricter than the original**, which withheld six of its eight award types but still paid two: the daily-login bonus, and a first-time bonus for fighting someone new — an award that could *only* ever be earned in a friendly battle. Worth knowing if either is ever built.
+   - **A battle the two players arranged themselves pays nothing at all.** `isFriendly` zeroes every award *and* skips the per-unit KILLS credit. (It still counts as a battle for each unit, as in the original, #416.) This is slightly **stricter than the original**, which withheld six of its eight award types but still paid two: the daily-login bonus, and a first-time bonus for fighting someone new — an award that could *only* ever be earned in a friendly battle. Worth knowing if either is ever built.
    - **FRIEND is not a deferred award; it was declined.** The original paid 6 renown the first time you ever fought a given person, which needs a stored record of who has fought whom. #205 chose to ship friend matches without one, so unlike DAILY and BOOST there is no table this is waiting on (2026-08-27).
 
 4. Sends both players' achievement-progress messages to each player straight away. They currently report no progress at all — every number is zero — and read nothing from the database, so they do not wait for step 5.
-5. Writes the ranking rows, the `battle` row, and (when a side's units scored kills) its roster row in one `Promise.all`, **then** pushes `BattleFinishedData` + `RenownMessage`. The messages go out only *after* the writes succeed, so a player never sees renown that wasn't actually saved. If a write fails the player still gets a "battle finished" message, but with a renown total of zero and a chat line asking them to report it — the battle screen never freezes, and nobody is shown renown that was not awarded.
+5. Writes the ranking rows, the `battle` row, and (when a side's units scored kills or the battle counts for them) its roster row in one `Promise.all`, **then** pushes `BattleFinishedData` + `RenownMessage`. The messages go out only *after* the writes succeed, so a player never sees renown that wasn't actually saved. If a write fails the player still gets a "battle finished" message, but with a renown total of zero and a chat line asking them to report it — the battle screen never freezes, and nobody is shown renown that was not awarded.
 
 **The results screen carries no rating.** `BattleFinishedData` sends renown and nothing about Elo, which is what the original did too — it pushed rating to Steam leaderboards rather than showing it after a battle. So a player's new rating surfaces on the [leaderboards page](serverEndpoints.md#leaderboards) instead, built live from the `ranking` table (#84). Showing it in a post-battle chat line as well is tracked as #137.
 
@@ -84,4 +85,4 @@ Because the server never sees the actual combat, the only cheats it can stop are
 
 The unclosable gap: **two *colluding* modified clients can still agree on a false outcome.** The server cannot tell without re-simulating the battle — which is exactly what lockstep avoids. This is the same trust boundary described in [`security.md`](./security.md) and [`.claude/rules/gotchas.md`](../.claude/rules/gotchas.md); it's a deliberate, documented limit, not a bug.
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-23*

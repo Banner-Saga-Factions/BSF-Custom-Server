@@ -396,7 +396,10 @@ describe("endgame() for a friend match (#205)", () => {
             expect(pushedClass(s1, ServerClasses.BATTLE_FINISHED_DATA)).toBeDefined();
         });
 
-        expect(saveRoster).not.toHaveBeenCalled();
+        // The units are saved, because the battle itself counts (#416), but with no kill.
+        const saved = vi.mocked(saveRoster).mock.calls.flatMap(([, roster]) => roster as any[]);
+        expect(saved.map((u) => u.id)).toEqual(["a1", "b1"]);
+        expect(saved.flatMap((u) => u.stats).filter((s: any) => s.stat === "KILLS")).toEqual([]);
     });
 
     // The control: the very same battle, not arranged between friends, pays out and
@@ -412,6 +415,7 @@ describe("endgame() for a friend match (#205)", () => {
 
         expect(awardFor(s1, battle)).toBeGreaterThan(0);
         expect(pushedClass(s1, ServerClasses.RENOWN_MESSAGE).total).toBe(START_RENOWN + awardFor(s1, battle));
-        expect(saveRoster).toHaveBeenCalled();
+        const saved = vi.mocked(saveRoster).mock.calls.flatMap(([, roster]) => roster as any[]);
+        expect(saved.flatMap((u) => u.stats).filter((s: any) => s.stat === "KILLS")).toHaveLength(1);
     });
 });
