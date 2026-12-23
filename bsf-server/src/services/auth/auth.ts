@@ -125,6 +125,8 @@ export class Session extends EventEmitter {
     // The last red notice sent to this player (#269), so a notice due to be cleared is cleared only
     // while nothing newer has replaced it. Kept here so it goes when the session does.
     lastNotice: { class: string; msg: string } | null = null;
+    // Settles once the battle this sign-in cut short has been sent to the database; see finishSignIn (#416).
+    oldBattleSaved: Promise<void> = Promise.resolve();
 
     constructor(user_id: number, account_id: number) {
         super();
@@ -186,13 +188,15 @@ export const ONLINE_WINDOW_MS = 60 * 1000;
 // battle to be swept later without telling anyone. `why` starts each log line.
 //
 // Does nothing for a player who is not in a battle; the caller logs that case if it wants to.
-function finishBattleForLeaver(session: Session, why: string): void {
+// Returns a promise that settles once the result has been sent to the database, and never rejects.
+function finishBattleForLeaver(session: Session, why: string): Promise<void> {
+    let saved: Promise<void> = Promise.resolve();
     const battleId = session.battle_id;
-    if (!battleId) return;
+    if (!battleId) return saved;
     const battle = battleHandler.getBattle(battleId);
     if (!battle) {
         console.log(`[SESSION] ${why} user_id=${session.user_id} (battle=${battleId} already gone)`);
-        return;
+        return saved;
     }
     const opponent = sessionHandler.getSessions(
         (s) => s.battle_id === battleId && s.session_key !== session.session_key
@@ -206,7 +210,7 @@ function finishBattleForLeaver(session: Session, why: string): void {
         // gets BATTLE_SURRENDER_DATA buffered before this returns. The async
         // tail (DB writes + BattleFinishedData) captures local refs and
         // completes after we removeBattle / delete the departing session.
-        finalizeSurrender({ session, opponent, battle }, "session ended").catch((err) =>
+        saved = finalizeSurrender({ session, opponent, battle }, "session ended").catch((err) =>
             console.error(`[SESSION] finalizeSurrender failed (${why}):`, err)
         );
         console.log(
@@ -218,6 +222,7 @@ function finishBattleForLeaver(session: Session, why: string): void {
     // Always remove the battle here, even when it had already ended or no opponent
     // was left. This also clears battle_id on both players' sessions (#164).
     battleHandler.removeBattle(battleId);
+    return saved;
 }
 
 // Exported so tests can drive the reaper deterministically without timer mocking.
@@ -234,7 +239,7 @@ export function reapStaleSessions(now: number = Date.now()): void {
         if (now - session.lastPollAt <= SESSION_TTL_MS) continue;
 
         if (session.battle_id) {
-            finishBattleForLeaver(session, "Evicted stale session");
+            void finishBattleForLeaver(session, "Evicted stale session");
         } else {
             console.log(`[SESSION] Evicted stale session for user_id=${session.user_id}`);
         }
@@ -265,15 +270,17 @@ export const sessionHandler = {
         // does not: Steam ids within one float rounding step become one Number). A real
         // re-login by the same player still evicts the old session.
         const existing = Object.values(sessions).find((s) => s.external_id_str === external_id_str);
+        let oldBattleSaved: Promise<void> = Promise.resolve();
         if (existing) {
             // #224: signing in again is the usual move after a crash, and to the opponent the
             // old session has left the battle. Finish it now, while that session is still at
             // hand to finish it with; once it is deleted, nothing can tell them they won.
-            finishBattleForLeaver(existing, "Replaced session (signed in again)");
+            oldBattleSaved = finishBattleForLeaver(existing, "Replaced session (signed in again)");
             dequeuePlayer(existing.session_key);
             delete sessions[existing.session_key];
         }
         const session = new Session(user_id, account_id);
+        session.oldBattleSaved = oldBattleSaved;
         // addSession owns this field so it is never left blank — every DB write for the
         // player is keyed on it. external_id_str is REQUIRED (not defaulted): the caller
         // must pass the exact provider string, because String(user_id) would re-introduce
@@ -393,6 +400,9 @@ const displayNameFrom = cleanDisplayName;
 async function finishSignIn(session: Session, res: Response, tag: string): Promise<void> {
     // Fix #2: wrap DB call in try/catch; clean up session on failure
     try {
+        // #416: read the units only after the old battle has saved its kills. Reading first gave
+        // this sign-in the units without them, and its next battle saved that copy over them.
+        await session.oldBattleSaved;
         session.accountData = await upsertAccount(session.external_id_str, session.display_name);
         // LOW-2: use the DB-stored username as the canonical display name
         session.display_name = session.accountData.username;
@@ -567,7 +577,7 @@ AuthRouter.post("/logout/:session_key", (req, res) => {
         // loses once. The game does send this sign-out when it closes: the line below
         // appeared when it was closed outside a battle (2026-10-01).
         if (session.battle_id) {
-            finishBattleForLeaver(session, "Signed out");
+            void finishBattleForLeaver(session, "Signed out");
         } else {
             console.log(`[SESSION] Signed out user_id=${session.user_id}`);
         }

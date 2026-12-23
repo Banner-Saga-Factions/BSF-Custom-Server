@@ -1072,9 +1072,8 @@ function addToRosterStat(
     // never mutated in place". That is NOT true and has not been for a while: promote, rename,
     // stat purchase and now unit/variation all mutate a roster unit in place. What actually
     // makes this safe is the window — a roster edit that lands between this copy and the
-    // saveRoster below is overwritten by it, in the database and in memory both. The window is
-    // milliseconds wide and the player is looking at the results screen, so it is not reachable
-    // in practice; it is a real lost update rather than an impossible one.
+    // saveRoster below is overwritten by it, in the database and in memory both. No request can
+    // land there while src/db/connection.ts runs every query to its end before returning.
     const updated = roster.map((unit) => {
         const amount = unit?.id != null ? amounts[unit.id] : 0;
         if (!amount) return unit;

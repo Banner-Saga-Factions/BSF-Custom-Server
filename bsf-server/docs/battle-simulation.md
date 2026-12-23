@@ -1,6 +1,6 @@
 # Battle simulation — where the rules actually run
 
-**The server runs no combat simulation.** It is a thin **recorder and relay**: it forwards each player's moves to the other client, confirms kills by cross-client agreement, derives the winner, and does endgame bookkeeping (Elo, renown, KILLS). Every actual *rule* — turn order, move range and legality, targeting, the damage formula, ability resolution, even the per-turn lockstep hash — runs **client-side**, identically on both clients. This mirrors the original 2013 Stoic server, which was also a recorder, not a simulator.
+**The server runs no combat simulation.** It is a thin **recorder and relay**: it forwards each player's moves to the other client, confirms kills by cross-client agreement, derives the winner, and does endgame bookkeeping (Elo, renown, KILLS, BATTLES). Every actual *rule* — turn order, move range and legality, targeting, the damage formula, ability resolution, even the per-turn lockstep hash — runs **client-side**, identically on both clients. This mirrors the original 2013 Stoic server, which was also a recorder, not a simulator.
 
 Read this before you go looking for "the combat code" on the server — there isn't any. The pointers below are to where each rule actually lives.
 

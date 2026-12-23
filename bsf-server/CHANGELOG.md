@@ -63,9 +63,9 @@ Each player has one battle party, so switching between, say, a small party for r
 
 ### A unit's page now counts its battles
 
-A unit's page in the game shows how many battles it has fought, but the server never raised that number: starting units stayed at 23, and hired units had none. After each battle, every unit that took part now gains one, win or lose, and friend battles count too. As in the original game, a player who gives up gains nothing for that battle, and nobody does if a player leaves before their own game has loaded or if the two games stopped agreeing about what was happening. Past battles are not added.
+A unit's page in the game shows how many battles it has fought, but the server never raised that number: most starting units stayed at 23, and hired units had none. After each battle, every unit that took part now gains one, win or lose, and friend battles count too. As in the original game, a player who gives up gains nothing for that battle, and nobody does if a player leaves before their own game has loaded or if the two games stopped agreeing about what was happening. Past battles are not added. Signing in again after a crash also no longer risks losing the kills from that battle.
 
-*Technical:* `countsForUnits`, `recordTurnHash` and `rosterAfterBattle` in `src/services/battle/Battle.ts`; the `BATTLES` stat goes out in the same `saveRoster` as `KILLS`. Reference: `BattleMonitor.java:809-827`. #416.
+*Technical:* `countsForUnits`, `recordTurnHash` and `rosterAfterBattle` in `src/services/battle/Battle.ts`; the `BATTLES` stat goes out in the same `saveRoster` as `KILLS`. `finishSignIn` in `src/services/auth/auth.ts` waits for `oldBattleSaved`. Reference: `BattleMonitor.java:809-827`. #416.
 
 ### Losing to a stronger party now pays the underdog bonus
 

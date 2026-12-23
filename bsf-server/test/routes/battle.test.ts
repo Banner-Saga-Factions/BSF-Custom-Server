@@ -4,7 +4,7 @@ import app from "../../src/app";
 import { sessionHandler } from "../../src/services/auth/auth";
 import { gameQueue } from "../../src/services/queue";
 import { battleHandler } from "../../src/services/battle/Battle";
-import { addRenown, saveRoster } from "../../src/db/account";
+import { addRenown, saveRoster, upsertAccount } from "../../src/db/account";
 import { ServerClasses } from "../../src/const";
 import { confirmKill, flushEndgame, loginPlayer } from "../helpers";
 
@@ -559,7 +559,7 @@ describe("a unit's Battles count goes up after a battle (#416)", () => {
         await request(app).post(`/services/battle/sync/${sessionKey}`).send({ battle_id, turn, entity: "unit1", hash });
     }
 
-    // Both games loaded. unit1 starts at 23 on both sides, as the starting units do;
+    // Both games loaded. unit1 starts at 23 on both sides, as most starting units do;
     // unit2 has no number at all, as a hired unit does.
     async function readyMatch(ready: "both" | "only b" = "both") {
         const { a, b, battle } = await createMatch();
@@ -655,6 +655,30 @@ describe("a unit's Battles count goes up after a battle (#416)", () => {
         expect(savedBattles("501")).toEqual([[23, undefined]]);
         expect(statOf(savedRosters("501")[0], "unit1", "KILLS")).toBe(1);
         expect(savedBattles("502")).toEqual([[24, 1]]);
+    });
+
+    // Read any earlier, the new sign-in holds the units without the kills, and saves them that
+    // way after its next battle.
+    it("reads the units of a player who signs in again only after their kills are saved", async () => {
+        const match = await readyMatch();
+        await confirmKill({
+            battleId: match.battle.battle_id,
+            killerSessionKey: match.a.session_key,
+            victimSessionKey: match.b.session_key,
+            killerparty: match.aSession.account_id,
+            killedparty: match.bSession.account_id,
+            entity: "unit1",
+            killer: "unit1",
+        });
+        let killsSavedFirst: number | undefined;
+        const signIn = vi.mocked(upsertAccount).getMockImplementation()!;
+        vi.mocked(upsertAccount).mockImplementationOnce(async (id, name) => {
+            killsSavedFirst = statOf(savedRosters("501")[0], "unit1", "KILLS");
+            return signIn(id, name);
+        });
+        await loginPlayer("501");
+
+        expect(killsSavedFirst).toBe(1);
     });
 
     it("counts a battle once when a surrender and both exits follow its end", async () => {

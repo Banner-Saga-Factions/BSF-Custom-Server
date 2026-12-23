@@ -242,7 +242,8 @@ e.g.
   - Format is `{user_id}+{index}+{unit_id}`, where `{index}` is the unit's position in the owning party's `defs[]` array. Both clients must produce identical entity strings or the DJB hash diverges — see [gameFlow.md → Sync](./gameFlow.md#sync).
 - `turn`: `int` Turn number of the battle
 - `ordinal`: `int` Indicates the action number in the turn. Sync message always has ordinal 0 as it indicates the start of a new turn
-- `hash`: `int` Both clients generate a hash. The server relays each side's sync message to the opponent without computing the hash itself; it compares the two only to decide whether the battle counts for its units (#416). The hash is a DJB hash on the hash string which is composed of game data. More info [here](https://github.com/Pieloaf/BSF-Custom-Server/issues/2).- `team`: `string` String of the user id. I think the functionality for the team name was never fully implemented and so this field is unused.
+- `hash`: `int` Both clients generate a hash. The server relays each side's sync message to the opponent without computing the hash itself; it compares the two only to decide whether the battle counts for its units (#416). The hash is a DJB hash on the hash string which is composed of game data. More info [here](https://github.com/Pieloaf/BSF-Custom-Server/issues/2).
+- `team`: `string` String of the user id. I think the functionality for the team name was never fully implemented and so this field is unused.
 - `hash_str`: `string` Seems to always be null in the sent data, but is used to generate the hash itself. See [here](https://github.com/Pieloaf/BSF-Custom-Server/issues/2#issuecomment-1321164727) for more.
 
 ```JSON
