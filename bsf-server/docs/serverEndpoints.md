@@ -752,7 +752,7 @@ The Flash client makes eight distinct calls into `/services/lobby/*` for squad c
 
 **What a friend match is worth was decided, not inherited.** It moves both players' rating and win/loss record exactly like a quick match, and **pays no renown and no unit kill credit at all**. The original server withheld all three; we kept only the last. The consequence, accepted knowingly, is that two players can trade wins to climb the leaderboard at no cost.
 
-*Measured at the end of one such battle: renown `+0` to both with an empty award breakdown, no unit kill credit, and both ratings and win/loss records written to ladder 0 (`937 -> 956` and `1023 -> 1004`, `battle_type = FRIEND`, `friend_battles` still 0). The **winner's** empty breakdown is the part that proves it — an ordinary winner is given the WIN award unconditionally, so an empty one can only mean the battle was friendly. A loser's is empty in any battle where they killed nothing, and proves nothing on its own.*
+*Measured at the end of one such battle: renown `+0` to both with an empty award breakdown, no unit kill credit, and both ratings and win/loss records written to ladder 0 (`937 -> 956` and `1023 -> 1004`, `battle_type = FRIEND`, `friend_battles` still 0). The **winner's** empty breakdown is the part that proves it — an ordinary winner is given the WIN award unconditionally, so an empty one can only mean the battle was friendly. A loser's can be empty in an ordinary battle too, and proves nothing on its own.*
 
 ### How the lobby behaves
 

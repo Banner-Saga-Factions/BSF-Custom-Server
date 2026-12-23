@@ -115,7 +115,7 @@ describe("POST /battle/killed/:session_key", () => {
         const finished = aSession.data.find((m: any) => m.class === ServerClasses.BATTLE_FINISHED_DATA);
         expect(finished).toBeDefined();
         // M1.5 Java values: winner KILLS=2 (× 1) + WIN=5 = 7. Loser killed nothing.
-        // UNDERDOG=0 (matchmaking enforces equal power), STREAK=0 (mocked DB returns
+        // UNDERDOG=0 (both parties have equal power here), STREAK=0 (mocked DB returns
         // win_streak=0 and party power=1<6), EXPERT=0 (startedAt backdated above).
         expect(finished.total_renown).toBe(7);
         expect(finished.victoriousTeam).toBe(String(aSession.account_id));

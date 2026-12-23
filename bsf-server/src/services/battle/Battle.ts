@@ -1198,7 +1198,7 @@ export const endgame = async (data: any): Promise<void> => {
     // write it never needed.
     //
     // Deliberately narrowed to friendly battles rather than "skip any zero". An ordinary
-    // loser who killed nothing also earns zero, and skipping theirs would thin out the
+    // loser who killed nothing can also earn zero, and skipping theirs would thin out the
     // coverage of the tests that check renown is written against the exact provider id
     // string rather than the precision-lossy number (#146/#140).
     const writes: Promise<unknown>[] = [
