@@ -539,7 +539,7 @@ The server uses Node's built-in `node:sqlite` module (`DatabaseSync` from `src/d
 
 ## Health & Debug Endpoints
 
-Five non-`/services/*` HTTP routes are mounted directly on the Express app and bypass the session-key middleware:
+The health check and the debug routes are mounted directly on the Express app and bypass the session-key middleware:
 
 | Route | Auth | Available in production? | Purpose |
 |---|---|---|---|

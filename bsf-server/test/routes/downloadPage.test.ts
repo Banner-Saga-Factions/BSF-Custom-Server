@@ -61,6 +61,20 @@ describe("The download page before the installer is out", () => {
         expect(linksIn(res.text).filter((href) => href.includes("/releases/download/"))).toEqual([]);
     });
 
+    it("says the steps below are for later, and that <file> stands for something", async () => {
+        const res = await pageFor(null);
+        expect(res.text).toContain("The steps below are for when it is out");
+        expect(res.text).toContain("<code>&lt;file&gt;</code> stands for");
+    });
+
+    // "Latest" becomes the installer's own release once that is published.
+    it("links the original game's own release, not whichever is the latest", async () => {
+        const res = await pageFor(null);
+        expect(linksIn(res.text).filter((href) => href.includes("/BSF-Client/releases"))).toEqual([
+            "https://github.com/Banner-Saga-Factions/BSF-Client/releases/tag/client-v1.0.1",
+        ]);
+    });
+
     it("already explains the fingerprint check and the Windows warning", async () => {
         const res = await pageFor(null);
         expect(res.text).toContain("Get-FileHash &lt;file&gt;");
@@ -80,6 +94,7 @@ describe("The download page once the installer is out", () => {
         // Capitals, as Get-FileHash prints it.
         expect(text).toContain(EXAMPLE.sha256.toUpperCase());
         expect(res.text).not.toContain("not out yet");
+        expect(res.text).not.toContain("The steps below are for when it is out");
         expect(res.text).not.toContain("{{");
     });
 
@@ -115,7 +130,7 @@ describe("Installer details with a mistake in them", () => {
         const res = await pageFor(bad);
         expect(res.text).toContain("The installer is not out yet");
         expect(res.text).not.toContain(".exe");
-        expect(logged).toHaveBeenCalledWith(expect.stringContaining("[DOWNLOAD PAGE]"));
+        expect(logged).toHaveBeenCalledWith(expect.stringContaining("[DOWNLOAD-PAGE]"));
     });
 
     it("the example the mistakes are made from is itself accepted", () => {

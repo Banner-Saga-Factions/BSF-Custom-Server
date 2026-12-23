@@ -7,9 +7,13 @@ import { escapeHtml, sendPage } from "./webPage";
 // mounted outside the session gate in app.ts. It is not the older /services/download (download.ts).
 //
 // The installer itself is never served from here, only linked on GitHub: the server gets 1 GB of
-// free outbound traffic a month (docs/Deployment.md), and one installer is about 741 MB.
+// free outbound traffic a month (docs/Deployment.md), and one installer is about 777 MB.
 
 const CLIENT_RELEASES = "https://github.com/Banner-Saga-Factions/BSF-Client/releases";
+
+// The original game's own release. Not ".../latest", which becomes the installer's release once
+// that is published.
+const ORIGINAL_GAME = `${CLIENT_RELEASES}/tag/client-v1.0.1`;
 
 const TITLE = "Download The Banner Saga Factions";
 
@@ -19,16 +23,17 @@ let template: string | null = null;
 try {
     template = readFileSync("./data/download-page.html", "utf-8");
 } catch (err) {
-    console.error("[DOWNLOAD PAGE] Failed to load data/download-page.html:", err);
+    console.error("[DOWNLOAD-PAGE] Failed to load data/download-page.html:", err);
 }
 
 const NOT_OUT_YET =
     `<p><strong>The installer is not out yet.</strong> There is nothing to install from this page today. ` +
     `When the installer is released, its name, its fingerprint and the link to it will be here. ` +
     `Until then, a setup file that says it is ours is not.</p>` +
+    `<p>The steps below are for when it is out. In them, <code>&lt;file&gt;</code> stands for the setup file.</p>` +
     `<p>You can already play with the original game, set up for the community server. It is a zip file, not an ` +
     `installer, and it needs Steam. Get it from ` +
-    `<a href="${CLIENT_RELEASES}/latest">our releases page on GitHub</a>.</p>`;
+    `<a href="${ORIGINAL_GAME}">our releases page on GitHub</a>.</p>`;
 
 function installerBlock(release: InstallerRelease): string {
     const file = escapeHtml(release.fileName);
@@ -54,7 +59,7 @@ function pageBody(text: string, release: InstallerRelease | null): string {
 function checked(release: InstallerRelease | null): InstallerRelease | null {
     const problem = release === null ? null : installerProblem(release);
     if (problem === null) return release;
-    console.error(`[DOWNLOAD PAGE] src/installerRelease.ts: ${problem}. The page says the installer is not out.`);
+    console.error(`[DOWNLOAD-PAGE] src/installerRelease.ts: ${problem}. The page says the installer is not out.`);
     return null;
 }
 

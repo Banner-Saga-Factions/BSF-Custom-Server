@@ -985,7 +985,7 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
 
   `GET /download`
 
-  The official place to get the Windows installer, for anyone, signed in or not (#465). It shows the setup file's name, version and SHA-256 fingerprint, how to check the fingerprint, and the warning Windows shows. The installer is linked on the BSF-Client releases page and never sent from here. The details are in `src/installerRelease.ts`: while that holds `null`, or anything that fails its checks (which also writes a `[DOWNLOAD PAGE]` line to the log), the page says the installer is not out. The rest of the text is `data/download-page.html`, read once at start-up; `503` with a short page if that file could not be read. Outside the session gate, and pinned in `test/protocol/session-required.test.ts`. Not related to `/services/download`, which no request can reach (#308).
+  The official place to get the Windows installer, for anyone, signed in or not (#465). It shows the setup file's name, version and SHA-256 fingerprint, how to check the fingerprint, and the warning Windows shows. The installer is linked on the BSF-Client releases page and never sent from here. The details are in `src/installerRelease.ts`: while that holds `null`, or anything that fails its checks (which also writes a `[DOWNLOAD-PAGE]` line to the log), the page says the installer is not out. The rest of the text is `data/download-page.html`, read once at start-up; `503` with a short page if that file could not be read. Outside the session gate, and pinned in `test/protocol/session-required.test.ts`. Not related to `/services/download`, which no request can reach (#308).
 
   ### Debug: Party Limit
 
