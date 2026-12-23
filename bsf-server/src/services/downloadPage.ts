@@ -46,9 +46,7 @@ function pageBody(text: string, release: InstallerRelease | null): string {
     const command = release === null ? "Get-FileHash <file>" : `Get-FileHash "$HOME\\Downloads\\${release.fileName}"`;
     const installer = release === null ? NOT_OUT_YET : installerBlock(release);
     // Functions, because a "$" in a plain replacement text has a special meaning.
-    return text
-        .replace("{{INSTALLER}}", () => installer)
-        .replace("{{CHECK_COMMAND}}", () => escapeHtml(command));
+    return text.replace("{{INSTALLER}}", () => installer).replace("{{CHECK_COMMAND}}", () => escapeHtml(command));
 }
 
 // Details with a mistake in them are never shown: a wrong fingerprint would tell every player that
