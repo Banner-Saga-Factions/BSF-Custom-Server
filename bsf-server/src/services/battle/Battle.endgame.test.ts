@@ -270,6 +270,9 @@ describe("endgame() pays a weaker loser the underdog bonus (#456)", () => {
             expect(pushedClass(s2, ServerClasses.BATTLE_FINISHED_DATA)).toBeDefined();
         });
 
+        const loserWrites = vi.mocked(addRenown).mock.calls.filter(([id]) => id === s2.external_id_str);
+        expect(loserWrites).toEqual([[s2.external_id_str, 0]]);
+        expect(vi.mocked(saveBattle).mock.calls[0][0].loser_renown).toBe(0);
         expect(loserReward(s2, battle).awards).toEqual({});
         expect(s2.accountData!.renown).toBe(LOSER_START);
     });

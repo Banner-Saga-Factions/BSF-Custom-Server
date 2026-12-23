@@ -57,7 +57,7 @@ On the confirmed final kill (or a surrender), `endgame()` (in `Battle.ts`) runs 
    |---|---|---|
    | WIN | 5 | Winner, always |
    | KILLS | 1 per enemy unit killed | Either side; the winner's is suppressed if the loser **surrendered** |
-   | UNDERDOG | up to 4 | Whichever side had the weaker party: 1 per point of power the other side had over theirs. A loser who gave up gets none (#456) |
+   | UNDERDOG | up to 4 | Whichever side had the weaker party: 1 per point of power the other side had over theirs. A loser who surrendered, left, went quiet or ran out of time gets none (#456) |
    | EXPERT | 2 | Winner, for a win in ≤ 30 s |
    | STREAK | 1 | Winner already on a 2+ win streak, both parties power ≥ 6 |
 
