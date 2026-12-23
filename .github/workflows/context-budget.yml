@@ -63,7 +63,7 @@ jobs:
             # Antigravity, another coding tool, loads an AGENTS.md with the CLAUDE.md beside it pulled in,
             # and drops whatever passes 24,000 bytes. So each AGENTS.md limit plus the limit of the
             # CLAUDE.md beside it must stay under 24,000: raise one only by lowering the other. The
-            # second loop below checks that, and that nothing else is pulled in.
+            # AGENTS.md loop below checks that, and that nothing else is pulled in.
             "AGENTS.md:2600"
             "bsf-server/AGENTS.md:1300"
             "bsf-server/.claude/rules/gotchas.md:27000"  # code traps: src/, test/, data/, settings files
@@ -123,14 +123,16 @@ jobs:
           # The sizes above do not count what a file pulls in with "@[label](path)". So an
           # AGENTS.md may pull in the CLAUDE.md beside it and nothing else, that CLAUDE.md may
           # pull in nothing, and their two limits together must stay under Antigravity's cap.
-          # `|| true` because grep exits 1 when it finds nothing, which would end this step.
-          pulled_in() { git show "HEAD:$1" | grep -oE '@\[[^]]*\]\([^)]*\)' || true; }
+          # Every "@[" counts, so one written in an unusual way still fails.
+          pull_count() { git show "HEAD:$1" | grep -aoF '@[' | wc -l; }
+          allowed='@[CLAUDE.md](CLAUDE.md)'
           cap=24000
           for path in "${!budgeted[@]}"; do
             [ "${path##*/}" = "AGENTS.md" ] || continue
             guide="${path%AGENTS.md}CLAUDE.md"
-            if [ "$(pulled_in "$path")" != "@[CLAUDE.md](CLAUDE.md)" ] || [ -n "$(pulled_in "$guide")" ]; then
-              echo "::error file=$path::$path must pull in the CLAUDE.md beside it, once, and nothing else; $guide must pull in nothing"
+            if [ "$(pull_count "$path")" -ne 1 ] || [ "$(pull_count "$guide")" -ne 0 ] ||
+              ! git show "HEAD:$path" | grep -qxF "$allowed"; then
+              echo "::error file=$path::$path must have the line $allowed and no other '@['; $guide must have no '@[' at all"
               echo "    Anything else that is pulled in counts towards the $cap bytes and is measured by nothing."
               fail=1
             fi
