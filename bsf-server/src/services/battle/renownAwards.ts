@@ -69,9 +69,13 @@ export function computeRenownAwards(input: RenownAwardsInput): RenownAwardsResul
 
     winner[BattleRenownAwardTypes.WIN] = WIN_AWARD;
 
+    // The weaker side is paid whether it won or lost, unless it gave up
+    // (BattleMonitor.java:1170-1182, #456). The winner cannot have given up.
     const powerGap = input.loserPower - input.winnerPower;
     if (powerGap > 0) {
         winner[BattleRenownAwardTypes.UNDERDOG] = Math.min(UNDERDOG_MAX, powerGap);
+    } else if (powerGap < 0 && !input.loserSurrendered) {
+        loser[BattleRenownAwardTypes.UNDERDOG] = Math.min(UNDERDOG_MAX, -powerGap);
     }
 
     if (input.battleDurationSec <= EXPERT_TIMER_SEC) {

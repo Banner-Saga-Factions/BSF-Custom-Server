@@ -161,6 +161,10 @@ describe("GET /login/discord/ (the page the game opens)", () => {
         const setCookie = res.headers["set-cookie"][0];
         expect(setCookie).toContain("HttpOnly");
         expect(setCookie).toContain("SameSite=Lax");
+        // Sent back only over https (#377).
+        expect(setCookie).toContain("Secure");
+        // Every page links the privacy policy.
+        expect(res.text).toContain('<a href="/privacy">');
     });
 
     it("says the sign-in has expired for a code it does not know, and shows nothing it was sent", async () => {
@@ -193,6 +197,21 @@ describe("POST /login/discord/start (Continue)", () => {
         expect(flow.location).toContain("scope=identify");
         expect(flow.location).toContain("prompt=consent");
         expect(flow.location).toContain(`state=${flow.state}`);
+    });
+
+    it("sets both of its cookies Secure, like the page's own (#377)", async () => {
+        const h = await newHandoff();
+        const page = await request(app).get(`/login/discord/?code=${h.code}`);
+        const confirmCookie = page.headers["set-cookie"][0].match(/bsf_confirm=([a-f0-9]+)/)?.[1] ?? "";
+        const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
+        const start = await request(app)
+            .post("/login/discord/start")
+            .type("form")
+            .set("Cookie", `bsf_confirm=${confirmCookie}`)
+            .send({ code: h.code, confirm });
+        const cookies = start.headers["set-cookie"] as unknown as string[];
+        expect(cookies).toHaveLength(2);
+        for (const c of cookies) expect(c).toContain("Secure");
     });
 
     it("refuses a Continue the page did not send: no cookie, or a different value", async () => {

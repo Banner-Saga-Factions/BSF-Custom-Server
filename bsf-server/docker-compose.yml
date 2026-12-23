@@ -12,6 +12,13 @@ services:
       - backend
     depends_on:
       - app
+    # #377: the same cap as the app's log below. The proxy can note a visitor's address when a
+    # connection fails, and the privacy policy says its log is capped too.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   app:
     build: .
@@ -25,6 +32,16 @@ services:
       # editing it -- and because running the image any other way, with nothing in
       # front, must not inherit it.
       TRUST_PROXY: "true"
+    # #377: keep at most five files of 10 MB of the app's log, then drop the oldest. The
+    # privacy policy promises the log does not grow for ever. It is a cap by size, not by
+    # time: a busy month keeps fewer days. Changing this replaces the container at the next
+    # deploy, and once the log has rotated its first lines are no longer the start-up
+    # (scripts/deploy-common.ps1, step 7).
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     volumes:
       - db-data:/data
     networks:

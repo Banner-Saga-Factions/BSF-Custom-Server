@@ -79,6 +79,55 @@ describe("computeRenownAwards — Java parity", () => {
             });
             expect(result.winner[BattleRenownAwardTypes.UNDERDOG]).toBeUndefined();
         });
+
+        // The original paid either side, as long as they did not give up
+        // (BattleMonitor.java:1170-1182). Ours paid only the winner until #456.
+        it("loser who fought to the end against a party 3 stronger → loser UNDERDOG=3, winner none", () => {
+            const result = computeRenownAwards({
+                ...baseInput,
+                winnerKills: 3,
+                loserKills: 2,
+                winnerPower: 9,
+                loserPower: 6,
+            });
+            expect(result.loser).toEqual({
+                [BattleRenownAwardTypes.KILLS]: 2,
+                [BattleRenownAwardTypes.UNDERDOG]: 3,
+            });
+            expect(result.loserTotal).toBe(5);
+            expect(result.winner).toEqual({
+                [BattleRenownAwardTypes.KILLS]: 3,
+                [BattleRenownAwardTypes.WIN]: 5,
+            });
+        });
+
+        it("loser facing a party 10 stronger → loser UNDERDOG capped at 4", () => {
+            const result = computeRenownAwards({ ...baseInput, winnerPower: 16, loserPower: 6 });
+            expect(result.loser[BattleRenownAwardTypes.UNDERDOG]).toBe(4);
+        });
+
+        it("loser stronger than the winner → UNDERDOG goes to the winner only", () => {
+            const result = computeRenownAwards({ ...baseInput, winnerPower: 6, loserPower: 9 });
+            expect(result.winner[BattleRenownAwardTypes.UNDERDOG]).toBe(3);
+            expect(result.loser).toEqual({});
+        });
+
+        it("weaker loser who gave up → no UNDERDOG", () => {
+            const result = computeRenownAwards({
+                ...baseInput,
+                winnerPower: 9,
+                loserPower: 6,
+                loserSurrendered: true,
+            });
+            expect(result.loser).toEqual({});
+            expect(result.loserTotal).toBe(0);
+        });
+
+        it("weaker loser of a friendly battle → no UNDERDOG", () => {
+            const result = computeRenownAwards({ ...baseInput, winnerPower: 9, loserPower: 6, isFriendly: true });
+            expect(result.loser).toEqual({});
+            expect(result.loserTotal).toBe(0);
+        });
     });
 
     describe("EXPERT", () => {

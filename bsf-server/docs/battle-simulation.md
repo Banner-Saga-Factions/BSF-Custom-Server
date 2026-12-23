@@ -57,13 +57,13 @@ On the confirmed final kill (or a surrender), `endgame()` (in `Battle.ts`) runs 
    |---|---|---|
    | WIN | 5 | Winner, always |
    | KILLS | 1 per enemy unit killed | Either side; the winner's is suppressed if the loser **surrendered** |
-   | UNDERDOG | up to 4 | Winner, scaling with how much stronger the loser's party was |
+   | UNDERDOG | up to 4 | Whichever side had the weaker party: 1 per point of power the other side had over theirs. A loser who surrendered, left, went quiet or ran out of time gets none (#456) |
    | EXPERT | 2 | Winner, for a win in ≤ 30 s |
    | STREAK | 1 | Winner already on a 2+ win streak, both parties power ≥ 6 |
 
    *(The flat `20 + kills × 3` is now only the `BSF_RENOWN_LEGACY_FORMULA=true` rollback, when that setting is switched on; it is off by default.)*
 
-   The table describes ours, and four of its rows differ from the original: after a surrender the original paid the kill bonus to the winner, for the loser's whole party, and nothing to the player who gave up; it paid the underdog and expert bonuses to a loser who fought to the end too; it measured the expert bonus by the turn clock a player chose (#220); and it paid the streak bonus only to a player whose own search was of a rated type, and, outside tournaments, a battle with a party under power 6 changed nobody's streak. See the [renown record](./audits/2026-12-original-rules-renown.md).
+   The table describes ours, and three of its rows differ from the original: after a surrender the original paid the kill bonus to the winner, for the loser's whole party, and nothing to the player who gave up; it paid the expert bonus to a loser who fought to the end too, and measured it by the turn clock a player chose (#220); and it paid the streak bonus only to a player whose own search was of a rated type, and, outside tournaments, a battle with a party under power 6 changed nobody's streak. See the [renown record](./audits/2026-12-original-rules-renown.md).
 
    Three more things about that table are easy to get wrong:
 
@@ -84,4 +84,4 @@ Because the server never sees the actual combat, the only cheats it can stop are
 
 The unclosable gap: **two *colluding* modified clients can still agree on a false outcome.** The server cannot tell without re-simulating the battle — which is exactly what lockstep avoids. This is the same trust boundary described in [`security.md`](./security.md) and [`.claude/rules/gotchas.md`](../.claude/rules/gotchas.md); it's a deliberate, documented limit, not a bug.
 
-*Last updated: 2026-09-10*
+*Last updated: 2026-12-22*

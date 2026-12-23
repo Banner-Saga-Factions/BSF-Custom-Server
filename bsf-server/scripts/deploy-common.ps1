@@ -407,13 +407,15 @@ docker compose up -d --build
 
     # ---- 7. Verify on the machine -------------------------------------------------------------------
     Write-Step "7/8  Checking the server after the rebuild"
-    # Waits up to a minute for the start-up line, then up to 20 seconds more for the Steam
-    # line. The first 200 lines of the log are the current
-    # container's start-up, which is where the lines worth checking are.
-    $ver = Invoke-OnVm $t (Join-RemoteCommand -Values @{ DIR = $t.RepoDir } -Text @'
+    # When the rebuild put a new server in place, waits up to a minute for its start-up line,
+    # then up to 20 seconds more for the Steam line. A new container starts a new log, so its
+    # first 200 lines are its start-up, which is where the lines worth checking are. A server
+    # left running is not waited for: its log is capped and rotates (docker-compose.yml, #377),
+    # so its first lines may no longer be the start-up at all. (No '!=' below: Invoke-OnVm
+    # refuses an exclamation mark.)
+    $ver = Invoke-OnVm $t (Join-RemoteCommand -Values @{ DIR = $t.RepoDir; APPBEFORE = $appBefore } -Text @'
 cd @DIR@
-for i in 1 2 3 4 5 6 7 8 9 10 11 12; do docker compose logs app 2>&1 | head -200 | grep -q 'listening on port 8082' && break; sleep 5; done
-for i in 1 2 3 4; do docker compose logs app 2>&1 | head -200 | grep -q 'Steam proof check:' && break; sleep 5; done
+test x$(docker compose ps -q app 2>/dev/null | head -1 | cut -c1-12) = x@APPBEFORE@ || { for i in 1 2 3 4 5 6 7 8 9 10 11 12; do docker compose logs app 2>&1 | head -200 | grep -q 'listening on port 8082' && break; sleep 5; done; for i in 1 2 3 4; do docker compose logs app 2>&1 | head -200 | grep -q 'Steam proof check:' && break; sleep 5; done; }
 docker compose ps
 echo '--- start of the app log:'
 ( docker compose logs app --no-log-prefix 2>&1 | head -200 | grep -aE 'BOOT|listening|migration|Cannot find module|WAL mode not active|Error|Steam proof check:' || true )
@@ -424,8 +426,18 @@ echo APPID=$(docker compose ps -q app 2>/dev/null | head -1 | cut -c1-12)
     $log = $ver.Output -join "`n"
     $problems = @()
     if (-not $ver.Ok)                                 { $problems += "the check itself failed" }
-    if ($log -notmatch 'Express server listening on port 8082') { $problems += "no 'listening on port 8082' line within a minute" }
-    if ($log -notmatch '\[BOOT\] NODE_ENV=production') { $problems += "not running with NODE_ENV=production" }
+    # Which server is running now, read here because the start-up checks below depend on it.
+    # Docker Compose replaces the running server only when the rebuild changed its image or its
+    # settings, so commits that touch nothing inside the image (docs, scripts) leave the old one
+    # running. The app container's id, read before and after, says which happened.
+    $appAfter = Get-MarkedValue $ver.Output 'APPID'
+    $replaced = [bool]$appAfter -and $appAfter -ne $appBefore
+    # A server left running may have rotated its start-up lines out of its log (#377), so their
+    # absence proves nothing. They are required only of a server this deploy started.
+    if ($replaced) {
+        if ($log -notmatch 'Express server listening on port 8082') { $problems += "no 'listening on port 8082' line within a minute" }
+        if ($log -notmatch '\[BOOT\] NODE_ENV=production') { $problems += "not running with NODE_ENV=production" }
+    }
     if ($log -match 'debug routes are ENABLED')       { $problems += "DEBUG ROUTES ARE ENABLED - anyone can reach them" }
     if ($log -match 'Cannot find module')             { $problems += "a 'Cannot find module' error" }
     if ($log -match 'WAL mode not active')            { $problems += "a 'WAL mode not active' warning" }
@@ -437,7 +449,11 @@ echo APPID=$(docker compose ps -q app 2>/dev/null | head -1 | cut -c1-12)
     # players chose, so a second such line means the answer cannot be trusted.
     $steamProof = 'unknown'
     $said = [regex]::Matches($log, '(?m)^\[CONFIG\] Steam proof check: (KEY REJECTED|OFF|ON -- but|ON)')
-    if ($said.Count -eq 1) {
+    if (-not $replaced) {
+        # Not this deploy's start-up, so whatever the log holds is not trusted: step 8 checks
+        # sign-in without knowing whether Steam proofs are checked.
+        Write-Host "  The server was left running, so its start-up lines were not checked (its log may have rotated past them)." -ForegroundColor Yellow
+    } elseif ($said.Count -eq 1) {
         $steamProof = @{ 'KEY REJECTED' = 'rejected'; 'OFF' = 'off'; 'ON -- but' = 'on-unproven'; 'ON' = 'on' }[$said[0].Groups[1].Value]
     } elseif ($said.Count -gt 1) {
         Write-Host "  The start-up log has $($said.Count) 'Steam proof check' lines where the server prints one, so none of them is trusted. Read the log by hand." -ForegroundColor Yellow
@@ -452,11 +468,6 @@ echo APPID=$(docker compose ps -q app 2>/dev/null | head -1 | cut -c1-12)
         if ($sizeAfter -notmatch '^\d+$') { $problems += "could not read the database file (is the app container running? see the table above)" }
     }
 
-    # Docker Compose replaces the running server only when the rebuild changed its image or its
-    # settings, so commits that touch nothing inside the image (docs, scripts) leave the old one
-    # running. The app container's id, read before and after, says which happened.
-    $appAfter = Get-MarkedValue $ver.Output 'APPID'
-    $replaced = [bool]$appAfter -and $appAfter -ne $appBefore
     if ($replaced) {
         Write-Host "  The rebuild put a new server in place (app container $appAfter; before: $(if ($appBefore) { $appBefore } else { 'none' }))."
     } elseif ($appAfter) {

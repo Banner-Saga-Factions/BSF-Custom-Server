@@ -26,7 +26,7 @@ data/*.db.bak-*
 #
 # BEFORE ADDING A WILDCARD HERE, read this. The files under data/ that the
 # running server opens are acc.json, accounts.json, first.json, lboard.json,
-# build-number, the database it creates itself — and data/factions.tar.gz,
+# privacy-policy.html, build-number, the database it creates itself — and data/factions.tar.gz,
 # which is the game download served by GET /download. That last one is easy to
 # miss: it is not in git (it is built separately and placed on the server), so
 # it is invisible when you list this folder on your own machine. A broad rule

@@ -106,7 +106,7 @@ When the last unit on a team is killed, `endgame()` is triggered automatically f
 4. Each player is sent both players' achievement progress **straight away**: `AchievementProgressData` objects (one per `AchievementType` per player, so ten in all; deltas are placeholder 0s — full achievement tracking is future work). These read nothing from the database, so they do not wait for step 5.
 5. DB writes (`Promise.all`): `addRenown()` for both players plus `saveBattle()` to the `battle` table; the two messages below are pushed only **after** these resolve, so nobody is shown renown that was not saved:
    - `RenownMessage` carrying the player's whole new renown balance (not what the battle paid)
-   - `BattleFinishedData` with `victoriousTeam`, `total_renown`, and a `rewards[]` array containing KILLS and (for winner) WIN award entries
+   - `BattleFinishedData` with `victoriousTeam`, `total_renown`, and a `rewards[]` array holding each player's own bonuses
 
 **Surrender path**: if `/battle/exit` is called while `battle.winner` is still `null`, the server declares the opponent the winner and runs the same `endgame()` flow above before cleaning up — both players still receive `BattleFinishedData` and renown.
 
@@ -114,4 +114,4 @@ After the match, the client POSTs to `services/game/location/{session_key}` — 
 
 ---
 
-*Last updated: 2026-07-25*
+*Last updated: 2026-12-22*
