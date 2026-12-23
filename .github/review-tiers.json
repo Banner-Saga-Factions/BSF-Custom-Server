@@ -47,7 +47,7 @@
             ]
         },
         {
-            "why": "the rules and skills Antigravity loads: it does not enforce our settings files, so these words stand in for them",
+            "why": "the files written for Antigravity alone: it does not enforce our settings files, so these words stand in for them",
             "paths": ["**/AGENTS.md", "**/.agents/**"]
         },
         {
