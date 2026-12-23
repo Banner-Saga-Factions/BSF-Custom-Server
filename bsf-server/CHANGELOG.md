@@ -25,6 +25,20 @@ end, and the deploy check copes with that.
 `docker-compose.yml` (10 MB × 5, both services); `scripts/deploy-common.ps1` step 7 requires the
 start-up lines only from a replaced container; `docs/privacy-data-map.md`. #377.
 
+### Erasing a player's account safely
+
+The server can now erase a player's account: their account, units, unlocks, ranking and player
+number are deleted, and in old matches their number and names (their own and their units') are
+removed while the scores and the opponent's side stay. It all happens as one step, so a failure
+part-way leaves nothing half-deleted. It refuses while the player is signed in. Nothing uses it
+yet: the page where players delete their own account comes next. A restored backup brings deleted
+accounts back, so the restore steps now say to tell players.
+
+*Technical:* `src/db/accountErasure.ts` (`eraseAccount`), `src/db/transaction.ts`
+(`runTransaction`), `inTransaction` in `src/db/connection.ts`, `src/services/accountErasure.ts`
+(`eraseAccountUnlessSignedIn`); `docs/database-schema.md`, `docs/Deployment.md`,
+`docs/privacy-data-map.md`. #412.
+
 ## [1.3.0] - 2026-12-22
 
 Live on the server since 2026-12-22. Announced to players in [Community Update #476](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/discussions/476), and described in a [security advisory](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/security/advisories/GHSA-jhrw-p48f-3hxx).
