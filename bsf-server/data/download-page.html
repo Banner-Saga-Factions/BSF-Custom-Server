@@ -1,0 +1,61 @@
+<!--
+  The body of the page at /download (#465). src/services/downloadPage.ts wraps it in the site's
+  plain page layout and fills in the two places in double curly brackets. The installer's name, version and
+  fingerprint are not kept here: they are in src/installerRelease.ts.
+  Keep this page small, with no scripts, images or outside files.
+-->
+<p>
+  This is the official download page for the Banner Saga Factions community server's game installer. The project is
+  run by volunteers. We are not Stoic, the studio that made the game.
+</p>
+
+<h2>The installer</h2>
+{{INSTALLER}}
+
+<h2>Check your download before you open it</h2>
+<p>
+  A fingerprint is a long code worked out from a file. If even one byte of the file changes, the code changes. If your
+  file's fingerprint is the same as the one on this page, your file is the one we made.
+</p>
+<ol>
+  <li>Open the Start menu, type <strong>PowerShell</strong>, and open <strong>Windows PowerShell</strong>.</li>
+  <li>
+    Type this and press Enter:<br />
+    <code style="overflow-wrap: anywhere">{{CHECK_COMMAND}}</code><br />
+    It has to point at the file you downloaded, so change it if you saved the file in another folder or under another name.
+  </li>
+  <li>
+    Compare the long code under <strong>Hash</strong> with the fingerprint on this page. Check all of it, not only the
+    start. Capital and small letters count as the same.
+  </li>
+</ol>
+<p><strong>If they are different, do not open the file.</strong> Delete it and download it again from this page.</p>
+
+<h2>The warning Windows shows</h2>
+<p>
+  Our installer is not signed, which means Windows cannot tell you who made it, so it shows a warning first. This is
+  what we saw when we tested it:
+</p>
+<ol>
+  <li>
+    The window is titled <strong>"Windows protected your PC"</strong>. It says: "Microsoft Defender SmartScreen
+    prevented an unrecognized app from starting. Running this app might put your PC at risk." The only button is
+    <strong>Don't run</strong>.
+  </li>
+  <li>
+    Click <strong>More info</strong>. The window now also shows the setup file's name after "App:", and "Publisher:
+    Unknown publisher".
+  </li>
+  <li>
+    If the fingerprint matched, click <strong>Run anyway</strong>. The setup starts.
+  </li>
+</ol>
+<p>Windows can show the same warning for a fake file, so check the fingerprint first.</p>
+
+<h2>Need help?</h2>
+<p>
+  If the fingerprint is still different after a second try, or something else looks wrong, tell us on the
+  <a href="https://discord.gg/Jf3FNpV8gv">community Discord</a> or on
+  <a href="https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues">GitHub</a>. Both are public.
+</p>
+<p><small>Drafted with Claude (Anthropic); reviewed by a project volunteer.</small></p>
