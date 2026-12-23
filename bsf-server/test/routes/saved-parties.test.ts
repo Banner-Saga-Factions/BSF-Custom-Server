@@ -129,6 +129,7 @@ describe("Criterion 1: saving a party into one of five slots, under a name", () 
         ["a name of 25 characters", { slot: 0, name: "C".repeat(25) }, "name"],
         ["a name that is not text", { slot: 0, name: ["Ranked"] }, "name"],
         ["no name", { slot: 0 }, "name"],
+        ["a name holding a null character", { slot: 0, name: "Ran\0ked" }, "name"],
         ["slot 5", { slot: 5, name: "Ranked" }, "slot"],
         ["slot -1", { slot: -1, name: "Ranked" }, "slot"],
         ["half a slot", { slot: 1.5, name: "Ranked" }, "slot"],
@@ -269,6 +270,32 @@ describe("Criterion 6: the account reply the game reads at sign-in", () => {
             "roster_rows",
             "unlocks",
         ]);
+    });
+});
+
+describe("When stored data is damaged", () => {
+    it.each(["{bad", "null", "{}", "5", '"abc"', "[1]"])(
+        "lists the other parties when one holds %s",
+        async (stored) => {
+            const key = await signIn("770");
+            await save(key, { slot: 0, name: "Damaged", party: ["unit1"] });
+            await save(key, { slot: 1, name: "Fine", party: ["unit2"] });
+            db.prepare("UPDATE saved_party SET party_ids_json = ? WHERE slot = 0").run(stored);
+            const log = vi.spyOn(console, "error").mockClear();
+            const res = await list(key);
+            const logged = log.mock.calls.map((c) => String(c[0]));
+            expect(logged).toEqual([expect.stringContaining("saved_party slot 0")]);
+            expect(res.status).toBe(200);
+            expect(res.body.parties.map((p: any) => p.name)).toEqual(["Fine"]);
+        }
+    );
+
+    it("answers 409, not 500, when the roster holds something that is not a unit", async () => {
+        const key = await signIn("771");
+        await save(key, { slot: 0, name: "Fine", party: ["unit1"] });
+        const session = sessionHandler.getSessions().find((s) => s.session_key === key);
+        session!.accountData!.roster_json.push(null as any);
+        expect((await list(key)).status).toBe(409);
     });
 });
 

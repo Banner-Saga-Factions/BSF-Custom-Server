@@ -8,8 +8,7 @@
 -- may name a unit the player has since retired; the list route marks those as missing.
 --
 -- The limits (slots 0 to 4, names of 1 to 24 characters) are enforced in
--- src/services/roster.ts and not here: SQLite cannot change a CHECK without rebuilding the
--- table.
+-- src/services/roster.ts and not here.
 --
 -- No BEGIN/COMMIT here -- src/db/migrations.ts wraps each file in a transaction.
 

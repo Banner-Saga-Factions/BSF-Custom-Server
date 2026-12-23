@@ -12,7 +12,7 @@ import {
     MAX_ROSTER_ROWS,
     UNITS_PER_ROW,
 } from "../db/account";
-import { deleteSavedParty, getSavedParties, putSavedParty } from "../db/savedParties";
+import { deleteSavedParty, getSavedParties, putSavedParty, type SavedParty } from "../db/savedParties";
 import { partyPower } from "./queue";
 import { appearanceCountFor } from "../const";
 import { classDefFor, promotionCost, promotionRenownSpent } from "../classRanks";
@@ -116,13 +116,17 @@ RosterRouter.post("/party/arrange/:session_key?", async (req, res) => {
 });
 
 // Saved parties (#395): up to five named parties beside the active one. There is no route to load
-// one: the game puts the units in its party itself and sends /party/arrange.
+// one: that is left to the game, through /party/arrange.
 //
-// None of the three changes session.accountData or the /account/info reply. A refusal is a 400,
-// never a 404, and deleting an empty slot succeeds, so a request the game re-sends does no harm
-// (docs/client-contract.md -> R10).
+// None of the three changes session.accountData or the /account/info reply. A refusal is never a
+// 404, and deleting an empty slot succeeds (docs/client-contract.md -> R10).
 function isPartySlot(slot: unknown): slot is number {
     return Number.isInteger(slot) && (slot as number) >= 0 && (slot as number) < SAVED_PARTY_SLOTS;
+}
+
+// The database reads text back only as far as a null character, so a name may not hold one.
+function isPartyName(name: unknown): name is string {
+    return typeof name === "string" && name.length > 0 && name.length <= MAX_PARTY_NAME_LEN && !name.includes("\0");
 }
 
 const SLOT_ERROR = { error: `slot must be a whole number from 0 to ${SAVED_PARTY_SLOTS - 1}` };
@@ -136,20 +140,23 @@ RosterRouter.get("/parties/:session_key?", async (req, res) => {
     }
     if (!accountShapeOk(acc, res)) return;
 
+    let saved: SavedParty[];
     try {
-        const saved = await getSavedParties(session.account_id);
-        // A unit retired since the party was saved stays in `party`, is named in `missing`, and
-        // counts for nothing in `power`.
-        const parties = saved.map((p) => ({
-            ...p,
-            power: partyPower(acc.roster_json, p.party),
-            missing: idsNotInRoster(p.party, acc.roster_json),
-        }));
-        res.json({ parties });
+        saved = await getSavedParties(session.account_id);
     } catch (err) {
         console.error("[ROSTER] DB error during parties list:", err);
         res.sendStatus(500);
+        return;
     }
+    // Outside the try, so that a damaged roster gets the catch-all's 409 in app.ts, not a 500.
+    // A unit retired since the party was saved stays in `party`, is named in `missing`, and
+    // counts for nothing in `power`.
+    const parties = saved.map((p) => ({
+        ...p,
+        power: partyPower(acc.roster_json, p.party),
+        missing: idsNotInRoster(p.party, acc.roster_json),
+    }));
+    res.json({ parties });
 });
 
 RosterRouter.post("/parties/save/:session_key?", async (req, res) => {
@@ -166,8 +173,8 @@ RosterRouter.post("/parties/save/:session_key?", async (req, res) => {
         res.status(400).json(SLOT_ERROR);
         return;
     }
-    if (typeof name !== "string" || name.length === 0 || name.length > MAX_PARTY_NAME_LEN) {
-        res.status(400).json({ error: `name must be 1 to ${MAX_PARTY_NAME_LEN} characters` });
+    if (!isPartyName(name)) {
+        res.status(400).json({ error: `name must be 1 to ${MAX_PARTY_NAME_LEN} characters, with no null character` });
         return;
     }
     const problem = partyProblem(party, acc.roster_json);

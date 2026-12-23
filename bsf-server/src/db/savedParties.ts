@@ -11,12 +11,28 @@ export type SavedParty = {
     party: string[];
 };
 
+// The stored list of unit ids, or null when it is not one.
+function readParty(party_ids_json: string): string[] | null {
+    try {
+        const party = JSON.parse(party_ids_json);
+        return Array.isArray(party) && party.every((id) => typeof id === "string") ? party : null;
+    } catch {
+        return null;
+    }
+}
+
+// A row whose party cannot be read is logged and left out, so that it does not hide the others.
 export async function getSavedParties(account_id: number): Promise<SavedParty[]> {
     const rows = await query<{ slot: number; name: string; party_ids_json: string }>(
         "SELECT slot, name, party_ids_json FROM saved_party WHERE account_id = ? ORDER BY slot",
         [account_id]
     );
-    return rows.map((r) => ({ slot: r.slot, name: r.name, party: JSON.parse(r.party_ids_json) }));
+    return rows.flatMap((r) => {
+        const party = readParty(r.party_ids_json);
+        if (party) return [{ slot: r.slot, name: r.name, party }];
+        console.error(`[DB] saved_party slot ${r.slot} of account ${account_id} is not a list of unit ids`);
+        return [];
+    });
 }
 
 // Replaces whatever the slot held, so a repeat is safe.
