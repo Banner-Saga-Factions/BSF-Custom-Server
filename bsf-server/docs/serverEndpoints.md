@@ -449,7 +449,7 @@ Key|Value|Description
 - `400` — `forcematch` names the caller themselves (a request nothing could ever satisfy)
 - `409` — player is already in the queue, or an earlier ranked or tournament start of theirs is still looking up their rating (#413)
 - `409` — the player cancelled, signed out, signed in again or lost their session while a ranked or tournament start was looking up their rating; the search does not join the queue (#413)
-- `409` — the player's session ended just before the start was handled (#413)
+- `409` — the player's session ended between the sign-in check and the start (#413)
 
   **On match:** the handler tries once, straight away, to pair this player with somebody already waiting. A player who has just joined only pairs on the spot with an opponent of almost identical strength; anyone else waits, and a background pass every five seconds retries them against a slowly widening range of strengths and ratings. Either way, when a pair is made both entries leave the queue, a `Battle` is constructed, and `BattleCreateData` is pushed to **both** sessions. Each client receives it on its next `GET services/game/{session_key}`. The full pairing rules are in [`ARCHITECTURE.md`](./ARCHITECTURE.md#2-queue-service-srcservicesqueuets).
 

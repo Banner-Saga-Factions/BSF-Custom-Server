@@ -785,7 +785,7 @@ describe("every way of leaving the queue is announced (#210)", () => {
         expect(reportsOf(w.pushed, GameModes.RANKED)).toHaveLength(1);
     });
 
-    // #413: a cancel used to take out one search only, so a second one could still be matched.
+    // #413: a cancel used to take out one search only.
     it("takes out every search a player has, not just the first", async () => {
         const w = await watcher();
         await installSessionMock([w.session]);

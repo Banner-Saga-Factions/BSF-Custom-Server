@@ -193,7 +193,7 @@ type QueueItem = {
 }
 ```
 
-**Reliability:** Entries are evicted after 5 minutes via `setInterval`. On re-login or logout, `dequeuePlayer(session_key)` is called before the session is removed, and takes out every search that session has, including one still starting (#413). A start also checks for itself that its session has not ended, because another request can be handled between the sign-in check in `app.ts` and the route (Express hands a request on with `setImmediate`). Matchmaking looks up the opponent by `session_key` — if the session is gone, the stale entry is removed and matching fails gracefully.
+**Reliability:** Entries are evicted after 5 minutes via `setInterval`. On re-login or logout, `dequeuePlayer(session_key)` is called before the session is removed, and takes out every search that session has, including one still starting (#413). A start also checks for itself that its session has not ended, because another request can be handled between the sign-in check in `app.ts` and the route. Matchmaking looks up the opponent by `session_key` — if the session is gone, the stale entry is removed and matching fails gracefully.
 
 ### 3. Battle Service (`src/services/battle/`)
 

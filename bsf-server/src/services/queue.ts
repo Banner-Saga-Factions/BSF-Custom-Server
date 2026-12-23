@@ -817,6 +817,19 @@ const readElo = async (account_id: number, tourney_id: number): Promise<number> 
     }
 };
 
+const isSignedIn = (session: Session): boolean =>
+    sessionHandler.getSession("session_key", session.session_key) === session;
+
+/**
+ * Whether this player may start a search. Not if they already have one, which includes a search
+ * still reading its rating, and not if the session has ended: the sign-in check in app.ts passes the
+ * request on, and a sign-out or a second sign-in can be handled before the start runs (#413).
+ */
+const mayStart = (session: Session): boolean =>
+    isSignedIn(session) &&
+    !startingSearches.has(session.account_id) &&
+    !gameQueue.some((i) => i.account_id === session.account_id);
+
 /**
  * Give up the place a start held in startingSearches, and say whether its search may still join
  * (#413). It may not if, while the rating was being read, the player cancelled, signed out, signed
@@ -829,23 +842,15 @@ const mayStillJoin = (session: Session, starting: { session_key: string }): bool
     // Another start may hold the place by now (cancel, then start again), so clear only our own.
     if (startingSearches.get(session.account_id) !== starting) return false;
     startingSearches.delete(session.account_id);
-    return sessionHandler.getSession("session_key", session.session_key) === session;
+    return isSignedIn(session);
 };
 
 // join or leave game queue
 QueueRouter.post("/start/:session_key", async (req, res) => {
     let session: Session = (req as any).session;
 
-    // The sign-in check in app.ts passes the request on, and a sign-out or a second sign-in can be
-    // handled before this runs, so the session it found may have ended (#413).
-    if (sessionHandler.getSession("session_key", session.session_key) !== session) {
-        res.sendStatus(409);
-        return;
-    }
-
-    // Fix #7: prevent the same player from entering the queue twice. A search still reading its
-    // rating counts too (#413).
-    if (startingSearches.has(session.account_id) || gameQueue.some((i) => i.account_id === session.account_id)) {
+    // Fix #7: prevent the same player from entering the queue twice.
+    if (!mayStart(session)) {
         res.sendStatus(409);
         return;
     }
