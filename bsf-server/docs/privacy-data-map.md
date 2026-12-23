@@ -38,7 +38,7 @@ The evidence behind every statement in the privacy policy (`data/privacy-policy.
 | Discord gives the user number and username | `getDiscordUser` (`discord.ts`) |
 | Google Cloud, United States | The machine is in `us-central1-a` and the backup bucket in `us-central1` (`docs/Deployment.md`) |
 | The original game asks Stoic for news | The client's `GameConfig` asks `stoicstudio.com` on launch (`bsf-client/docs/driving-the-client.md` ([local](../../bsf-client/docs/driving-the-client.md) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/driving-the-client.md)), the news-fetch error); Wave 2 of #377 removes the request from our rebuilt game. The page says only "we plan to remove this request", and that the web site is still online (checked 2026-12-02: the host answers, the news file gives 404), so it receives the player's address. **Until Wave 2 ships, nothing may say the request is gone** |
-| No advertising, tracking or analytics | The only outside calls in `src/` are the Steam check, the two Discord calls, and the message of the day, which reads public GitHub discussions and sends nothing about any player (`src/services/messageOfTheDay.ts`) |
+| No advertising, tracking or analytics | The only outside calls in `src/` are the two Steam checks (`steamTicket.ts` for the game, `steamOpenId.ts` for the delete page), the two Discord calls, and the message of the day, which reads public GitHub discussions and sends nothing about any player (`src/services/messageOfTheDay.ts`) |
 
 ## Logs and backups
 
@@ -47,22 +47,28 @@ The evidence behind every statement in the privacy policy (`data/privacy-policy.
 | Logs hold Steam and Discord numbers, player numbers and names | For example `[SESSION] ... user_id=`, `[AUTH] Steam sign-in refused for <id>`, `[DISCORD] Discord step finished for <id>`, `[BATTLE] User <id> (account_id=...)`, `[GAME-POLL] START: <name>` (all in `src/`); the channels are listed in [`observability.md`](observability.md#log-channels) |
 | No IP address on purpose | No `console.` line in `src/` prints `req.ip` or a socket address |
 | The proxy may note an address when a connection fails | Caddy writes no access log (`Caddyfile` has no `log` line), but its own error lines can carry the visitor's address. **Not measured; the Release step counts such lines on production** |
-| Sign-in attempts remembered per address for a minute, in memory | `loginLimiter` (`auth.ts`) and the three Discord limiters (`discord.ts`): `express-rate-limit` with `windowMs` of one minute and its built-in memory store |
+| Sign-in attempts remembered per address for a minute, in memory | `loginLimiter` (`auth.ts`) and the limiters in `discord.ts` and `accountDelete.ts`: `express-rate-limit` with `windowMs` of one minute and its built-in memory store |
 | Logs capped by size | `logging` on both services in `docker-compose.yml`: five files of 10 MB each, oldest dropped. Docker cannot cap by time |
 | The game keeps logs on the player's PC | The client writes its log files under `%APPDATA%\TheBannerSagaFactions\Local Store\logs\` (the same guide, its log-file table), outside the install folder; the installer (client `installer/bsf-factions.iss`) has no `[UninstallDelete]` section, so uninstalling does not remove them. Not measured |
 | Daily backup, kept 14 days | `deploy/bsf-backup.sh` on `bsf-backup.timer` (03:15 UTC); the bucket's lifecycle rule deletes after 14 days (`docs/Deployment.md`, backup section), and the machine keeps its three newest copies (`KEEP=3`). **Confirm the lifecycle rule on production before publishing** |
 
 ## Deleting
 
-The deletion paragraph describes Waves 3 and 4 of #412. Wave 3 (the erasing itself) is built; Wave 4 (the page) is not, and re-reads the paragraph against what it builds.
+The deletion paragraph describes Waves 3 and 4 of #412: the erasing itself, and the page at `/account/delete` (`src/services/accountDelete.ts`). Wave 4 re-read the paragraph against what it built (2026-12-20).
 
-| Policy says | Where it is, or will be, true |
+| Policy says | Where it is true |
 |---|---|
 | Removes account, units, progress, unlocks, ranking, player number | `eraseAccount` (`src/db/accountErasure.ts`) deletes the `accounts`, `unlocks` and `account_numbers` rows and every `ranking` row, in one all-or-nothing step, also when there is a number and no `accounts` row |
 | Matches kept with that side's number and names removed | `eraseAccount`: in each `battle` row, that side of `winner_account_id`, `loser_account_id`, `battle_victor_team` is emptied, and in `parties_json` its `display_name`, `user`, `team` and every unit name; the opponent's side is not changed |
 | Signing in again starts a new account | `eraseAccount` keeps no list of deleted ids, and the log line written after erasing (`src/services/accountErasure.ts`) gives counts only |
 | Cannot be signed in to the game at the same time | `eraseAccountUnlessSignedIn` (`src/services/accountErasure.ts`) refuses while the account has a session; lobby lists are not checked |
-| Made-up numbers cannot be deleted on the page | Wave 4: no proof exists for them. The operator tool for these is its own issue |
+| Delete it yourself at `/account/delete`, signing in with Steam or Discord | `src/services/accountDelete.ts`: Steam's own sign-in page (`src/services/auth/steamOpenId.ts`) or Discord (the shared return step in `discord.ts`); a Steam proof only reaches a Steam account and a Discord proof only a Discord account (`src/db/accountLookup.ts`, and again in `eraseAccount`) |
+| A crashed game is let go after about 35 minutes | `SESSION_TTL_MS` (30 minutes, `auth.ts`) plus the sweep that runs every 5 minutes (`reapStaleSessions`, `auth.ts`) |
+| The page shows which account before deleting | The confirm step shows the `accounts.username`, or the player number when there is no account row, with a tick box |
+| Steam and Discord accounts are deleted separately | Each proof reaches only its own route's account (row above) |
+| Made-up numbers, and a few early Discord accounts, cannot be deleted on the page | Made-up numbers have no proof. An early Discord id (before August 2015) filed under Steam (`accountNumberSeed.ts -> providerOfExistingAccount`, `docs/security.md`) is found as "other route" by `findAccountToDelete`, and the page says it cannot check it. Both are sent to GitHub or the community Discord; the operator tool for them is #428 |
+| Steam, on the delete page, tells us only the Steam account number | Steam's sign-in reply carries the account's address and a signature; the server keeps none of it and posts it back to Steam to confirm (`steamOpenId.ts`) |
+| Signing in on the page creates nothing | `findAccountToDelete` only reads; the Discord return step's delete branch runs before `accountNumberFor`; tested in `accountLookup.integration.test.ts` and `accountDelete.test.ts` |
 | Leaderboards show 2013 names deletion cannot reach | `data/lboard.json`, the original game's baseline, read by `src/db/leaderboard.ts` |
 
 ## Checks only the live server can answer

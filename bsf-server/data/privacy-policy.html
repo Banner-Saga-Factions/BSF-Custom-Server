@@ -6,7 +6,7 @@
   Every statement below is matched to the code in docs/privacy-data-map.md. Change the two
   together, and change "Last updated".
 -->
-<p><strong>Last updated: 2 December 2026.</strong></p>
+<p><strong>Last updated: 21 December 2026.</strong></p>
 <p>
   <em>How this page was made:</em> an AI assistant (Claude, made by Anthropic) helped draft this page and check it
   against the server's code. A project volunteer read and approved it.
@@ -95,6 +95,8 @@
   <li>
     <strong>Steam (Valve).</strong> When you sign in with Steam, the server sends the sign-in proof the game gives it
     to Steam. Steam tells us which Steam account the proof belongs to, and the server checks that it is yours.
+    On the page for deleting your account, you sign in on Steam's own web page instead; Steam tells us only your
+    Steam account number, and the server asks Steam to confirm it.
   </li>
   <li>
     <strong>Discord.</strong> When you sign in with Discord, we ask Discord only for your basic profile. Discord tells
@@ -141,9 +143,12 @@
 
 <h2>Deleting your account</h2>
 <p>
-  You can delete your account yourself at <a href="/account/delete">/account/delete</a>. To prove the account is
+  You can delete your account in this game yourself at <a href="/account/delete">/account/delete</a>. This does not
+  delete or change your Steam or Discord account. To prove the account is
   yours, you sign in there with the same Steam or Discord account you play with. You cannot be signed in to the
-  game at the same time, so close it first.
+  game at the same time, so close it first; if the game crashed, the server lets go of it after about 35 minutes.
+  Before anything is deleted, the page shows which account it will delete and asks you to confirm. If you play
+  with both a Steam and a Discord account, they are separate accounts, and you delete each one separately.
 </p>
 <p>Deleting:</p>
 <ul>
@@ -161,7 +166,8 @@
 </p>
 <p>
   If you signed in with a made-up number rather than Steam or Discord, there is no way to prove the account is
-  yours, so it cannot be deleted on that page. Ask us if you want it removed.
+  yours, so it cannot be deleted on that page. A few Discord accounts made before August 2015 cannot be deleted
+  there either; the page tells you if yours is one of them. Ask us if you want either removed.
 </p>
 <p>
   The leaderboards also show usernames from the original 2013 game. They belong to no account here, and deleting

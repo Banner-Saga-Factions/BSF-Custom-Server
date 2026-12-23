@@ -12,6 +12,7 @@ import { RosterRouter } from "./services/roster";
 import { LobbyRouter } from "./services/lobby";
 import { DiscordLoginRouter } from "./services/auth/discord";
 import { PrivacyRouter } from "./services/privacy";
+import { AccountDeleteRouter } from "./services/accountDelete";
 import { addRenown } from "./db/account";
 import { trustProxy } from "./const";
 
@@ -62,6 +63,9 @@ app.use("/services", ServiceRouter);
 app.use("/login/discord", DiscordLoginRouter);
 // #377: the privacy policy, for anyone, so outside the session gate.
 app.use("/privacy", PrivacyRouter);
+// #412: deleting an account. The player proves who they are by signing in with Steam or Discord
+// in the browser, not with a game session, so this sits outside the gate too.
+app.use("/account/delete", AccountDeleteRouter);
 
 // Debug-only: blocked in production (C-3 — unauthenticated, game-integrity risk)
 if (process.env.NODE_ENV !== "production") {
