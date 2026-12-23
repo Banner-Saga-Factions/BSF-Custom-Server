@@ -6,7 +6,7 @@ All endpoints are formatted as `services/{service name}/{some action}/{session k
 
 There is a looooot of data so this will be very much WIP for a long time and subject to change as more of the data is understood.
 
-Two routing exceptions worth noting: the login route is `services/auth/login/11` (the trailing `11` is the game's protocol version, not a session key), and the Steam-overlay no-op uses `services/session/steam/overlay/*`. Routes outside `services/*` (`/login/discord/*`, `/account/delete/*`, `/privacy`, `/health`, `/debug/*`) bypass the session-key middleware entirely.
+Two routing exceptions worth noting: the login route is `services/auth/login/11` (the trailing `11` is the game's protocol version, not a session key), and the Steam-overlay no-op uses `services/session/steam/overlay/*`. Routes outside `services/*` (`/login/discord/*`, `/account/delete/*`, `/privacy`, `/download`, `/health`, `/debug/*`) bypass the session-key middleware entirely.
 
 **Transport pattern.** Every battle/chat route below is "fire-and-forget at the request level" — the handler returns `200 OK` with no useful body, and the actual response is pushed via `session.pushData()` into the recipient's buffer and delivered on their next `GET services/game/{session_key}` long-poll. Auth/account/queue routes return inline. The Quick Reference Table at the bottom of this file classifies each route.
 
@@ -979,6 +979,12 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
 
   The privacy policy as a web page, for anyone, signed in or not (#377). The text is `data/privacy-policy.html`, read once at start-up; `503` with a short page if that file could not be read. Every other page the server shows in a browser links it at the bottom. Outside the session gate, and pinned in `test/protocol/session-required.test.ts`.
 
+  ### Official download page
+
+  `GET /download`
+
+  The official place to get the Windows installer, for anyone, signed in or not (#465). It shows the setup file's name, version and SHA-256 fingerprint, how to check the fingerprint, and the warning Windows shows. The installer is linked on the BSF-Client releases page and never sent from here. The details are in `src/installerRelease.ts`: while that holds `null`, or anything that fails its checks (which also writes a `[DOWNLOAD PAGE]` line to the log), the page says the installer is not out. The rest of the text is `data/download-page.html`, read once at start-up; `503` with a short page if that file could not be read. Outside the session gate, and pinned in `test/protocol/session-required.test.ts`. Not related to `/services/download`, which no request can reach (#308).
+
   ### Debug: Party Limit
 
   `GET /debug/party-limit`
@@ -1025,9 +1031,10 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
 | `/account/delete/steam-return` | GET | Direct (browser page) |
 | `/account/delete/confirm` | POST | Direct (browser page) |
 | `/privacy` | GET | Direct (browser page) |
+| `/download` | GET | Direct (browser page) |
 | `/health` | GET | Direct |
 | `/debug/party-limit` | GET | Direct (dev only) |
 
 ---
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-23*
