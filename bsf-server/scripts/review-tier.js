@@ -80,10 +80,12 @@ const gitNames = (...args) =>
         .filter(Boolean);
 
 // A tier-2 path that matches no file protects nothing, and nothing else would notice: the check
-// that catches stale file names in documents (path-rot) does not read this list.
+// that catches stale file names in documents (path-rot) does not read this list. A group marked
+// "defensive" is left out: it names files that may never exist.
 function staleTier2Paths(list) {
     const tracked = gitNames("ls-files", "-z");
     return list.tier2
+        .filter((group) => !group.defensive)
         .flatMap((group) => group.paths)
         .filter((glob) => !tracked.some((f) => globToRegExp(glob).test(f)));
 }

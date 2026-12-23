@@ -189,10 +189,42 @@ step moved first, the same inputs and 400,000 random ones came out clean.
 **The lesson:** when a fix adds a step to a rule whose steps run in order, check where the step sits,
 not only what it does. Test the rule as written, not as intended.
 
+## The server guide: cases behind its rules
+
+The rules are in [`../CLAUDE.md`](../CLAUDE.md). These lines stood beside them until 2026-12-23,
+when the guide was cut so that another coding tool, Antigravity, could load it whole
+([why there is a limit](README.md#what-antigravity-loads)).
+
+- **Every command that changes something is explained first** (*Working Style*). The rule this
+  replaced gated only file-modifying calls, so a `git push` or `gh pr create` never needed a `y`.
+- **`.claude/` settings, hooks and command files count as code** (*Working Style*). They are code in
+  all but location: a settings file decides what may run without asking, a hook runs without anyone
+  asking (see [#264](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/264)), and a
+  command file can do both, through the settings at its top, once it is run.
+- **Write shorter** (*Working Style*). New prose correcting [`client-contract.md`](client-contract.md)
+  brought about 3.8 errors per 100 lines, so length is a source of errors.
+- **Process work waits** (*The backlog*). Tidying documents, rules and tooling is real work and it is
+  allowed, but it always has an obvious next step where product work needs a decision first, so it
+  wins by default unless a rule stops it.
+- **Link only an observed dependency** (*The backlog*). #249 was once said to block three items, and
+  only one was shown to depend on it.
+- **Reusable findings go in `docs/`** (*Documentation conventions*). The matchmaking-window math, the
+  Elo parity rules and the 32-bit account-id model each got re-explained more than once before they
+  were written down.
+
 ## Moving text between documents
 
 The rules are in [`../CLAUDE.md`](../CLAUDE.md) under *Documentation conventions*. These are the
-cases behind two of them.
+cases behind three of them.
+
+### A moved section the link check could not see (2026-09-09)
+
+The link check inspects the paths of files a change deletes or renames, so a change that moves text
+between documents without deleting a file gives it nothing to look at: it passes green having
+checked nothing, which reads like coverage and is not. Measured on 2026-09-09, when trimming
+[`../CLAUDE.md`](../CLAUDE.md) moved four sections: **ten** citations needed repointing and the check
+saw none of them. Two of those ten were comments in the code. Tracked as
+[#255](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/255).
 
 ### Hiding a file name the reader needed (2026-09-08)
 

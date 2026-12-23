@@ -119,12 +119,12 @@ Measured on `bsf-guide-test` on 2026-11-18. Production let the same new address 
 
 The other half of the same question, and it costs more than it looks. Every block below runs in one of two shells, and they are not interchangeable:
 
-- **On your workstation that is PowerShell.** Blocks marked `powershell` are already written for it.
+- **On your workstation that is PowerShell.** Blocks marked `powershell` are written for it.
 - **On the VM that is a Linux shell.** Everything inside an SSH session is Bash.
 
-The cloud commands in Steps 0 and 1 run on your **workstation**, as do Step 7's bucket setup commands (the rest of Step 7 runs on the VM). They are written in Linux style, which costs you two things when you paste them into PowerShell.
+The cloud commands in Steps 0 and 1 run on your **workstation**, as do Step 7's bucket setup commands (the rest of Step 7 runs on the VM). They are written for PowerShell — each on a single line, with commas quoted — because two Linux-style habits break when pasted into PowerShell:
 
-- **A trailing `\` joins two lines in Bash and means nothing in PowerShell.** Paste such a command as a single line, or the first line runs on its own and the rest runs as a separate, broken command.
+- **A trailing `\` joins two lines in Bash and means nothing in PowerShell.** If you copy a multi-line command from Linux docs or wrap one with `\`, paste it as a single line, or the first line runs on its own and the rest runs as a separate, broken command.
 - **A value containing commas must be quoted.** PowerShell reads a bare comma as its list-building operator, so it takes the comma-joined value apart and hands the tool one item where you meant several. The tool then complains that your list is invalid when the list is fine, and you go looking in the wrong place.
 
 So the rule is: **quote every value that contains a comma** — no exceptions, and do not go looking for a list of which ones. Every such value below is written with its quotes already on and they must keep them. That covers the access-scope list, `--tags`, `--target-tags`, `--allow` and every `--format` expression, which is more places than anyone remembers, which is why the rule is stated instead of the list.
@@ -160,7 +160,7 @@ Skip this if the VM already exists.
 
 **On a brand-new project, switch Compute Engine on first.** It is off until you turn it on, and the first command you run otherwise stops and asks you to enable it before you have created anything. Confirmed the hard way on a fresh project, 2026-09-02:
 
-```bash
+```powershell
 gcloud services enable compute.googleapis.com --project=<PROJECT_ID>
 ```
 
@@ -168,29 +168,22 @@ Check in the billing console that a billing account is linked to the project as 
 
 One-time network setup next, only if the project has no default VPC network:
 
-```bash
+```powershell
 gcloud compute networks create default --subnet-mode=auto
 ```
 
 Then create the instance. Every flag here is load-bearing for the $0 outcome:
 
-```bash
-gcloud compute instances create bsf-server-vm \
-  --zone=us-central1-a \
-  --machine-type=e2-micro \
-  --image-family=debian-12 --image-project=debian-cloud \
-  --boot-disk-type=pd-standard --boot-disk-size=30GB \
-  --network=default --network-tier=STANDARD \
-  --tags="http-server,https-server"
+```powershell
+gcloud compute instances create bsf-server-vm --zone=us-central1-a --machine-type=e2-micro --image-family=debian-12 --image-project=debian-cloud --boot-disk-type=pd-standard --boot-disk-size=30GB --network=default --network-tier=STANDARD --tags="http-server,https-server"
 ```
 
 Confirm it came up as intended. This catches a silently upgraded disk type or network tier, which are the two easiest ways to leave the free tier without noticing:
 
-```bash
+```powershell
 gcloud compute instances list --filter="name=bsf-server-vm"
 gcloud compute disks describe bsf-server-vm --zone=us-central1-a --format="value(type.basename(),sizeGb)"
-gcloud compute instances describe bsf-server-vm --zone=us-central1-a \
-  --format="value(networkInterfaces[0].accessConfigs[0].networkTier)"
+gcloud compute instances describe bsf-server-vm --zone=us-central1-a --format="value(networkInterfaces[0].accessConfigs[0].networkTier)"
 ```
 
 Expect `pd-standard`, `30`, and `STANDARD`.
@@ -201,7 +194,7 @@ Do this **before** DNS and before the first start, because it forces a restart t
 
 An **access scope** is a ceiling on what a VM's built-in identity may do, applied on top of ordinary permissions. A fresh VM gets read-only storage access, so backup uploads fail — and changing it requires the instance to be **stopped**:
 
-```bash
+```powershell
 gcloud compute instances stop bsf-server-vm --zone=us-central1-a
 
 gcloud compute instances set-service-account bsf-server-vm --zone=us-central1-a --scopes="https://www.googleapis.com/auth/devstorage.read_write,https://www.googleapis.com/auth/logging.write,https://www.googleapis.com/auth/monitoring.write,https://www.googleapis.com/auth/service.management.readonly,https://www.googleapis.com/auth/servicecontrol,https://www.googleapis.com/auth/trace.append"
@@ -219,19 +212,16 @@ That list swaps read-only storage for read-write. It is **not** a superset of wh
 
 Creating the VM with `--tags=http-server,https-server` only labels it; the rules that act on those labels must exist in the network. Check first:
 
-```bash
+```powershell
 gcloud compute firewall-rules list --format="table(name,allowed[].map().firewall_rule().list(),sourceRanges.list(),targetTags.list())"
 ```
 
 You need inbound SSH, and inbound HTTP/HTTPS aimed at those tags. If they are missing:
 
-```bash
-gcloud compute firewall-rules create default-allow-ssh \
-  --network=default --allow=tcp:22 --source-ranges=0.0.0.0/0
+```powershell
+gcloud compute firewall-rules create default-allow-ssh --network=default --allow=tcp:22 --source-ranges=0.0.0.0/0
 
-gcloud compute firewall-rules create default-allow-http-https \
-  --network=default --allow="tcp:80,tcp:443" \
-  --target-tags="http-server,https-server" --source-ranges=0.0.0.0/0
+gcloud compute firewall-rules create default-allow-http-https --network=default --allow="tcp:80,tcp:443" --target-tags="http-server,https-server" --source-ranges=0.0.0.0/0
 ```
 
 Port 8082 does **not** need a rule — it is internal to the Docker network.
@@ -461,12 +451,11 @@ A compressed copy of this database is a few kilobytes, so a Cloud Storage bucket
 
 **Create the bucket**, pinned to `us-central1` (inside the free-tier region list), and expire objects after 14 days so stored bytes stay bounded:
 
-```bash
-gcloud storage buckets create gs://bsf-community-server-db-backups \
-  --location=us-central1 --default-storage-class=STANDARD --uniform-bucket-level-access
+```powershell
+gcloud storage buckets create gs://bsf-community-server-db-backups --location=us-central1 --default-storage-class=STANDARD --uniform-bucket-level-access
 
-printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":14}}]}' > /tmp/lifecycle.json
-gcloud storage buckets update gs://bsf-community-server-db-backups --lifecycle-file=/tmp/lifecycle.json
+[System.IO.File]::WriteAllText("$env:TEMP\lifecycle.json", '{"rule":[{"action":{"type":"Delete"},"condition":{"age":14}}]}')
+gcloud storage buckets update gs://bsf-community-server-db-backups --lifecycle-file "$env:TEMP\lifecycle.json"
 
 # Turn OFF soft delete. It is ON by default with a 7-day retention, which keeps
 # deleted objects billed for a week AND hides them from listings -- so the size
@@ -476,19 +465,14 @@ gcloud storage buckets update gs://bsf-community-server-db-backups --clear-soft-
 
 **Give the VM's identity permission to write to it.** Both an access scope and an IAM role must allow the write, and the error message does not say which one refused. Check what the service account already has before adding anything — Google often grants the default Compute Engine service account the project-wide **Editor** role, which covers object writes on its own:
 
-```bash
-gcloud projects get-iam-policy <PROJECT_ID> \
-  --flatten="bindings[].members" \
-  --filter="bindings.members:<PROJECT_NUMBER>-compute@developer.gserviceaccount.com" \
-  --format="value(bindings.role)"
+```powershell
+gcloud projects get-iam-policy <PROJECT_ID> --flatten="bindings[].members" --filter="bindings.members:<PROJECT_NUMBER>-compute@developer.gserviceaccount.com" --format="value(bindings.role)"
 ```
 
 If that prints `roles/editor`, the scope change in Step 0 was all you needed. This deployment adds a narrower binding anyway, so backups keep working if the Editor grant is ever removed:
 
-```bash
-gcloud storage buckets add-iam-policy-binding gs://bsf-community-server-db-backups \
-  --member=serviceAccount:<PROJECT_NUMBER>-compute@developer.gserviceaccount.com \
-  --role=roles/storage.objectAdmin
+```powershell
+gcloud storage buckets add-iam-policy-binding gs://bsf-community-server-db-backups --member=serviceAccount:<PROJECT_NUMBER>-compute@developer.gserviceaccount.com --role=roles/storage.objectAdmin
 ```
 
 **The nightly job** is [`deploy/bsf-backup.sh`](../deploy/bsf-backup.sh), put in place at `/usr/local/bin/` by the install step at the end of Step 4. It asks the database software itself for one consistent copy, compresses it, checks the result really is a database before uploading anything, and keeps three recent copies on the machine. Its schedule — [`deploy/bsf-backup.timer`](../deploy/bsf-backup.timer), 03:15 UTC nightly with `Persistent=true` so a missed run catches up after downtime — is installed but not switched on:
