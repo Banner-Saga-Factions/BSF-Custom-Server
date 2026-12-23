@@ -112,7 +112,7 @@ These cause real bugs when editing `src/`, so they live **in full** in [`.claude
 - **`roster_rows` is a grid-row count**, not a unit count — only `expandBarracks()` / `upsertAccount()` may write it.
 - **32-bit `account_id` vs 64-bit `user_id`** — using the wrong one diverges the DJB battle hash at turn 0.
 - **Session keys are 32 hex chars (128-bit)** since #53 — don't hardcode the old 16-char width.
-- **The session reaper frees the opponent before renown is saved.**
+- **Wait for `finishBattleForLeaver` before reading that player's account** in the same request, or the next save loses that battle's kills (#416).
 - **Judge whether a player is still there from `lastPollAt`** — only the game's own polling moves it, never a message the server sends; the session reaper, the online count and the battle checks all read it. [`observability.md`](observability.md#why-online-is-not-signed-in) → *Why "online" is not "signed in"*.
 - **`party_ids_json` drives turn order** — build party defs with `buildOrderedPartyDefs`, never `roster.filter(...)`.
 - **Stat-purchase deltas can be > 1 and negative** — validate the *resulting* value, not the sign.

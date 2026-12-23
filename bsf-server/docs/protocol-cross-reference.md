@@ -80,9 +80,9 @@ For request/response *shapes*, see [`serverEndpoints.md`](./serverEndpoints.md).
 
 > **Rules read 2026-11-16** for all eight original handlers and the unit rules beneath them:
 > [`audits/2026-11-original-rules-roster.md`](./audits/2026-11-original-rules-roster.md). Differences
-> it found that the rows above do not carry: a hired unit gets no start date (#332), a unit's
-> battles are never counted (#416), a party change is not told to the lobby (#419), and a stat
-> purchase is not held to the game's own limits (#420).
+> it found that the rows above do not carry: a hired unit gets no start date (#332), a party
+> change is not told to the lobby (#419), and a stat purchase is not held to the game's own limits
+> (#420).
 >
 > **Renown rules read 2026-12-07** for every charge and refund in this table:
 > [`audits/2026-12-original-rules-renown.md`](./audits/2026-12-original-rules-renown.md).
