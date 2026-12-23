@@ -219,21 +219,27 @@ The full per-battle record (per-side Elo before/after, renown, kills, surrender 
 | `battle_scene` | TEXT | | Map id (e.g. `greathall`). |
 | `battle_create_time` | INTEGER | NOT NULL | Epoch-ms. |
 | `battle_end_time` | INTEGER | | Epoch-ms. |
-| `battle_victor_team` | TEXT | | Winner's `account_id` as a string. |
+| `battle_victor_team` | TEXT | | Winner's `account_id` as a string. Empty (NULL) once the winner's account is erased. |
 | `battle_surrender` | INTEGER | NOT NULL DEFAULT 0 | `1` if won by surrender. |
 | `battle_turns` | INTEGER | | Meant for the turn count, but empty on every row: nothing raises the count it is copied from (found 2026-12-07, [`audits/2026-12-original-rules-battle.md`](audits/2026-12-original-rules-battle.md)). The per-turn log itself is not saved (#41). |
 | `battle_aborted` | INTEGER | NOT NULL DEFAULT 0 | Never written: this server has no way to call a battle off, so it is always `0`. |
 | `battle_renown` | INTEGER | NOT NULL DEFAULT 0 | Combined renown awarded. |
-| `winner_account_id` / `loser_account_id` | INTEGER | | 32-bit ids. |
+| `winner_account_id` / `loser_account_id` | INTEGER | | 32-bit ids. Empty (NULL) on the side of an erased account. |
 | `winner_renown` / `loser_renown` | INTEGER | NOT NULL DEFAULT 0 | Per-side renown. |
 | `winner_kills` / `loser_kills` | INTEGER | NOT NULL DEFAULT 0 | Per-side kill counts. |
 | `winner_elo_before` / `winner_elo_after` | INTEGER | | |
 | `loser_elo_before` / `loser_elo_after` | INTEGER | | |
-| `parties_json` | TEXT | | Both parties' snapshot (session keys stripped before write). |
+| `parties_json` | TEXT | | Both parties' snapshot (session keys stripped before write). In an erased account's party, `user`, `team`, `display_name` and every unit's `name` are null. |
 
 Indexes: `idx_battle_winner (winner_account_id)`, `idx_battle_loser (loser_account_id)`, `idx_battle_end (battle_end_time)`.
 **Writer** (`src/db/battles.ts`): `saveBattle(BattleRow)`, called once per battle from `endgame()`.
-**Readers:** none yet — written for future replay/parity tooling (integration-plan M6).
+**Readers:** none yet — written for future replay/parity tooling (integration-plan M6). A reader must cope with an erased side: see *Erasing an account* below.
+
+---
+
+## Erasing an account
+
+No table is linked to another in a way the database follows by itself, so erasing a player (#412) lists every table by hand, in one all-or-nothing step (`eraseAccount`, `src/db/accountErasure.ts`): it deletes the player's `accounts`, `unlocks`, `account_numbers` and every `ranking` and `saved_party` row, and in each `battle` row it played it empties that side's number and names (see the table above), leaving scores and the opponent's side as they were. It works when a player number has no `accounts` row. **A new table that holds player data must be added there**, and to [`privacy-data-map.md`](./privacy-data-map.md).
 
 ---
 

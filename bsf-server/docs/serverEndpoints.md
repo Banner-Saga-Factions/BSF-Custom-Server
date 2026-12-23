@@ -6,7 +6,7 @@ All endpoints are formatted as `services/{service name}/{some action}/{session k
 
 There is a looooot of data so this will be very much WIP for a long time and subject to change as more of the data is understood.
 
-Two routing exceptions worth noting: the login route is `services/auth/login/11` (the trailing `11` is the game's protocol version, not a session key), and the Steam-overlay no-op uses `services/session/steam/overlay/*`. Routes outside `services/*` (`/login/discord/*`, `/health`, `/debug/*`) bypass the session-key middleware entirely.
+Two routing exceptions worth noting: the login route is `services/auth/login/11` (the trailing `11` is the game's protocol version, not a session key), and the Steam-overlay no-op uses `services/session/steam/overlay/*`. Routes outside `services/*` (`/login/discord/*`, `/account/delete/*`, `/privacy`, `/health`, `/debug/*`) bypass the session-key middleware entirely.
 
 **Transport pattern.** Every battle/chat route below is "fire-and-forget at the request level" — the handler returns `200 OK` with no useful body, and the actual response is pushed via `session.pushData()` into the recipient's buffer and delivered on their next `GET services/game/{session_key}` long-poll. Auth/account/queue routes return inline. The Quick Reference Table at the bottom of this file classifies each route.
 
@@ -856,8 +856,8 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   HTML: the code, large, and "Is this the code shown in your game?" with a **Continue** button. Sets a
   `bsf_confirm` cookie that the button must echo. `410` page for an unknown or expired code. Works again
   and again while the hand-off waits, so the game's Retry can reopen it. Never framed by another site
-  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start`. `429` page once 10,000 Continue values
-  are waiting (#385).
+  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start` and `POST /account/delete/discord`.
+  `429` page once 10,000 Continue values are waiting (#385).
 
   ### Continue (browser)
 
@@ -880,6 +880,11 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   game is told the same message; **410** no valid state. The account itself is saved only at
   sign-in; this step stores the player's number if they have none yet (#140).
 
+  The delete page (*Account delete page* below) uses this same return address, so Discord's settings
+  need no second one. A state started there is marked for deleting: the step then shows the delete
+  page's confirm step instead, stores no number, logs no id, and its failure pages say "start again"
+  with a link instead of "go back to the game".
+
   ### Sign in with the key
 
   `POST /services/auth/login/11` with `password: "discord:<key>"` — see *Login* above. The Discord
@@ -891,6 +896,75 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
 
 ---
 
+## Account delete page
+
+Where a player deletes their own account (#412). The player proves the account is theirs by signing in
+with Steam or Discord in the browser, not with a game session, so these sit outside `/services`. A Steam
+proof only reaches a Steam account and a Discord proof only a Discord account. Nothing here creates a
+row, and nothing logs a Steam or Discord id. The answers are plain HTML pages from `sendPage`
+(`src/services/webPage.ts`), except past a cap, which answers `429` with a short JSON message. The caps
+are per address: 30 a minute for the page, 10 each for the Steam start, the Steam return and Delete.
+The Discord start shares the game's cap (`discordStartLimiter`), and the Discord return has none. All
+are skipped under `NODE_ENV=test`.
+
+Cookies are `HttpOnly; Secure; SameSite=Lax; Path=/account/delete` (`Lax`, because `Strict` would be
+dropped on the way back from Steam). There is no browser session: proving an account gives a one-time
+**pass**, held in memory for 5 minutes, which the confirm form must carry both as a field and as the
+`bsf_delete_pass` cookie.
+
+Code: `src/services/accountDelete.ts` (the routes), `src/services/auth/steamOpenId.ts` (Steam's browser
+sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accountErasure.ts` (the erase).
+
+  ### The page
+
+  `GET /account/delete`
+
+  What deleting does, a warning to close the game first, and two buttons, **Sign in with Steam** and
+  **Sign in with Discord**, each carrying the value of the `bsf_delete_form` cookie. Players who cannot
+  prove an account here are sent to GitHub issues or the community Discord, never to email.
+
+  ### Start a sign-in
+
+  `POST /account/delete/steam` (form: `form`) and `POST /account/delete/discord` (form: `form`)
+
+  `400` page when `form` does not match the cookie. Steam: `303` to Steam's sign-in page, with a return
+  address and realm built from `DISCORD_REDIRECT_URI`'s origin (never from the request) carrying a
+  one-time `state`, also set as the `bsf_delete_state` cookie. Discord: `303` to Discord exactly as
+  *Continue* above, with the state cookie on `Path=/login/discord`. `429` once 10,000 sign-ins of
+  that kind are waiting.
+
+  ### Back from Steam
+
+  `GET /account/delete/steam-return?state=…&openid.…`
+
+  The state must match its cookie and be unused and under 5 minutes old, else `410`; it is used up
+  before Steam is asked. Then every `openid.*` field must be text, the reply must name Steam's own
+  address, our exact return address, the same account in `claimed_id` and `identity` in the shape
+  `https://steamcommunity.com/openid/id/<17 digits>`, and Steam's signature must cover those fields.
+  The reply is then posted back, as `check_authentication`, to Steam's fixed address (never one the
+  reply names), with a 5-second limit and no redirects; only an `is_valid:true` line counts. `400`
+  refused, `502` Steam unreachable. On success, the confirm step below.
+
+  ### Confirm step (after either sign-in)
+
+  The lookup reads the player's stored number. **404** no account for that id. **409** the id is filed
+  under the other route (an early Discord id, before August 2015, filed under Steam): sent to GitHub
+  or the Discord. **429** 10,000 passes are waiting. **500** the lookup failed (the log says only that
+  it failed). **200** the account's name (or its player number when it has no account row), a tick box
+  and the Delete button; sets `bsf_delete_pass`.
+
+  ### Delete
+
+  `POST /account/delete/confirm` (form: `pass`, `understood=yes`)
+
+  `400` when `pass` does not match the cookie; `410` for an unknown, used or expired pass; `400` with
+  the confirm page again when the box is not ticked; `409` with the confirm page again while the
+  player is signed in to the game (the pass stays good, so they can close the game and press again);
+  `500` when the erase failed and undid itself (the log says only that it failed); `404` nothing left
+  to delete; `200` deleted.
+
+---
+
 ## Health & Debug Endpoints
 
   ### Health Check
@@ -898,6 +972,12 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   `GET /health`
 
   Liveness check used by Caddy / Docker. Returns `200 OK`. Bypasses session-key middleware.
+
+  ### Privacy policy
+
+  `GET /privacy`
+
+  The privacy policy as a web page, for anyone, signed in or not (#377). The text is `data/privacy-policy.html`, read once at start-up; `503` with a short page if that file could not be read. Every other page the server shows in a browser links it at the bottom. Outside the session gate, and pinned in `test/protocol/session-required.test.ts`.
 
   ### Debug: Party Limit
 
@@ -939,6 +1019,12 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
 | `/login/discord/` | GET | Direct (browser page) |
 | `/login/discord/start` | POST | Direct (browser; `303` to Discord) |
 | `/login/discord/oauth-callback` | GET | Direct (browser page) |
+| `/account/delete` | GET | Direct (browser page) |
+| `/account/delete/steam` | POST | Direct (browser; `303` to Steam) |
+| `/account/delete/discord` | POST | Direct (browser; `303` to Discord) |
+| `/account/delete/steam-return` | GET | Direct (browser page) |
+| `/account/delete/confirm` | POST | Direct (browser page) |
+| `/privacy` | GET | Direct (browser page) |
 | `/health` | GET | Direct |
 | `/debug/party-limit` | GET | Direct (dev only) |
 
