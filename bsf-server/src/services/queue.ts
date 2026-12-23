@@ -749,9 +749,17 @@ export const expireStaleSearches = (now: number = Date.now()): void => {
 const queueTimeoutHandle = setInterval(() => expireStaleSearches(), 60_000);
 queueTimeoutHandle.unref();
 
+// Ranked and tournament searches still reading the player's rating, so not in gameQueue yet, by
+// account_id (#413). A start holds its place here while it reads: a second start is refused, and
+// dequeuePlayer can call off a search that has not joined.
+const startingSearches = new Map<number, { session_key: string }>();
+
+/** Take out every search this session has, including one still starting (#413). */
 export const dequeuePlayer = (session_key: string): void => {
-    const item = gameQueue.find((i) => i.session_key === session_key);
-    if (item) removeFromQueue(item);
+    for (const [account_id, starting] of startingSearches) {
+        if (starting.session_key === session_key) startingSearches.delete(account_id);
+    }
+    removeFromQueue(...gameQueue.filter((i) => i.session_key === session_key));
 };
 
 // ELO_BEGIN matches src/services/battle/ranking.ts. Re-declared here to keep
@@ -794,12 +802,54 @@ const createQueueItem = (
     };
 };
 
+// Snapshot Elo at queue entry for modes that match on Elo. If the ranking row read fails (DB
+// locked, etc.), fall back to ELO_BEGIN rather than failing the request — same defensive default
+// applyBattleRankingUpdate uses at endgame.
+const readElo = async (account_id: number, tourney_id: number): Promise<number> => {
+    try {
+        return (await getOrCreateRanking(account_id, tourney_id)).battle_elo;
+    } catch (err) {
+        console.warn(
+            `[QUEUE] Elo snapshot failed for account_id=${account_id}, defaulting to ${ELO_BEGIN_FALLBACK}:`,
+            err
+        );
+        return ELO_BEGIN_FALLBACK;
+    }
+};
+
+const isSignedIn = (session: Session): boolean =>
+    sessionHandler.getSession("session_key", session.session_key) === session;
+
+/**
+ * Whether this player may start a search. Not if they already have one, which includes a search
+ * still reading its rating, and not if the session has ended: the sign-in check in app.ts passes the
+ * request on, and a sign-out or a second sign-in can be handled before the start runs (#413).
+ */
+const mayStart = (session: Session): boolean =>
+    isSignedIn(session) &&
+    !startingSearches.has(session.account_id) &&
+    !gameQueue.some((i) => i.account_id === session.account_id);
+
+/**
+ * Give up the place a start held in startingSearches, and say whether its search may still join
+ * (#413). It may not if, while the rating was being read, the player cancelled, signed out, signed
+ * in again or lost the session. Compares the session object, not the account: a player who signed
+ * in again has a session, but not this one.
+ *
+ * Not async on purpose, and the caller must join without awaiting anything after it.
+ */
+const mayStillJoin = (session: Session, starting: { session_key: string }): boolean => {
+    // Another start may hold the place by now (cancel, then start again), so clear only our own.
+    if (startingSearches.get(session.account_id) !== starting) return false;
+    startingSearches.delete(session.account_id);
+    return isSignedIn(session);
+};
+
 // join or leave game queue
 QueueRouter.post("/start/:session_key", async (req, res) => {
     let session: Session = (req as any).session;
 
-    // Fix #7: prevent the same player from entering the queue twice
-    if (gameQueue.some((i) => i.account_id === session.account_id)) {
+    if (!mayStart(session)) {
         res.sendStatus(409);
         return;
     }
@@ -869,22 +919,19 @@ QueueRouter.post("/start/:session_key", async (req, res) => {
 
     const tourney_id = 0; // No tournament UI today — all queues share tourney_id=0.
 
-    // Snapshot Elo at queue entry for modes that match on Elo. QUICK uses 0
-    // (matches Java VsFindEntry.java:191-193 and the pre-M2 BattlePartyData
-    // value). If the ranking row read fails (DB locked, etc.), fall back to
-    // ELO_BEGIN rather than failing the request — same defensive default
-    // applyBattleRankingUpdate uses at endgame.
+    // Modes that do not match on Elo use 0 (matches Java VsFindEntry.java:191-193 and the pre-M2
+    // BattlePartyData value).
     let elo = 0;
     if (MODE_CONFIG[vsType as GameModes].eloWindow) {
-        try {
-            const ranking = await getOrCreateRanking(session.account_id, tourney_id);
-            elo = ranking.battle_elo;
-        } catch (err) {
-            console.warn(
-                `[QUEUE] Elo snapshot failed for account_id=${session.account_id}, defaulting to ${ELO_BEGIN_FALLBACK}:`,
-                err
-            );
-            elo = ELO_BEGIN_FALLBACK;
+        const starting = { session_key: session.session_key };
+        startingSearches.set(session.account_id, starting);
+        elo = await readElo(session.account_id, tourney_id);
+        // Nothing may be awaited between this check and the push below (#413).
+        if (!mayStillJoin(session, starting)) {
+            // 409: the game does not re-send it.
+            console.log(`[QUEUE] account=${session.account_id} left while the search was starting; not queued`);
+            res.sendStatus(409);
+            return;
         }
     }
 

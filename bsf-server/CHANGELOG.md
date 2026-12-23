@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### A search no longer joins the queue after its player has gone
+
+If a player signed out or signed in again while their search was on its way into the queue, the search joined anyway. Everyone else then saw somebody waiting who was not there. It takes requests arriving almost together, and it was found by a review, not reported by a player. The server now checks that the player is still signed in before a search joins. Two weaknesses that today's database never sets off are closed too: a slow rating lookup would have let one player join twice, and cancelling removed only one search.
+
+*Technical:* `mayStart`, `startingSearches`, `mayStillJoin` and `dequeuePlayer` in `src/services/queue.ts`; a dropped start answers `409`, which the game does not re-send; tests in `test/routes/queue-start-gap.test.ts`. #413.
+
 ### A privacy policy, and a cookie fix it turned up
 
 The server now shows a privacy policy at `/privacy`, in plain language: what it keeps about a
