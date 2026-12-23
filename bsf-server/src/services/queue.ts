@@ -849,7 +849,6 @@ const mayStillJoin = (session: Session, starting: { session_key: string }): bool
 QueueRouter.post("/start/:session_key", async (req, res) => {
     let session: Session = (req as any).session;
 
-    // Fix #7: prevent the same player from entering the queue twice.
     if (!mayStart(session)) {
         res.sendStatus(409);
         return;
