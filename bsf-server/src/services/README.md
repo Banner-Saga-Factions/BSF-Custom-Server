@@ -13,7 +13,7 @@ for the subsystem overview and
 | `activityStats.ts` | Counts sign-ins, match searches and players online into hourly totals (#267); its once-a-minute sampler is started from `src/index.ts`. |
 | `battle/` | Battle lifecycle, Elo, and renown — see [`battle/README.md`](battle/README.md). |
 | `account.ts` | `/account/info` and `/account/tutorial`. |
-| `roster.ts` | Roster changes: arrange / promote / rename / retire / hire / stats / unlock. |
+| `roster.ts` | Roster changes: arrange / promote / rename / retire / hire / stats / unlock; save, list and delete named parties. |
 | `queue.ts` | Matchmaking — the queue, the 5-second re-check, and the power/Elo windows. **A single file, not a `queue/` directory.** |
 | `game.ts` | The `/services/game` long-poll that delivers pushed data to clients. |
 | `lobby.ts` | The 8 lobby endpoints (invite / uninvite / exit / join / decline / options / ready / unready) — kept in memory only. |

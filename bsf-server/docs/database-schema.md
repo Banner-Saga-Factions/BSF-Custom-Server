@@ -2,7 +2,7 @@
 
 The BSF custom server stores all persistent state in a single SQLite database (`DB_PATH`, default `data/bsf.db`, WAL mode). There is no separate init step: `src/db/connection.ts` creates the base tables inline on startup (`CREATE TABLE IF NOT EXISTS`), then `src/db/migrations.ts` applies every file under `src/db/migrations/` that hasn't run yet. This doc enumerates every table, its columns, and the code that reads and writes it.
 
-> **Two sources of schema truth.** The `accounts` table is defined **inline** in `connection.ts` (the fresh-install base), and migrations have changed it since. The `ranking`, `battle`, `unlocks`, and `activity_hourly` tables are defined in **migration files**, and `schema_version` by the migration runner itself. The inline `CREATE … IF NOT EXISTS` only does work on a brand-new database, so on an existing install *only migrations change the schema* — see [`database-migrations.md`](./database-migrations.md). When you change an inline table you **must** also ship a migration, or fresh installs and existing installs silently diverge.
+> **Two sources of schema truth.** The `accounts` table is defined **inline** in `connection.ts` (the fresh-install base), and migrations have changed it since. The `ranking`, `battle`, `unlocks`, `activity_hourly`, `account_numbers`, and `saved_party` tables are defined in **migration files**, and `schema_version` by the migration runner itself. The inline `CREATE … IF NOT EXISTS` only does work on a brand-new database, so on an existing install *only migrations change the schema* — see [`database-migrations.md`](./database-migrations.md). When you change an inline table you **must** also ship a migration, or fresh installs and existing installs silently diverge.
 >
 > **This doc grows.** Issue #29 (registration without Steam) will add tables; update the relevant section and the ER diagram when it lands. (#91, the friends list, was expected to add one and did not — the list is built from who is signed in right now, because the game ships no way to add or remove a friend, so there is nothing to store.)
 
@@ -45,6 +45,12 @@ erDiagram
         INTEGER unlock_time
         INTEGER unlock_duration
     }
+    saved_party {
+        INTEGER account_id PK "32-bit"
+        INTEGER slot PK "0 to 4"
+        TEXT    name
+        TEXT    party_ids_json
+    }
     activity_hourly {
         TEXT    hour PK "UTC hour; totals only, no player ids"
         INTEGER sign_ins
@@ -58,10 +64,11 @@ erDiagram
     accounts ||..|| account_numbers : "logical: user_id = external_id"
     account_numbers ||..o{ ranking : "logical: same account_id"
     account_numbers ||..o{ battle  : "logical: winner/loser_account_id"
+    account_numbers ||..o{ saved_party : "logical: same account_id"
     accounts ||..o{ unlocks : "logical: same user_id, no derivation"
 ```
 
-**There are no SQL `FOREIGN KEY` constraints** between these tables — the relationships above are logical only. Note the **key mismatch**: `accounts` is keyed by `user_id` (the *full* provider id string — a 64-bit Steam ID or a Discord snowflake), while `ranking` and `battle` are keyed by `account_id` (the *32-bit* in-game id). Since #140 that number is handed out once, at a player's first sign-in, and stored in `account_numbers`, which joins the two. `unlocks` is the exception that proves the rule: it keys on `user_id` like `accounts` does, so no derivation stands between the two. See [ARCHITECTURE.md → Key Design Decisions](./ARCHITECTURE.md#key-design-decisions) for why in-game data uses the 32-bit form.
+**There are no SQL `FOREIGN KEY` constraints** between these tables — the relationships above are logical only. Note the **key mismatch**: `accounts` is keyed by `user_id` (the *full* provider id string — a 64-bit Steam ID or a Discord snowflake), while `ranking`, `battle` and `saved_party` use the `account_id` (the *32-bit* in-game id). Since #140 that number is handed out once, at a player's first sign-in, and stored in `account_numbers`, which joins the two. `unlocks` is the exception that proves the rule: it keys on `user_id` like `accounts` does, so no derivation stands between the two. See [ARCHITECTURE.md → Key Design Decisions](./ARCHITECTURE.md#key-design-decisions) for why in-game data uses the 32-bit form.
 
 > **Doc-vs-rule drift to fix:** `.claude/rules/db.md` refers to a `steam_id` column on `accounts`. No such column exists — the full provider id lives in the `user_id` TEXT primary key. Treat this doc as authoritative.
 
@@ -118,6 +125,24 @@ What a player owns that is not a unit: alternate unit colours, and — once it i
 > **This table is empty on a fresh install, and that is not a bug.** The twelve alternate unit colours are granted to *everybody*, so they live as one list in `src/const.ts` (`UNIVERSAL_UNLOCK_IDS`) rather than as twelve identical rows per player — a rule, not data. What lands here is what one particular account earns or buys. Nothing writes to it yet; its first real user is BOOST, which needs exactly "does this account hold `bst_renown`?".
 
 > **Two deliberate differences from the original server.** It keyed on a numeric `account_id`; we key on the provider id string, because that is what our `accounts` table uses; the numeric id lives only in `account_numbers`. And it capped `unlock_id` at 32 characters; SQLite ignores such a cap, so declaring one would only be decorative.
+
+---
+
+## `saved_party`
+
+A player's named parties, up to five, beside the one active party in `accounts.party_ids_json`. Added by migration `007` (#395). The routes: [Saved Parties](./serverEndpoints.md#saved-parties).
+
+| Column | Type | Constraints | Meaning |
+|---|---|---|---|
+| `account_id` | INTEGER | NOT NULL, PK part 1 | The player's 32-bit number, from `account_numbers`. |
+| `slot` | INTEGER | NOT NULL, PK part 2 | 0 to 4. |
+| `name` | TEXT | NOT NULL | 1 to 24 characters, chosen by the player. |
+| `party_ids_json` | TEXT | NOT NULL | Ordered list of unit ids, the same shape as the `accounts` column. **It may name a unit the player no longer owns:** retiring a unit does not touch this table, and the list route marks the unit as missing instead. |
+| `updated_at` | TEXT | NOT NULL DEFAULT `datetime('now')` | When the slot was last saved. |
+
+The limits on `slot` and `name` are checked by the route, not by the table.
+**Writers** (`src/db/savedParties.ts`): `putSavedParty` (replaces what the slot held), `deleteSavedParty`.
+**Reader:** `getSavedParties`.
 
 ---
 
@@ -225,4 +250,4 @@ A migration file `NNN_*.sql` is skipped if its `NNN` already appears here. See [
 
 ---
 
-*Last updated: 2026-09-16. Source of truth: `src/db/connection.ts` (inline base) + `src/db/migrations/*.sql` (deltas). Compare against the original MySQL schema 88 at `%USERPROFILE%\Code\bsf-refs\server-2013-java\db\game\0\schema.sql` when porting columns.*
+*Last updated: 2026-12-22. Source of truth: `src/db/connection.ts` (inline base) + `src/db/migrations/*.sql` (deltas). Compare against the original MySQL schema 88 at `%USERPROFILE%\Code\bsf-refs\server-2013-java\db\game\0\schema.sql` when porting columns.*
