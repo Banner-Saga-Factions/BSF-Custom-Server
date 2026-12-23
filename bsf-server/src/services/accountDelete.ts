@@ -119,7 +119,7 @@ AccountDeleteRouter.get("/", pageLimiter, (_req, res) => {
             `deleted before anything happens.</p>` +
             `<p><strong>Close the game first.</strong> An account cannot be deleted while it is signed in. ` +
             `If the game crashed, the server lets go of it after about 35 minutes.</p>` +
-            `<p>Deleting removes your account, units, progress, unlocks, ranking and player number, and your ` +
+            `<p>Deleting removes your account, units, saved parties, progress, unlocks, ranking and player number, and your ` +
             `number and names from your past matches. It cannot be undone. ` +
             `The <a href="/privacy">privacy policy</a> says what it cannot reach.</p>` +
             button("steam") +

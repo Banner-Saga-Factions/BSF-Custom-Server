@@ -4,7 +4,7 @@ The evidence behind every statement in the privacy policy (`data/privacy-policy.
 
 **Change the two together.** A new stored field, a new log line that prints who someone is, or a new call to an outside service needs a row here and, if it changes what a player should know, a line in the policy. Rebuilt from the code on 2026-11-20; the earlier list was lost with the chat that made it.
 
-**How it was built:** the tables from `src/db/migrations/` (not `src/db/schema.sql`, which lists only `accounts`), the log lines from a search of `src/` for `console.` lines that print an id, a name or an address, and the outside calls from a search of `src/` for `fetch(`.
+**How it was built:** the tables from `src/db/migrations/` (not `src/db/schema.sql`, which does not list them all), the log lines from a search of `src/` for `console.` lines that print an id, a name or an address, and the outside calls from a search of `src/` for `fetch(`.
 
 ## What is stored
 
@@ -13,7 +13,7 @@ The evidence behind every statement in the privacy policy (`data/privacy-policy.
 | A Steam or Discord number | `accounts.user_id` holds the exact id text (`002_tutorial_default_flip.sql` rebuilt the table with it as text); `account_numbers.external_id` and `provider` (`006_account_numbers.sql`) |
 | The name, refreshed at every sign-in | `accounts.username`, overwritten on every sign-in by `upsertAccount` (`src/db/account.ts`, `ON CONFLICT ... username = excluded.username`). Steam: the name the game sends. Discord: the `username` Discord returns (`finishDiscordStep`, `src/services/auth/discord.ts`). Both are kept to plain text and cut to 32 characters (`cleanDisplayName`, `src/util/playerText.ts`), and a player with no usable name is "Player" and their player number; stored names went through the same rule at start-up (`src/db/storedNameCleanup.ts`) |
 | An in-game player number | `account_numbers.account_id` (`006_account_numbers.sql`); handed out by `accountNumberFor` (`src/db/accountNumbers.ts`) |
-| Units and their names, party, renown, unlocks, tutorial | `accounts.roster_json`, `party_ids_json`, `renown`, `roster_rows`, `completed_tutorial`; table `unlocks` (`004_unlocks.sql`) |
+| Units and their names, party, saved parties and their names, renown, unlocks, tutorial | `accounts.roster_json`, `party_ids_json`, `renown`, `roster_rows`, `completed_tutorial`; table `unlocks` (`004_unlocks.sql`); table `saved_party` (`007_saved_party.sql`) |
 | When you play | `accounts.created_at`, `updated_at`, `login_count`, `last_sign_in_at` (`005_activity_totals.sql`), and `daily_login_streak`, which is `1` for every account: nothing updates it (#417) |
 | Matches and ranking | table `battle` (`001_ranking_and_battle.sql`): times, scene, turns, renown, kills, ratings, `winner_account_id`, `loser_account_id`, `battle_victor_team`, and `parties_json`, which holds each side's units with their names and the player's `user` and `team`. Table `ranking`: wins, losses, rating, streaks, friend battles |
 | Hourly counts that say nothing about who | table `activity_hourly` (`005_activity_totals.sql`): counts only, no ids |
@@ -58,7 +58,7 @@ The deletion paragraph describes Waves 3 and 4 of #412: the erasing itself, and 
 
 | Policy says | Where it is true |
 |---|---|
-| Removes account, units, progress, unlocks, ranking, player number | `eraseAccount` (`src/db/accountErasure.ts`) deletes the `accounts`, `unlocks` and `account_numbers` rows and every `ranking` row, in one all-or-nothing step, also when there is a number and no `accounts` row |
+| Removes account, units, saved parties, progress, unlocks, ranking, player number | `eraseAccount` (`src/db/accountErasure.ts`) deletes the `accounts`, `unlocks` and `account_numbers` rows and every `ranking` and `saved_party` row, in one all-or-nothing step, also when there is a number and no `accounts` row |
 | Matches kept with that side's number and names removed | `eraseAccount`: in each `battle` row, that side of `winner_account_id`, `loser_account_id`, `battle_victor_team` is emptied, and in `parties_json` its `display_name`, `user`, `team` and every unit name; the opponent's side is not changed |
 | Signing in again starts a new account | `eraseAccount` keeps no list of deleted ids, and the log line written after erasing (`src/services/accountErasure.ts`) gives counts only |
 | Cannot be signed in to the game at the same time | `eraseAccountUnlessSignedIn` (`src/services/accountErasure.ts`) refuses while the account has a session; lobby lists are not checked |

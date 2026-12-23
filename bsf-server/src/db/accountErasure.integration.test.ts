@@ -55,6 +55,11 @@ function addPlayer(p: { id: string; provider: string; number: number; name: stri
     db.prepare("INSERT INTO unlocks (user_id, unlock_id) VALUES (?, 'bst_renown')").run(p.id);
     db.prepare("INSERT INTO ranking (account_id, tourney_id, battle_elo) VALUES (?, 0, 1100)").run(p.number);
     db.prepare("INSERT INTO ranking (account_id, tourney_id, battle_elo) VALUES (?, 7, 1050)").run(p.number);
+    const saveParty = db.prepare(
+        "INSERT INTO saved_party (account_id, slot, name, party_ids_json) VALUES (?, ?, ?, ?)"
+    );
+    saveParty.run(p.number, 0, "Ranked", '["archer_start_0"]');
+    saveParty.run(p.number, 4, "Quick", "[]");
 }
 
 function party(p: { number: number; name: string }, index: number) {
@@ -102,6 +107,7 @@ function rowsHeldBy(p: { id: string; number: number }) {
         unlocks: count("SELECT COUNT(*) AS n FROM unlocks WHERE user_id = ?", p.id),
         numbers: count("SELECT COUNT(*) AS n FROM account_numbers WHERE external_id = ?", p.id),
         ranking: count("SELECT COUNT(*) AS n FROM ranking WHERE account_id = ?", p.number),
+        savedParties: count("SELECT COUNT(*) AS n FROM saved_party WHERE account_id = ?", p.number),
     };
 }
 
@@ -121,8 +127,8 @@ describe("eraseAccount (#412)", () => {
         const result = eraseAccount("steam", ERASED.id);
 
         expect(result).toEqual({ erased: true, accountRow: true, unlocks: 1, ranking: 2, battles: 0 });
-        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 0, unlocks: 0, numbers: 0, ranking: 0 });
-        expect(rowsHeldBy(OTHER)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2 });
+        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 0, unlocks: 0, numbers: 0, ranking: 0, savedParties: 0 });
+        expect(rowsHeldBy(OTHER)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2, savedParties: 2 });
     });
 
     it("empties the player's side of matches on both sides, and leaves the opponent's side as it was", () => {
@@ -185,7 +191,7 @@ describe("eraseAccount (#412)", () => {
             ranking: 2,
             battles: 1,
         });
-        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 0, unlocks: 0, numbers: 0, ranking: 0 });
+        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 0, unlocks: 0, numbers: 0, ranking: 0, savedParties: 0 });
         expect(battle("won").winner_account_id).toBeNull();
     });
 
@@ -196,7 +202,7 @@ describe("eraseAccount (#412)", () => {
 
         expect(eraseAccount("steam", "76561198000000777")).toEqual({ erased: false, reason: "not-found" });
         expect(eraseAccount("discord", ERASED.id)).toEqual({ erased: false, reason: "not-found" });
-        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2 });
+        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2, savedParties: 2 });
         expect(battle("won")).toEqual(before);
     });
 
@@ -205,7 +211,7 @@ describe("eraseAccount (#412)", () => {
         addPlayer(discordPlayer);
 
         expect(eraseAccount("steam", discordPlayer.id)).toEqual({ erased: false, reason: "not-found" });
-        expect(rowsHeldBy(discordPlayer)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2 });
+        expect(rowsHeldBy(discordPlayer)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2, savedParties: 2 });
     });
 
     it("keeps the player's name out of the error when a match record is not valid text", () => {
@@ -226,7 +232,7 @@ describe("eraseAccount (#412)", () => {
         }
         expect(message).toMatch(/cannot be read/);
         expect(message).not.toContain(ERASED.name);
-        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2 });
+        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2, savedParties: 2 });
         expect(battle("good")).toEqual(goodBefore);
     });
 
@@ -239,7 +245,7 @@ describe("eraseAccount (#412)", () => {
         const goodBefore = battle("good");
 
         expect(() => eraseAccount("steam", ERASED.id)).toThrow();
-        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2 });
+        expect(rowsHeldBy(ERASED)).toEqual({ accounts: 1, unlocks: 1, numbers: 1, ranking: 2, savedParties: 2 });
         expect(battle("good")).toEqual(goodBefore);
     });
 });

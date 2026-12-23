@@ -239,7 +239,7 @@ Indexes: `idx_battle_winner (winner_account_id)`, `idx_battle_loser (loser_accou
 
 ## Erasing an account
 
-No table is linked to another in a way the database follows by itself, so erasing a player (#412) lists every table by hand, in one all-or-nothing step (`eraseAccount`, `src/db/accountErasure.ts`): it deletes the player's `accounts`, `unlocks`, `account_numbers` and every `ranking` row, and in each `battle` row it played it empties that side's number and names (see the table above), leaving scores and the opponent's side as they were. It works when a player number has no `accounts` row. **A new table that holds player data must be added there**, and to [`privacy-data-map.md`](./privacy-data-map.md).
+No table is linked to another in a way the database follows by itself, so erasing a player (#412) lists every table by hand, in one all-or-nothing step (`eraseAccount`, `src/db/accountErasure.ts`): it deletes the player's `accounts`, `unlocks`, `account_numbers` and every `ranking` and `saved_party` row, and in each `battle` row it played it empties that side's number and names (see the table above), leaving scores and the opponent's side as they were. It works when a player number has no `accounts` row. **A new table that holds player data must be added there**, and to [`privacy-data-map.md`](./privacy-data-map.md).
 
 ---
 

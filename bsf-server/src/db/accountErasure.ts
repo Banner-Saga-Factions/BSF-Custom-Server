@@ -6,8 +6,8 @@ import type { AccountProvider } from "../services/auth/accountId";
 //
 // The tables have no links between them that the database would follow on its own, so each
 // table that holds player data is listed here by hand. Tables holding player data, from
-// src/db/migrations/ (re-listed 2026-12-19): accounts, unlocks, account_numbers, ranking,
-// battle. activity_hourly holds counts only. A new table holding player data must join this
+// src/db/migrations/ (re-listed 2026-12-22): accounts, unlocks, account_numbers, ranking,
+// saved_party, battle. activity_hourly holds counts only. A new table holding player data must join this
 // list, and docs/privacy-data-map.md.
 //
 // Old matches are kept, because they are the opponent's history too. Only the erased side's
@@ -53,6 +53,8 @@ export function eraseAccount(provider: AccountProvider, externalId: string): Era
         const accountRow = tx.run("DELETE FROM accounts WHERE user_id = ?", [externalId]) > 0;
         const unlocks = tx.run("DELETE FROM unlocks WHERE user_id = ?", [externalId]);
         const ranking = tx.run("DELETE FROM ranking WHERE account_id = ?", [accountId]);
+        // Before the number is freed: whoever is given it next would otherwise own these (#395).
+        tx.run("DELETE FROM saved_party WHERE account_id = ?", [accountId]);
         const battles = clearFromBattles(tx, accountId);
         tx.run("DELETE FROM account_numbers WHERE external_id = ?", [externalId]);
 
