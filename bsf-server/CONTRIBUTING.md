@@ -27,7 +27,8 @@ If you want to run the server, follow this file.
 The game client (an Adobe AIR bundle, so there is no separate runtime to install) is on the
 [BSF-Client releases page](https://github.com/Banner-Saga-Factions/BSF-Client/releases/latest).
 Steam must be installed and running before you start it; the README inside the zip has the
-rest.
+rest. A Windows installer is not out yet; the official place to get it will be
+[our download page](https://bsf-server.duckdns.org/download).
 
 ---
 

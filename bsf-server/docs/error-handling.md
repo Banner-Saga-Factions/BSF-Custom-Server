@@ -31,7 +31,7 @@ Every code the server emits, what it means, the **body shape**, and what the cli
 | `410` | Opponent already disconnected (any battle route except leaving and surrendering) | **bare** | `noticeError()` |
 | `429` | Concurrent long-poll, a sign-in flood (5/min/IP), or one of the caps on the Discord (#251, #301) and account delete (#412) pages | **bare** (poll) / **JSON** (the caps) / a page (the 10,000 ceilings on the Discord and account delete pages) | `noticeError()` |
 | `500` | Server / DB error | **bare** (one JSON fallback) | **treated "alive"** → flows to the callback; the client keeps polling |
-| `503` | **Not emitted anywhere today.** A maintenance `503` is the one `5xx` the game will not re-send, but it ends the whole session, so it is a shutdown notice rather than a way to refuse one request | **any** body containing `Offline for Maintenance` or `game_rebooting` — the client does a plain substring search, and the original server sent plain text | abandons that request, then shows a one-button dialog that **quits the game** |
+| `503` | **Never sent to the game today**; only the web pages `/privacy` and `/download` answer it, when their text file could not be read. A maintenance `503` is the one `5xx` the game will not re-send, but it ends the whole session, so it is a shutdown notice rather than a way to refuse one request | **any** body containing `Offline for Maintenance` or `game_rebooting` — the client does a plain substring search, and the original server sent plain text | abandons that request, then shows a one-button dialog that **quits the game** |
 
 ## The client contract (why 500 ≠ "stop" and 400 ≠ "error")
 

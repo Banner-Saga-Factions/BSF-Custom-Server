@@ -47,6 +47,7 @@ Every `/services/*` route is one of three transport patterns. "Long-poll target"
 | `/login/discord/start` | POST | — | `303` to Discord | — | Continue on that page; needs the cookie the page set. |
 | `/login/discord/oauth-callback` | GET | — | HTML page | — | Back from Discord; marks the hand-off finished. The game then signs in through `auth/login` with the key as its password. |
 | `/privacy` | GET | — | HTML page | — | The privacy policy (#377). |
+| `/download` | GET | — | HTML page | — | The official download page (#465). It links the installer on GitHub and never sends it. Not the `/services/download` routes above. |
 | `/account/delete/*` | GET, POST | — | HTML pages | — | Where a player deletes their own account (#412). See [serverEndpoints.md → Account delete page](serverEndpoints.md#account-delete-page). |
 | `/health` | GET | — | `{status:"ok"}` JSON | — | Liveness probe. No auth, no session. |
 | `/debug/party-limit` | POST | `{limit}` JSON | empty | — | **Dev only — gated by `NODE_ENV !== "production"`.** Caps every party served to the client. |
@@ -54,7 +55,7 @@ Every `/services/*` route is one of three transport patterns. "Long-poll target"
 | `/debug/fast-timer` | POST | `{enabled}` JSON | empty | — | **Dev only — gated by `NODE_ENV !== "production"`.** Shortens every turn to 15s. Leaves a "no clock" battle alone. |
 | `/debug/renown` | POST | `{session_key\|account_id, amount}` JSON | `{…}` JSON (`400`/`404` on error) | — | **Dev only — gated by `NODE_ENV !== "production"`.** Adds or subtracts renown for a signed-in player. |
 
-A single middleware in `src/app.ts` extracts the session key from the **last URL path segment** and validates it against the in-memory `sessions` map before any `/services/*` handler runs. The Discord, `/privacy`, `/account/delete`, `/health`, and `/debug/*` routes bypass this middleware entirely. Once a request is through the gate, `req.session` is attached for every route, and `req.battle` / `req.opponent` as well for the `/battle/*` routes, before the handler runs. The order of checks inside the gate, and which refusal each one produces, is in [`error-handling.md`](./error-handling.md).
+A single middleware in `src/app.ts` extracts the session key from the **last URL path segment** and validates it against the in-memory `sessions` map before any `/services/*` handler runs. The Discord, `/privacy`, `/download`, `/account/delete`, `/health`, and `/debug/*` routes bypass this middleware entirely. Once a request is through the gate, `req.session` is attached for every route, and `req.battle` / `req.opponent` as well for the `/battle/*` routes, before the handler runs. The order of checks inside the gate, and which refusal each one produces, is in [`error-handling.md`](./error-handling.md).
 
 The original Stoic stack (Java / MySQL / RabbitMQ) is documented in [HISTORY.md](HISTORY.md).
 
@@ -505,7 +506,7 @@ POST /services/chat/{room}/{session_key}
 
 ## Static Data Files
 
-Five **static** files under `data/` are read at startup and never written. All five are cached at module load, so **editing one needs a full server restart** — `yarn dev`'s hot reload is not enough (see [`FAQ.md`](./FAQ.md)). They are not everything in that folder: the database itself lives there and is written constantly, and the client download bundle sits there too when it has been unpacked.
+Seven **static** files under `data/` are read at startup and never written. All seven are cached at module load, so **editing one needs a full server restart** — `yarn dev`'s hot reload is not enough (see [`FAQ.md`](./FAQ.md)). They are not everything in that folder: the database itself lives there and is written constantly, and the client download bundle sits there too when it has been unpacked.
 
 | File | Purpose |
 |------|---------|
@@ -514,6 +515,8 @@ Five **static** files under `data/` are read at startup and never written. All f
 | `data/lboard.json` | Historical leaderboard baseline (original 2013 names) merged with live DB standings by `/game/leaderboards`; also the fallback if the DB build fails |
 | `data/accounts.json` | Username lookup fallback for unknown `user_id`s |
 | `data/build-number` | Returned in the login response as `build_number` |
+| `data/privacy-policy.html` | The text of the page at `/privacy` (#377) |
+| `data/download-page.html` | The text of the page at `/download` (#465); the installer's name, version and fingerprint are in `src/installerRelease.ts` |
 
 ---
 
@@ -536,7 +539,7 @@ The server uses Node's built-in `node:sqlite` module (`DatabaseSync` from `src/d
 
 ## Health & Debug Endpoints
 
-Five non-`/services/*` HTTP routes are mounted directly on the Express app and bypass the session-key middleware:
+The health check and the debug routes are mounted directly on the Express app and bypass the session-key middleware:
 
 | Route | Auth | Available in production? | Purpose |
 |---|---|---|---|

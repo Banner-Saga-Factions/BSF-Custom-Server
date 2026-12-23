@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### One official page for the game's installer
+
+The Windows installer we are preparing will not be signed, so Windows cannot tell a player who made
+it, and a fake copy would look the same. The server now has one official download page, `/download`.
+Once the installer is out, the page will show its name and its fingerprint, a code that changes if
+the file does, and link to the file on GitHub. It already explains how to check the fingerprint and
+what warning Windows shows. Until the release it says plainly that the installer is not out.
+
+*Technical:* `src/services/downloadPage.ts`, `data/download-page.html`; `src/installerRelease.ts`
+holds the release tag, file name, version and SHA-256, and `installerProblem` refuses bad ones;
+`src/app.ts`, `test/routes/downloadPage.test.ts`, `test/protocol/session-required.test.ts`. #465.
+
 ### A search no longer joins the queue after its player has gone
 
 If a player signed out or signed in again while their search was on its way into the queue, the search joined anyway. Everyone else then saw somebody waiting who was not there. It takes requests arriving almost together, and it was found by a review, not reported by a player. The server now checks that the player is still signed in before a search joins. Two weaknesses that today's database never sets off are closed too: a slow rating lookup would have let one player join twice, and cancelling removed only one search.
