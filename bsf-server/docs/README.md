@@ -25,9 +25,9 @@ The four openings that day all agree with it: `Dockerfile`, `start-server.bat` a
 
 ## What Antigravity loads
 
-Antigravity is another coding tool used on this project. It reads files named `AGENTS.md`, not `CLAUDE.md` or `.claude/rules/`, so an `AGENTS.md` sits beside a guide and pulls it in. What follows is from the guide that ships inside the app, read on 2026-12-23. None of it had been tried on this project by that date.
+Antigravity is another coding tool used on this project. It reads files named `AGENTS.md`, not `CLAUDE.md` or `.claude/rules/`, so an `AGENTS.md` sits beside a guide and pulls it in. What follows is from the guide that ships inside the app, read on 2026-12-23. The first point was also tried that day: a chat opened in this folder could quote both guides, and listed the `bsf-review` skill.
 
-- It walks up from the folder the chat opened in to the top of the repository, and loads each `AGENTS.md` on the way. So a chat opened at the top is not given [`../AGENTS.md`](../AGENTS.md).
+- It walks up from the folder the chat opened in to the top of the repository, and loads each `AGENTS.md` on the way. So a chat opened at the top is not given [`../AGENTS.md`](../AGENTS.md), and the root one has to name the guides and rules files in here. Its first wording did, and a chat asked about the deployment guide opened none of them; the table now at its top replaced that wording.
 - Each file, with what it pulls in, is cut at 24,000 bytes. That is why this folder's guide has the limit it has in [`../../.github/workflows/context-budget.yml`](../../.github/workflows/context-budget.yml).
 - Everything it always loads shares 20,000 tokens (the units a model reads text in); past that, a file is replaced by a pointer to it. The traps file alone is over 24,000 bytes, so `AGENTS.md` names the rules files and says when to read each.
 - It finds skills through `.agents/skills.json`.

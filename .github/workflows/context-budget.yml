@@ -63,7 +63,7 @@ jobs:
             # Antigravity, another coding tool, loads an AGENTS.md with the CLAUDE.md beside it pulled in,
             # and drops whatever passes 24,000 bytes. So each AGENTS.md limit plus the limit of the
             # CLAUDE.md beside it must stay under 24,000: raise one only by lowering the other.
-            "AGENTS.md:1900"
+            "AGENTS.md:2600"
             "bsf-server/AGENTS.md:1300"
             "bsf-server/.claude/rules/gotchas.md:27000"  # code traps: src/, test/, data/, settings files
             "bsf-server/.claude/rules/ops.md:4000"       # deployment traps: deploy/, scripts/, any .ps1 or .bat
