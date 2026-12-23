@@ -71,7 +71,7 @@ See [party data strucuture](./dataStructures.md#party) for details.
 ### Sync
 - After both parties have deployed their units, the client sends POSTs to `services/battle/sync/{session_key}` with synchronisation data.
   - See [Battle Sync Route](./serverEndpoints.md#battle-sync-route) above
-  - Each client computes a DJB hash of the current game state. The server relays each player's sync message to the opponent — it does **not** validate the hash itself. Both clients compare hashes independently; a mismatch surfaces as a "divergence" error in the game client.
+  - Each client computes a DJB hash of the current game state. The server relays each player's sync message to the opponent — it does **not** work the hash out itself. Both clients compare hashes independently; a mismatch surfaces as a "divergence" error in the game client. The server compares the two as well, only so that such a battle is not added to any unit's Battles number (#416).
 - The remote client also POSTs its sync data and the local client receives the data on `services/game/{session_key}`.
   - See [BattleSyncData](./dataStructures.md#battlesyncdata) below
 
@@ -104,7 +104,7 @@ When the last unit on a team is killed, `endgame()` is triggered automatically f
    - `loserKills = winnerParty.defs.length − aliveUnits[winnerId].length`
 3. Renown is computed by `computeRenownAwards()` — additive WIN/KILLS/UNDERDOG/EXPERT/STREAK bonuses, **not** a flat formula (see [`battle-simulation.md`](./battle-simulation.md) / `src/services/battle/renownAwards.ts`; the flat `20 + kills × 3` is now only the `BSF_RENOWN_LEGACY_FORMULA` rollback). New Elo is computed alongside renown.
 4. Each player is sent both players' achievement progress **straight away**: `AchievementProgressData` objects (one per `AchievementType` per player, so ten in all; deltas are placeholder 0s — full achievement tracking is future work). These read nothing from the database, so they do not wait for step 5.
-5. DB writes (`Promise.all`): `addRenown()` for both players plus `saveBattle()` to the `battle` table; the two messages below are pushed only **after** these resolve, so nobody is shown renown that was not saved:
+5. DB writes (`Promise.all`): `addRenown()` for both players, `saveBattle()` to the `battle` table, and `saveRoster()` for each side whose units' kill or battle numbers changed (#99, #416); the two messages below are pushed only **after** these resolve, so nobody is shown renown that was not saved:
    - `RenownMessage` carrying the player's whole new renown balance (not what the battle paid)
    - `BattleFinishedData` with `victoriousTeam`, `total_renown`, and a `rewards[]` array holding each player's own bonuses
 
@@ -114,4 +114,4 @@ After the match, the client POSTs to `services/game/location/{session_key}` — 
 
 ---
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-23*
