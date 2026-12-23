@@ -7,9 +7,10 @@ import type { AccountProvider } from "./auth/accountId";
 //
 // Why refuse: a signed-in player's game writes their number back. Joining a ranked or
 // tournament queue, and finishing a battle, recreate their ranking rows (getOrCreateRanking),
-// and a finished battle records a new match with their number, name and unit names. So the
-// player closes the game first. A game that crashed keeps its session until it has been silent
-// for SESSION_TTL_MS (auth.ts), plus the sweep that clears it away.
+// and a finished battle records a new match with their number, name and unit names. Saving a
+// party stores it under their number (#395). So the player closes the game first. A game that
+// crashed keeps its session until it has been silent for SESSION_TTL_MS (auth.ts), plus the
+// sweep that clears it away.
 //
 // Sessions only, never lobby lists: a lobby can hold a player who is not signed in, so anyone
 // could use an invite to block a stranger's deletion.
