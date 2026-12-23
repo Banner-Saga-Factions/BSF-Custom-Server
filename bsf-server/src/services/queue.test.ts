@@ -785,6 +785,24 @@ describe("every way of leaving the queue is announced (#210)", () => {
         expect(reportsOf(w.pushed, GameModes.RANKED)).toHaveLength(1);
     });
 
+    // #413: a cancel used to take out one search only, so a second one could still be matched.
+    it("takes out every search a player has, not just the first", async () => {
+        const w = await watcher();
+        await installSessionMock([w.session]);
+        gameQueue.push(
+            queueItem(1, GameModes.RANKED, 0, "key-a"),
+            queueItem(2, GameModes.RANKED, 0, "key-b"),
+            queueItem(1, GameModes.RANKED, 0, "key-a")
+        );
+
+        dequeuePlayer("key-a");
+
+        expect(gameQueue.map((i) => i.session_key)).toEqual(["key-b"]);
+        const ranked = reportsOf(w.pushed, GameModes.RANKED);
+        expect(ranked).toHaveLength(1);
+        expect(ranked[0].counts).toEqual([1]);
+    });
+
     it("announces nothing for a player who was not in the queue", async () => {
         const w = await watcher();
         await installSessionMock([w.session]);

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### A ranked search no longer joins the queue after its player has gone, or joins twice
+
+Starting a ranked search takes a moment, because the server looks up the player's rating first. A player who signed out, signed in again or cancelled in that moment was put in the queue anyway, so everyone else saw somebody waiting who was not there. Two start requests close together put the same player in twice, and cancelling removed only one, so a player who had cancelled could still be pulled into a battle. The server now checks again before a search joins, refuses a second start while the first is under way, and removes every search a player has when they cancel or leave.
+
+*Technical:* `startingSearches`, `mayStillJoin` and `dequeuePlayer` in `src/services/queue.ts`; a dropped start answers `409`, which the game does not re-send; tests in `test/routes/queue-start-gap.test.ts`. #413.
+
 ### The server can keep up to five named parties for each player
 
 Each player has one battle party, so switching between, say, a small party for ranked and a strong one for quick matches means rebuilding it unit by unit. The server can now save up to five parties under names of the player's choosing, list them with their power, and delete them. Power is worked out the same way matchmaking does it. A saved party that names a unit the player has since retired is still listed, with that unit marked as missing. Players will not see this until the game itself gets the buttons for it.
