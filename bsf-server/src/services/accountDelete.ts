@@ -146,7 +146,7 @@ const notOpenedUsually = (res: Response): void =>
 const wentWrong = (res: Response): void =>
     sendPage(res, 500, "Something went wrong", `<p>Nothing was deleted. Try again later.</p>${START_AGAIN}`);
 
-// The link matters: the button that led here is already used up, so pressing it again is refused.
+// The link is for a player who pressed a sign-in button: it is already used up.
 const tooBusy = (res: Response): void =>
     sendPage(
         res,
