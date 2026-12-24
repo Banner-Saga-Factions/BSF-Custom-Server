@@ -228,7 +228,7 @@ describe("Every cookie of both journeys", () => {
         expectAllProtected(await everyCookieLine(app));
     });
 
-    it("stays protected on live settings, whatever the request says about how it came", async () => {
+    it("stays protected behind a proxy with an https address, whatever the request says about how it came", async () => {
         vi.resetModules();
         vi.stubEnv("TRUST_PROXY", "true");
         vi.stubEnv("DISCORD_REDIRECT_URI", "https://play.example/login/discord/oauth-callback");
@@ -295,6 +295,22 @@ describe("The delete page's start form", () => {
         expect((await send(`__Host-bsf_delete_form=${value}`)).status).toBe(400);
     });
 
+    it("uses the value up even when the press is refused", async () => {
+        const { value, send } = await deleteStartStep("steam")();
+        expect((await send(`__Host-bsf_delete_form=${"0".repeat(32)}`)).status).toBe(400);
+        expect((await send(`__Host-bsf_delete_form=${value}`)).status).toBe(400);
+    });
+
+    it("forgets expired values within a minute, so unused ones do not hold their places", async () => {
+        vi.resetModules();
+        vi.useFakeTimers({ toFake: ["Date", "setInterval"] });
+        const { waitingForTest: fresh } = await import("./accountDelete");
+        fresh.forms.set("expired", Date.now() - 1);
+        fresh.forms.set("live", Date.now() + 5 * 60 * 1000);
+        vi.advanceTimersByTime(60 * 1000);
+        expect([...fresh.forms.keys()]).toEqual(["live"]);
+    });
+
     it("refuses a value after five minutes", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         const { value, send } = await deleteStartStep("steam")();
@@ -307,6 +323,7 @@ describe("The delete page's start form", () => {
         for (let i = 0; i < 10_000; i++) waitingForTest.forms.set(`filler${i}`, later);
         const res = await request(app).get("/account/delete");
         expect(res.status).toBe(429);
+        expect(res.text).toContain('href="/account/delete"');
         expect(setCookies(res)).toEqual([]);
         expect(waitingForTest.forms.size).toBe(10_000);
     });

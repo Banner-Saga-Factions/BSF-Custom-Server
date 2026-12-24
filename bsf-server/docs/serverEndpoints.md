@@ -911,8 +911,9 @@ are skipped under `NODE_ENV=test`.
 
 Cookies, here and on the Discord pages above, are `HttpOnly; Secure; SameSite=Lax; Path=/` (`Lax`,
 because `Strict` would be dropped on the way back from Steam), with names starting `__Host-`, which
-browsers accept only over https or on `localhost` (#438). A cookie sent twice counts as missing. There is no browser session: proving an account gives a one-time
-**pass**, held in memory for 5 minutes, which the confirm form must carry both as a field and as the
+browsers accept only over https or, in Chrome, Edge and Firefox, on `localhost` (#438). A cookie sent
+twice counts as missing. There is no browser session: proving an account gives a one-time **pass**,
+held in memory for 5 minutes, which the confirm form must carry both as a field and as the
 `__Host-bsf_delete_pass` cookie.
 
 Code: `src/services/accountDelete.ts` (the routes), `src/services/auth/steamOpenId.ts` (Steam's browser
@@ -923,20 +924,20 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
   `GET /account/delete`
 
   What deleting does, a warning to close the game first, and two buttons, **Sign in with Steam** and
-  **Sign in with Discord**, each carrying the value of the `__Host-bsf_delete_form` cookie. `429` page once 10,000 of those
-  values are waiting. Players who cannot
-  prove an account here are sent to GitHub issues or the community Discord, never to email.
+  **Sign in with Discord**, both carrying the value of the `__Host-bsf_delete_form` cookie. `429` page
+  once 10,000 of those values are waiting. Players who cannot prove an account here are sent to GitHub
+  issues or the community Discord, never to email.
 
   ### Start a sign-in
 
   `POST /account/delete/steam` (form: `form`) and `POST /account/delete/discord` (form: `form`)
 
   `400` page when `form` does not match the cookie, was not handed out by the page, is used or over 5
-  minutes old; each value works once, so a refused press needs the page reopened (#438). Steam: `303` to Steam's sign-in page, with a return
-  address and realm built from `DISCORD_REDIRECT_URI`'s origin (never from the request) carrying a
-  one-time `state`, also set as the `__Host-bsf_delete_state` cookie. Discord: `303` to Discord exactly as
-  *Continue* above, with the same state cookie. `429` once 10,000 sign-ins of
-  that kind are waiting.
+  minutes old; each value works once, so a second press needs the page reopened (#438). Steam: `303` to
+  Steam's sign-in page, with a return address and realm built from `DISCORD_REDIRECT_URI`'s origin
+  (never from the request) carrying a one-time `state`, also set as the `__Host-bsf_delete_state`
+  cookie. Discord: `303` to Discord exactly as *Continue* above, with the same state cookie. `429` once
+  10,000 sign-ins of that kind are waiting.
 
   ### Back from Steam
 

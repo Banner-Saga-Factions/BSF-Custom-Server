@@ -96,9 +96,9 @@ const NOT_STEAM_OR_DISCORD = (provider: AccountProvider): string =>
 // ── Step 1: the page ─────────────────────────────────────────────────────────
 
 AccountDeleteRouter.get("/", pageLimiter, (_req, res) => {
+    if (forms.size >= MAX_WAITING) return tooBusy(res);
     // Both buttons carry the same value as this cookie, so another site cannot start a sign-in
     // in the player's name.
-    if (forms.size >= MAX_WAITING) return tooBusy(res);
     const form = newToken();
     forms.set(form, Date.now() + PASS_TTL_MS);
     res.append("Set-Cookie", cookieLine("bsf_delete_form", form, PASS_TTL_MS / 1000));
@@ -146,8 +146,14 @@ const notOpenedUsually = (res: Response): void =>
 const wentWrong = (res: Response): void =>
     sendPage(res, 500, "Something went wrong", `<p>Nothing was deleted. Try again later.</p>${START_AGAIN}`);
 
+// The link matters: the button that led here is already used up, so pressing it again is refused.
 const tooBusy = (res: Response): void =>
-    sendPage(res, 429, "Too busy", `<p>Too many people are signing in at once. Try again in a minute.</p>`);
+    sendPage(
+        res,
+        429,
+        "Too busy",
+        `<p>Too many people are signing in at once. Try again in a minute.</p>${START_AGAIN}`
+    );
 
 // ── Step 2: signing in ───────────────────────────────────────────────────────
 
