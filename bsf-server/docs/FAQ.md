@@ -61,7 +61,7 @@ Its `EntityDef` in `data/acc.json` is missing a `name` property — the client s
 A unit whose `entityClass` — or an ability it references — is absent from the client's registries (`character_classes.json.z` / `_ability_index.json.z`) makes the client's account-info build throw and silently fall back to `completed_tutorial = false`. Note this survives #230: new accounts are now created already marked complete, but that value still has to *reach* the game, so a broken account-info reply reinstates the tutorial for everybody. Applies to units in `acc.json` **and** in the player's saved roster. Full diagnostics (the exact client-log lines) are in [`Development.md` → Common Issues & Fixes](Development.md#common-issues--fixes).
 
 **"News of the Banner" popup appears every session.**
-It's purely client-side — the server can neither trigger nor suppress it. Full explanation and the `fix-news-popup.ps1` steps are in [`Development.md` → Common Issues & Fixes](Development.md#common-issues--fixes) (and issue #28).
+It's purely client-side — the server can neither trigger nor suppress it. Only the original game does it; our rebuilt game no longer opens the window (#377). Full explanation and the `fix-news-popup.ps1` steps are in [`Development.md` → Common Issues & Fixes](Development.md#common-issues--fixes) (and issue #28).
 
 ## Local testing
 

@@ -165,7 +165,7 @@ never says which ones it failed to recognise — those are simply skipped, so th
 just not as intended. That is how `--quickload`, which exists nowhere in the game, survived in seven
 of the commands below for years.
 
-*Technical: `GameMainAir.as:412-536` parses the six run-mode flags; `:714` sets `startInFactions` on
+*Technical: `GameMainAir.as:422-546` parses the six run-mode flags; `:724` sets `startInFactions` on
 an exact `runMode == RunMode.FACTIONS` test; `ReadyState` enters `FactionsState` only when that is
 true; `MainMenuPage.combatClickHandler` is the one click out. Complete flag table:
 `bsf-client/docs/architecture.md` → "Boot sequence"
@@ -587,11 +587,13 @@ Error: Cannot read property 'id' of undefined
 
 #### Issue: "News of the Banner" popup every session
 
+**Which game**: the original one, which is what players download today. Our rebuilt game no longer asks for news or opens this window (#377), so it does not need the fix below.
+
 **Symptom**: A "News of the Banner" modal appears on the main menu every time the game launches, even for returning players.
 
 **Cause**: The popup is purely client-side — the server sends no data to trigger or suppress it. The game reads the `news_date` property from `global_0.sol` (a Flash Local Shared Object) and shows the popup if the property is missing or if its day-of-month is earlier than the last news article's day-of-month. `Date.date` in ActionScript returns 1–31 (day of month, not a full timestamp), so any stored date whose day component is 31 suppresses the popup permanently. A fresh install or any event that resets `global_0.sol` loses `news_date` and brings the popup back. What triggers the reset is not yet known.
 
-**Multi-client note**: SOL files are keyed by Adobe AIR wrapper index, not by user (`GameConfig.as:296` — `new PrefBag("global_" + param6, ...)`). Single-client launch reads `global_0.sol` only. Dual-client launch (`--username a,b`) reads `global_0.sol` for the **left** window and `global_1.sol` for the **right** window — each window needs its own patch. (An earlier troubleshooting note here claimed `global_1.sol` was unrelated to the popup; that was based on single-client testing only and was wrong.)
+**Multi-client note**: SOL files are keyed by Adobe AIR wrapper index, not by user (`GameConfig.as` — `new PrefBag("global_" + param6, ...)`). Single-client launch reads `global_0.sol` only. Dual-client launch (`--username a,b`) reads `global_0.sol` for the **left** window and `global_1.sol` for the **right** window — each window needs its own patch. (An earlier troubleshooting note here claimed `global_1.sol` was unrelated to the popup; that was based on single-client testing only and was wrong.)
 
 **Fix**: Run `bsf-server/fix-news-popup.ps1` from a PowerShell window:
 
