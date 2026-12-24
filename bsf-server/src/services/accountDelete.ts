@@ -2,7 +2,7 @@ import crypto from "crypto";
 import express, { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncRouter } from "../http/asyncRouter";
-import { escapeHtml, readCookie, sendPage } from "./webPage";
+import { cookieLine, escapeHtml, readCookie, sendPage } from "./webPage";
 import { discordStartLimiter, PAGE_ORIGIN, startDiscordForDelete } from "./auth/discord";
 import { checkSteamOpenIdReply, steamSignInUrl } from "./auth/steamOpenId";
 import { AccountToDelete, findAccountToDelete } from "../db/accountLookup";
@@ -42,6 +42,9 @@ const ASK_US =
     `we will tell you how to prove the account is yours.</p>`;
 const START_AGAIN = `<p><a href="/account/delete">Start again</a>.</p>`;
 
+// Values handed out with the page's two buttons, and when each expires. A button works only with a
+// value found here, once (#438), the rule Continue has had since #385.
+const forms = new Map<string, number>();
 // Steam sign-ins under way: the one-time state in our return address, and when it expires.
 const steamStates = new Map<string, number>();
 // Proven accounts waiting for the player to press Delete.
@@ -50,12 +53,13 @@ const passes = new Map<string, Pass>();
 
 setInterval(() => {
     const now = Date.now();
+    for (const [form, expiry] of forms) if (now > expiry) forms.delete(form);
     for (const [state, expiry] of steamStates) if (now > expiry) steamStates.delete(state);
     for (const [pass, { expiry }] of passes) if (now > expiry) passes.delete(pass);
 }, 60 * 1000).unref();
 
 // Used only by the tests, to empty, count and fill them.
-export const waitingForTest = { steamStates, passes };
+export const waitingForTest = { forms, steamStates, passes };
 
 // Per-address caps, like the Discord pages' (#301). Skipped under NODE_ENV=test, as theirs are.
 // Starting a Discord sign-in uses the game's own cap instead (discordStartLimiter), because both
@@ -76,11 +80,6 @@ const confirmLimiter = limiter(10);
 
 const newToken = (): string => crypto.randomBytes(16).toString("hex");
 
-// Secure: sent back only over https (browsers allow http://localhost for testing). SameSite=Lax,
-// not Strict: Strict would drop them on the way back from Steam.
-const cookie = (name: string, value: string, maxAgeSeconds: number): string =>
-    `${name}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/account/delete; Max-Age=${maxAgeSeconds}`;
-
 const textOrEmpty = (value: unknown): string => (typeof value === "string" ? value : "");
 
 const PROVIDER_NAME: Record<AccountProvider, string> = { steam: "Steam", discord: "Discord" };
@@ -99,8 +98,10 @@ const NOT_STEAM_OR_DISCORD = (provider: AccountProvider): string =>
 AccountDeleteRouter.get("/", pageLimiter, (_req, res) => {
     // Both buttons carry the same value as this cookie, so another site cannot start a sign-in
     // in the player's name.
+    if (forms.size >= MAX_WAITING) return tooBusy(res);
     const form = newToken();
-    res.append("Set-Cookie", cookie("bsf_delete_form", form, PASS_TTL_MS / 1000));
+    forms.set(form, Date.now() + PASS_TTL_MS);
+    res.append("Set-Cookie", cookieLine("bsf_delete_form", form, PASS_TTL_MS / 1000));
     const button = (provider: AccountProvider) =>
         `<form method="post" action="/account/delete/${provider}">` +
         `<input type="hidden" name="form" value="${form}">` +
@@ -131,9 +132,12 @@ AccountDeleteRouter.get("/", pageLimiter, (_req, res) => {
     );
 });
 
-function formTokenOk(req: Request): boolean {
+// Uses up the value sent, whatever the answer.
+function takeFormToken(req: Request): boolean {
     const sent = textOrEmpty(req.body?.form);
-    return sent !== "" && sent === readCookie(req, "bsf_delete_form");
+    const expiry = forms.get(sent);
+    forms.delete(sent);
+    return sent !== "" && sent === readCookie(req, "bsf_delete_form") && expiry !== undefined && Date.now() <= expiry;
 }
 
 const notOpenedUsually = (res: Response): void =>
@@ -150,16 +154,16 @@ const tooBusy = (res: Response): void =>
 const steamReturnTo = (state: string): string => `${PAGE_ORIGIN}${STEAM_RETURN_PATH}?state=${state}`;
 
 AccountDeleteRouter.post("/steam", steamStartLimiter, express.urlencoded({ extended: false }), (req, res) => {
-    if (!formTokenOk(req)) return notOpenedUsually(res);
+    if (!takeFormToken(req)) return notOpenedUsually(res);
     if (steamStates.size >= MAX_WAITING) return tooBusy(res);
     const state = newToken();
     steamStates.set(state, Date.now() + PASS_TTL_MS);
-    res.append("Set-Cookie", cookie("bsf_delete_state", state, PASS_TTL_MS / 1000));
+    res.append("Set-Cookie", cookieLine("bsf_delete_state", state, PASS_TTL_MS / 1000));
     res.redirect(303, steamSignInUrl(steamReturnTo(state), PAGE_ORIGIN));
 });
 
 AccountDeleteRouter.post("/discord", discordStartLimiter, express.urlencoded({ extended: false }), (req, res) => {
-    if (!formTokenOk(req)) return notOpenedUsually(res);
+    if (!takeFormToken(req)) return notOpenedUsually(res);
     if (!startDiscordForDelete(res, (discordId, res) => showConfirm("discord", discordId, res))) tooBusy(res);
 });
 
@@ -172,7 +176,7 @@ AccountDeleteRouter.get("/steam-return", returnLimiter, async (req, res) => {
     }
     // One use only, before Steam is asked, so a reply sent twice is refused the second time.
     steamStates.delete(state);
-    res.append("Set-Cookie", cookie("bsf_delete_state", "", 0));
+    res.append("Set-Cookie", cookieLine("bsf_delete_state", "", 0));
 
     const answer = await checkSteamOpenIdReply(req.query as Record<string, unknown>, steamReturnTo(state));
     if (answer.kind === "unreachable") {
@@ -229,7 +233,7 @@ async function showConfirm(provider: AccountProvider, externalId: string, res: R
     const label = found.username === null ? `player number ${found.accountId}` : found.username;
     const pass = newToken();
     passes.set(pass, { provider, externalId, label, expiry: Date.now() + PASS_TTL_MS });
-    res.append("Set-Cookie", cookie("bsf_delete_pass", pass, PASS_TTL_MS / 1000));
+    res.append("Set-Cookie", cookieLine("bsf_delete_pass", pass, PASS_TTL_MS / 1000));
     confirmPage(res, 200, pass, label, provider, "");
 }
 
@@ -297,7 +301,7 @@ AccountDeleteRouter.post("/confirm", confirmLimiter, express.urlencoded({ extend
         return;
     }
     passes.delete(sent);
-    res.append("Set-Cookie", cookie("bsf_delete_pass", "", 0));
+    res.append("Set-Cookie", cookieLine("bsf_delete_pass", "", 0));
     if (!result.erased) {
         sendPage(res, 404, "No game account found", `<p>There is no longer a game account to delete.</p>`);
         return;

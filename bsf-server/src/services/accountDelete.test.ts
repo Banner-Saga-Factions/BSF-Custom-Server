@@ -51,7 +51,7 @@ const setCookieLine = (res: request.Response, name: string): string =>
 async function openPage(): Promise<string> {
     const page = await request(app).get("/account/delete");
     expect(page.status).toBe(200);
-    const form = cookieValue(page, "bsf_delete_form");
+    const form = cookieValue(page, "__Host-bsf_delete_form");
     expect(page.text).toContain(`name="form" value="${form}"`);
     return form;
 }
@@ -63,10 +63,10 @@ async function startSteam(): Promise<string> {
     const res = await request(app)
         .post("/account/delete/steam")
         .type("form")
-        .set("Cookie", `bsf_delete_form=${form}`)
+        .set("Cookie", `__Host-bsf_delete_form=${form}`)
         .send({ form });
     expect(res.status).toBe(303);
-    return cookieValue(res, "bsf_delete_state");
+    return cookieValue(res, "__Host-bsf_delete_state");
 }
 
 function steamReply(state: string, overrides: Record<string, string> = {}): Record<string, string> {
@@ -93,7 +93,10 @@ function stubSteam(answer: string) {
 }
 
 const steamReturn = (state: string, reply = steamReply(state), cookieState = state) =>
-    request(app).get("/account/delete/steam-return").query(reply).set("Cookie", `bsf_delete_state=${cookieState}`);
+    request(app)
+        .get("/account/delete/steam-return")
+        .query(reply)
+        .set("Cookie", `__Host-bsf_delete_state=${cookieState}`);
 
 // Steps 1-3 through Steam; returns the pass the confirm page carries.
 async function provenBySteam(): Promise<string> {
@@ -101,7 +104,7 @@ async function provenBySteam(): Promise<string> {
     stubSteam("is_valid:true");
     const res = await steamReturn(state);
     expect(res.status).toBe(200);
-    const pass = cookieValue(res, "bsf_delete_pass");
+    const pass = cookieValue(res, "__Host-bsf_delete_pass");
     expect(res.text).toContain(`name="pass" value="${pass}"`);
     return pass;
 }
@@ -110,7 +113,7 @@ const confirm = (pass: string, fields: Record<string, string> = { pass, understo
     request(app)
         .post("/account/delete/confirm")
         .type("form")
-        .set("Cookie", `bsf_delete_pass=${cookiePass}`)
+        .set("Cookie", `__Host-bsf_delete_pass=${cookiePass}`)
         .send(fields);
 
 describe("GET /account/delete", () => {
@@ -124,9 +127,7 @@ describe("GET /account/delete", () => {
         expect(page.text).toContain(`sign in to <strong>${new URL(PAGE_ORIGIN).hostname}</strong>`);
         expect(page.text).toContain("https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues");
         expect(page.text).not.toMatch(/e-?mail/i);
-        expect(setCookieLine(page, "bsf_delete_form")).toMatch(
-            /HttpOnly; Secure; SameSite=Lax; Path=\/account\/delete/
-        );
+        expect(setCookieLine(page, "__Host-bsf_delete_form")).toMatch(/HttpOnly; Secure; SameSite=Lax; Path=\/;/);
     });
 });
 
@@ -136,18 +137,16 @@ describe("Starting a sign-in", () => {
         const res = await request(app)
             .post("/account/delete/steam")
             .type("form")
-            .set("Cookie", `bsf_delete_form=${form}`)
+            .set("Cookie", `__Host-bsf_delete_form=${form}`)
             .send({ form });
         const to = new URL(res.headers.location);
         expect(to.origin + to.pathname).toBe(STEAM_OPENID_URL);
-        const state = cookieValue(res, "bsf_delete_state");
+        const state = cookieValue(res, "__Host-bsf_delete_state");
         expect(to.searchParams.get("openid.return_to")).toBe(
             `${PAGE_ORIGIN}/account/delete/steam-return?state=${state}`
         );
         expect(to.searchParams.get("openid.realm")).toBe(PAGE_ORIGIN);
-        expect(setCookieLine(res, "bsf_delete_state")).toMatch(
-            /HttpOnly; Secure; SameSite=Lax; Path=\/account\/delete/
-        );
+        expect(setCookieLine(res, "__Host-bsf_delete_state")).toMatch(/HttpOnly; Secure; SameSite=Lax; Path=\/;/);
     });
 
     it("ignores a Host header: the return address comes from our settings", async () => {
@@ -156,7 +155,7 @@ describe("Starting a sign-in", () => {
             .post("/account/delete/steam")
             .type("form")
             .set("Host", "evil.example")
-            .set("Cookie", `bsf_delete_form=${form}`)
+            .set("Cookie", `__Host-bsf_delete_form=${form}`)
             .send({ form });
         expect(new URL(res.headers.location).searchParams.get("openid.return_to")).toMatch(
             new RegExp(`^${PAGE_ORIGIN}/`)
@@ -170,26 +169,26 @@ describe("Starting a sign-in", () => {
             const mismatched = await request(app)
                 .post(`/account/delete/${provider}`)
                 .type("form")
-                .set("Cookie", "bsf_delete_form=abc")
+                .set("Cookie", "__Host-bsf_delete_form=abc")
                 .send({ form: "def" });
             expect(mismatched.status).toBe(400);
         }
         expect(waitingForTest.steamStates.size).toBe(0);
     });
 
-    it("sends the browser to Discord with the game's return address and the state cookie on /login/discord", async () => {
+    it("sends the browser to Discord with the game's return address and sets the state cookie", async () => {
         const form = await openPage();
         const res = await request(app)
             .post("/account/delete/discord")
             .type("form")
-            .set("Cookie", `bsf_delete_form=${form}`)
+            .set("Cookie", `__Host-bsf_delete_form=${form}`)
             .send({ form });
         expect(res.status).toBe(303);
         expect(res.headers.location).toMatch(/^https:\/\/discord\.com\/api\/v10\/oauth2\/authorize\?/);
         expect(new URL(res.headers.location).searchParams.get("redirect_uri")).toMatch(
             /\/login\/discord\/oauth-callback$/
         );
-        expect(setCookieLine(res, "bsf_oauth_state")).toMatch(/Secure; SameSite=Lax; Path=\/login\/discord;/);
+        expect(setCookieLine(res, "__Host-bsf_oauth_state")).toMatch(/Secure; SameSite=Lax; Path=\/;/);
     });
 
     it("answers 'too busy' once 10,000 Steam sign-ins are waiting, and stores nothing more", async () => {
@@ -199,7 +198,7 @@ describe("Starting a sign-in", () => {
         const res = await request(app)
             .post("/account/delete/steam")
             .type("form")
-            .set("Cookie", `bsf_delete_form=${form}`)
+            .set("Cookie", `__Host-bsf_delete_form=${form}`)
             .send({ form });
         expect(res.status).toBe(429);
         expect(waitingForTest.steamStates.size).toBe(10_000);
@@ -212,11 +211,11 @@ describe("Starting a sign-in", () => {
         const fresh = await import("./auth/discord");
         for (let i = 0; i < 10_000; i++) fresh.getDiscordOAuthURL();
         const page = await request(freshApp).get("/account/delete");
-        const form = cookieValue(page, "bsf_delete_form");
+        const form = cookieValue(page, "__Host-bsf_delete_form");
         const res = await request(freshApp)
             .post("/account/delete/discord")
             .type("form")
-            .set("Cookie", `bsf_delete_form=${form}`)
+            .set("Cookie", `__Host-bsf_delete_form=${form}`)
             .send({ form });
         expect(res.status).toBe(429);
         expect(fresh.pendingStateCount()).toBe(10_000);
@@ -243,7 +242,7 @@ describe("Coming back from Steam", () => {
         expect(res.text).toContain("<strong>Alice</strong>");
         expect(findAccountToDelete).toHaveBeenCalledWith("steam", STEAM_ID);
         expect(eraseAccountUnlessSignedIn).not.toHaveBeenCalled();
-        expect(setCookieLine(res, "bsf_delete_pass")).toMatch(/HttpOnly; Secure; SameSite=Lax; Path=\/account\/delete/);
+        expect(setCookieLine(res, "__Host-bsf_delete_pass")).toMatch(/HttpOnly; Secure; SameSite=Lax; Path=\/;/);
     });
 
     it("shows the player number when there is no name", async () => {
@@ -279,7 +278,7 @@ describe("Coming back from Steam", () => {
         stubSteam("is_valid:true");
         const res = await steamReturn(state);
         expect(res.status).toBe(429);
-        expect(cookieValue(res, "bsf_delete_pass")).toBe("");
+        expect(cookieValue(res, "__Host-bsf_delete_pass")).toBe("");
         expect(waitingForTest.passes.size).toBe(10_000);
     });
 
@@ -300,7 +299,7 @@ describe("Coming back from Steam", () => {
         const res = await steamReturn(state);
         expect(res.status).toBe(400);
         expect(findAccountToDelete).not.toHaveBeenCalled();
-        expect(cookieValue(res, "bsf_delete_pass")).toBe("");
+        expect(cookieValue(res, "__Host-bsf_delete_pass")).toBe("");
     });
 
     it("refuses a replayed reply, without asking Steam again", async () => {
@@ -344,7 +343,7 @@ describe("Coming back from Steam", () => {
         const res = await steamReturn(state);
         expect(res.status).toBe(404);
         expect(res.text).not.toContain("/account/delete/confirm");
-        expect(cookieValue(res, "bsf_delete_pass")).toBe("");
+        expect(cookieValue(res, "__Host-bsf_delete_pass")).toBe("");
         expect(accountNumberFor).not.toHaveBeenCalled();
     });
 
@@ -367,9 +366,9 @@ describe("Coming back from Discord", () => {
         const res = await request(app)
             .post("/account/delete/discord")
             .type("form")
-            .set("Cookie", `bsf_delete_form=${form}`)
+            .set("Cookie", `__Host-bsf_delete_form=${form}`)
             .send({ form });
-        return cookieValue(res, "bsf_oauth_state");
+        return cookieValue(res, "__Host-bsf_oauth_state");
     }
     function stubDiscord(id: string) {
         vi.stubGlobal(
@@ -386,7 +385,7 @@ describe("Coming back from Discord", () => {
     const callback = (state: string, query = "code=valid_code") =>
         request(app)
             .get(`/login/discord/oauth-callback?${query}&state=${state}`)
-            .set("Cookie", `bsf_oauth_state=${state}`);
+            .set("Cookie", `__Host-bsf_oauth_state=${state}`);
 
     it("shows the confirm page for a Discord account, without giving the id a number", async () => {
         const state = await startDiscord();
@@ -398,7 +397,7 @@ describe("Coming back from Discord", () => {
         expect(findAccountToDelete).toHaveBeenCalledWith("discord", DISCORD_ID);
         expect(accountNumberFor).not.toHaveBeenCalled();
 
-        const pass = cookieValue(res, "bsf_delete_pass");
+        const pass = cookieValue(res, "__Host-bsf_delete_pass");
         expect((await confirm(pass)).status).toBe(200);
         expect(eraseAccountUnlessSignedIn).toHaveBeenCalledWith("discord", DISCORD_ID);
     });
@@ -456,7 +455,7 @@ describe("POST /account/delete/confirm", () => {
         expect(res.text).toContain("Your Banner Saga Factions account has been deleted from the community server.");
         expect(res.text).toContain("Your Steam account is not affected.");
         expect(eraseAccountUnlessSignedIn).toHaveBeenCalledWith("steam", STEAM_ID);
-        expect(setCookieLine(res, "bsf_delete_pass")).toMatch(/Max-Age=0/);
+        expect(setCookieLine(res, "__Host-bsf_delete_pass")).toMatch(/Max-Age=0/);
     });
 
     it("deletes nothing until the box is ticked", async () => {
@@ -532,9 +531,9 @@ describe("The log", () => {
         const start = await request(app)
             .post("/account/delete/discord")
             .type("form")
-            .set("Cookie", `bsf_delete_form=${form}`)
+            .set("Cookie", `__Host-bsf_delete_form=${form}`)
             .send({ form });
-        const state = cookieValue(start, "bsf_oauth_state");
+        const state = cookieValue(start, "__Host-bsf_oauth_state");
         vi.stubGlobal(
             "fetch",
             vi
@@ -547,8 +546,8 @@ describe("The log", () => {
         );
         const back = await request(app)
             .get(`/login/discord/oauth-callback?code=c&state=${state}`)
-            .set("Cookie", `bsf_oauth_state=${state}`);
-        await confirm(cookieValue(back, "bsf_delete_pass"));
+            .set("Cookie", `__Host-bsf_oauth_state=${state}`);
+        await confirm(cookieValue(back, "__Host-bsf_delete_pass"));
 
         const written = spies.flatMap((s) => s.mock.calls.map((args) => args.join(" "))).join("\n");
         expect(written).not.toContain(STEAM_ID);

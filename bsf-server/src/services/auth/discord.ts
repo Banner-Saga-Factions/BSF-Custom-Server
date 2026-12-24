@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import express, { Request, Response } from "express";
+import express, { Response } from "express";
 import rateLimit from "express-rate-limit";
 import {
     RESTPostOAuth2AccessTokenResult,
@@ -10,7 +10,7 @@ import {
 } from "discord-api-types/rest/v10";
 import { asyncRouter } from "../../http/asyncRouter";
 // The shared page layout, which links the privacy policy (#377).
-import { escapeHtml, readCookie, sendPage } from "../webPage";
+import { cookieLine, escapeHtml, readCookie, sendPage } from "../webPage";
 import { config } from "dotenv";
 import { isValidSnowflake } from "./accountId";
 // #140: every player's stored in-game number.
@@ -222,25 +222,10 @@ DiscordLoginRouter.post("/handoff/poll", pollLimiter, (req, res) => {
 const expiredPage = (res: Response): void =>
     sendPage(res, 410, "This sign-in has expired", `<p>${escapeHtml(EXPIRED_MESSAGE)}</p>`);
 
-// How many cookies of this name the header carries. A browser sends one; a second is how a
-// sender picks which value the server reads first (#385).
-function countCookie(req: Request, name: string): number {
-    return (req.headers.cookie ?? "")
-        .split(";")
-        .map((c) => c.trim())
-        .filter((c) => c.startsWith(`${name}=`)).length;
-}
+const stateCookie = (state: string): string => cookieLine("bsf_oauth_state", state, OAUTH_STATE_TTL_MS / 1000);
 
-// Secure: the browser sends these back only over https, never over plain http. Browsers make
-// an exception for http://localhost, so local testing still works.
-const COOKIE_PATH = "Path=/login/discord";
-
-const stateCookie = (state: string): string =>
-    `bsf_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; ${COOKIE_PATH}; Max-Age=${OAUTH_STATE_TTL_MS / 1000}`;
-
-// The account delete page's way into Discord (#412). The state cookie is still scoped to
-// /login/discord, because that is where Discord sends the player back. Returns false, storing
-// nothing, when too many sign-ins are already waiting (#301).
+// The account delete page's way into Discord (#412). Returns false, storing nothing, when too many
+// sign-ins are already waiting (#301).
 export function startDiscordForDelete(res: Response, finish: DeleteProofStep): boolean {
     if (pendingStates.size >= MAX_PENDING_STATES) return false;
     const { url, state } = getDiscordOAuthURL("", { kind: "delete", finish });
@@ -264,10 +249,7 @@ DiscordLoginRouter.get("/", discordStartLimiter, (req, res) => {
     // The Continue button carries the same value as this cookie. A form another site sends
     // in the player's name has neither the value nor, being cross-site, the cookie, so it
     // cannot skip this question (POST /start checks both).
-    res.setHeader(
-        "Set-Cookie",
-        `bsf_confirm=${confirm}; HttpOnly; Secure; SameSite=Lax; ${COOKIE_PATH}; Max-Age=${OAUTH_STATE_TTL_MS / 1000}`
-    );
+    res.setHeader("Set-Cookie", cookieLine("bsf_confirm", confirm, OAUTH_STATE_TTL_MS / 1000));
     sendPage(
         res,
         200,
@@ -294,7 +276,7 @@ DiscordLoginRouter.post("/start", discordStartLimiter, express.urlencoded({ exte
     const held = pendingConfirms.get(confirm);
     const remembered = held !== undefined && Date.now() <= held.expiry && held.code === code;
     if (confirm) pendingConfirms.delete(confirm);
-    if (!confirm || confirm !== cookieConfirm || countCookie(req, "bsf_confirm") !== 1 || !remembered) {
+    if (!confirm || confirm !== cookieConfirm || !remembered) {
         sendPage(
             res,
             400,
@@ -312,10 +294,7 @@ DiscordLoginRouter.post("/start", discordStartLimiter, express.urlencoded({ exte
         return;
     }
     const { url, state } = getDiscordOAuthURL(code);
-    res.setHeader("Set-Cookie", [
-        stateCookie(state),
-        `bsf_confirm=; HttpOnly; Secure; SameSite=Lax; ${COOKIE_PATH}; Max-Age=0`,
-    ]);
+    res.setHeader("Set-Cookie", [stateCookie(state), cookieLine("bsf_confirm", "", 0)]);
     // 303: the browser follows it with a GET, as Discord's page expects.
     res.redirect(303, url);
 });
