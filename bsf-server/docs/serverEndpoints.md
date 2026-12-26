@@ -856,7 +856,7 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   `GET /login/discord/?code=…`
 
   HTML: the code, large, and "Is this the code shown in your game?" with a **Continue** button. Sets a
-  `bsf_confirm` cookie that the button must echo. `410` page for an unknown or expired code. Works again
+  `__Host-bsf_confirm` cookie that the button must echo. `410` page for an unknown or expired code. Works again
   and again while the hand-off waits, so the game's Retry can reopen it. Never framed by another site
   (`X-Frame-Options: DENY`). 10 a minute, shared with `/start` and `POST /account/delete/discord`.
   `429` page once 10,000 Continue values are waiting (#385).
@@ -909,10 +909,12 @@ are per address: 30 a minute for the page, 10 each for the Steam start, the Stea
 The Discord start shares the game's cap (`discordStartLimiter`), and the Discord return has none. All
 are skipped under `NODE_ENV=test`.
 
-Cookies are `HttpOnly; Secure; SameSite=Lax; Path=/account/delete` (`Lax`, because `Strict` would be
-dropped on the way back from Steam). There is no browser session: proving an account gives a one-time
-**pass**, held in memory for 5 minutes, which the confirm form must carry both as a field and as the
-`bsf_delete_pass` cookie.
+Cookies, here and on the Discord pages above, are `HttpOnly; Secure; SameSite=Lax; Path=/` (`Lax`,
+because `Strict` would be dropped on the way back from Steam), with names starting `__Host-`, which
+browsers accept only over https or, in Chrome, Edge and Firefox, on `localhost` (#438). A cookie sent
+twice counts as missing. There is no browser session: proving an account gives a one-time **pass**,
+held in memory for 5 minutes, which the confirm form must carry both as a field and as the
+`__Host-bsf_delete_pass` cookie.
 
 Code: `src/services/accountDelete.ts` (the routes), `src/services/auth/steamOpenId.ts` (Steam's browser
 sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accountErasure.ts` (the erase).
@@ -922,18 +924,20 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
   `GET /account/delete`
 
   What deleting does, a warning to close the game first, and two buttons, **Sign in with Steam** and
-  **Sign in with Discord**, each carrying the value of the `bsf_delete_form` cookie. Players who cannot
-  prove an account here are sent to GitHub issues or the community Discord, never to email.
+  **Sign in with Discord**, both carrying the value of the `__Host-bsf_delete_form` cookie. `429` page
+  once 10,000 of those values are waiting. Players who cannot prove an account here are sent to GitHub
+  issues or the community Discord, never to email.
 
   ### Start a sign-in
 
   `POST /account/delete/steam` (form: `form`) and `POST /account/delete/discord` (form: `form`)
 
-  `400` page when `form` does not match the cookie. Steam: `303` to Steam's sign-in page, with a return
-  address and realm built from `DISCORD_REDIRECT_URI`'s origin (never from the request) carrying a
-  one-time `state`, also set as the `bsf_delete_state` cookie. Discord: `303` to Discord exactly as
-  *Continue* above, with the state cookie on `Path=/login/discord`. `429` once 10,000 sign-ins of
-  that kind are waiting.
+  `400` page when `form` does not match the cookie, was not handed out by the page, is used or over 5
+  minutes old; each value works once, so a second press needs the page reopened (#438). Steam: `303` to
+  Steam's sign-in page, with a return address and realm built from `DISCORD_REDIRECT_URI`'s origin
+  (never from the request) carrying a one-time `state`, also set as the `__Host-bsf_delete_state`
+  cookie. Discord: `303` to Discord exactly as *Continue* above, with the same state cookie. `429` once
+  10,000 sign-ins of that kind are waiting.
 
   ### Back from Steam
 
@@ -953,7 +957,7 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
   under the other route (an early Discord id, before August 2015, filed under Steam): sent to GitHub
   or the Discord. **429** 10,000 passes are waiting. **500** the lookup failed (the log says only that
   it failed). **200** the account's name (or its player number when it has no account row), a tick box
-  and the Delete button; sets `bsf_delete_pass`.
+  and the Delete button; sets `__Host-bsf_delete_pass`.
 
   ### Delete
 

@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Only our own address can set the sign-in cookies
+
+The Discord sign-in and account delete pages use short-lived cookies to check that each step comes
+from the same browser. Someone able to put a cookie on our address could get a player to sign in to
+someone else's game. The cookies now have names that browsers accept only from our own https
+address, and the server ignores the old names and any cookie sent twice. Each opening of the delete
+page now allows one press of a sign-in button, as Continue already did; a second press, a
+double-click included, asks the player to start again. Anyone part-way through signing in when this
+goes live is asked to start again too.
+
+*Technical:* `__Host-` prefix and `Path=/` on `bsf_confirm`, `bsf_oauth_state`, `bsf_delete_form`,
+`bsf_delete_state`, `bsf_delete_pass`; `cookieLine` and `readCookie` in `src/services/webPage.ts`;
+`forms` and `takeFormToken` in `src/services/accountDelete.ts`; `countCookie` removed from
+`src/services/auth/discord.ts`; tests in `src/services/signInCookies.test.ts`. #438, #385.
+
 ### One official page for the game's installer
 
 The Windows installer we are preparing will not be signed, so Windows cannot tell a player who made

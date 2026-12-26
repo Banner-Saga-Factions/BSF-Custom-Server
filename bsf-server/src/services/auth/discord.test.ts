@@ -66,16 +66,16 @@ async function startFlow(handoff?: Handoff) {
     const h = handoff ?? (await newHandoff());
     const page = await request(app).get(`/login/discord/?code=${h.code}`);
     expect(page.status).toBe(200);
-    const confirmCookie = page.headers["set-cookie"][0].match(/bsf_confirm=([a-f0-9]+)/)?.[1] ?? "";
+    const confirmCookie = page.headers["set-cookie"][0].match(/__Host-bsf_confirm=([a-f0-9]+)/)?.[1] ?? "";
     const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
     const start = await request(app)
         .post("/login/discord/start")
         .type("form")
-        .set("Cookie", `bsf_confirm=${confirmCookie}`)
+        .set("Cookie", `__Host-bsf_confirm=${confirmCookie}`)
         .send({ code: h.code, confirm });
     expect(start.status).toBe(303);
-    const state = start.headers["set-cookie"][0].match(/bsf_oauth_state=([a-f0-9]+)/)?.[1] ?? "";
-    return { ...h, state, cookie: `bsf_oauth_state=${state}`, location: start.headers.location as string };
+    const state = start.headers["set-cookie"][0].match(/__Host-bsf_oauth_state=([a-f0-9]+)/)?.[1] ?? "";
+    return { ...h, state, cookie: `__Host-bsf_oauth_state=${state}`, location: start.headers.location as string };
 }
 
 // Discord's two answers: the token swap, then who the player is.
@@ -202,12 +202,12 @@ describe("POST /login/discord/start (Continue)", () => {
     it("sets both of its cookies Secure, like the page's own (#377)", async () => {
         const h = await newHandoff();
         const page = await request(app).get(`/login/discord/?code=${h.code}`);
-        const confirmCookie = page.headers["set-cookie"][0].match(/bsf_confirm=([a-f0-9]+)/)?.[1] ?? "";
+        const confirmCookie = page.headers["set-cookie"][0].match(/__Host-bsf_confirm=([a-f0-9]+)/)?.[1] ?? "";
         const confirm = page.text.match(/name="confirm" value="([a-f0-9]+)"/)?.[1] ?? "";
         const start = await request(app)
             .post("/login/discord/start")
             .type("form")
-            .set("Cookie", `bsf_confirm=${confirmCookie}`)
+            .set("Cookie", `__Host-bsf_confirm=${confirmCookie}`)
             .send({ code: h.code, confirm });
         const cookies = start.headers["set-cookie"] as unknown as string[];
         expect(cookies).toHaveLength(2);
@@ -226,7 +226,7 @@ describe("POST /login/discord/start (Continue)", () => {
         const mismatch = await request(app)
             .post("/login/discord/start")
             .type("form")
-            .set("Cookie", `bsf_confirm=${"b".repeat(32)}`)
+            .set("Cookie", `__Host-bsf_confirm=${"b".repeat(32)}`)
             .send({ code: h.code, confirm: "a".repeat(32) });
         expect(mismatch.status).toBe(400);
 
@@ -243,7 +243,7 @@ describe("POST /login/discord/start (Continue)", () => {
         const res = await request(app)
             .post("/login/discord/start")
             .type("form")
-            .set("Cookie", `bsf_confirm=${made}`)
+            .set("Cookie", `__Host-bsf_confirm=${made}`)
             .send({ code: h.code, confirm: made });
         expect(res.status).toBe(400);
         expect(res.headers.location).toBeUndefined();
@@ -257,7 +257,7 @@ describe("POST /login/discord/start (Continue)", () => {
             request(app)
                 .post("/login/discord/start")
                 .type("form")
-                .set("Cookie", `bsf_confirm=${confirm}`)
+                .set("Cookie", `__Host-bsf_confirm=${confirm}`)
                 .send({ code: h.code, confirm });
         expect((await press()).status).toBe(303);
         expect((await press()).status).toBe(400);
@@ -272,7 +272,7 @@ describe("POST /login/discord/start (Continue)", () => {
         const res = await request(app)
             .post("/login/discord/start")
             .type("form")
-            .set("Cookie", `bsf_confirm=${confirm}`)
+            .set("Cookie", `__Host-bsf_confirm=${confirm}`)
             .send({ code: b.code, confirm });
         expect(res.status).toBe(400);
         expect(res.headers.location).toBeUndefined();
@@ -288,7 +288,7 @@ describe("POST /login/discord/start (Continue)", () => {
         const res = await request(app)
             .post("/login/discord/start")
             .type("form")
-            .set("Cookie", `bsf_confirm=${confirm}`)
+            .set("Cookie", `__Host-bsf_confirm=${confirm}`)
             .send({ code: h.code, confirm });
         expect(res.status).toBe(400);
     });
@@ -301,7 +301,7 @@ describe("POST /login/discord/start (Continue)", () => {
         const res = await request(app)
             .post("/login/discord/start")
             .type("form")
-            .set("Cookie", `bsf_confirm=${confirm}; bsf_confirm=${confirm}`)
+            .set("Cookie", `__Host-bsf_confirm=${confirm}; __Host-bsf_confirm=${confirm}`)
             .send({ code: h.code, confirm });
         expect(res.status).toBe(400);
         expect(res.headers.location).toBeUndefined();
@@ -332,7 +332,7 @@ describe("POST /login/discord/start (Continue)", () => {
         const res = await request(freshApp)
             .post("/login/discord/start")
             .type("form")
-            .set("Cookie", `bsf_confirm=${confirm}`)
+            .set("Cookie", `__Host-bsf_confirm=${confirm}`)
             .send({ code: h.code, confirm });
 
         expect(res.status).toBe(429);

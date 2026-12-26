@@ -1,15 +1,30 @@
 import { Request, Response } from "express";
 
-// One cookie's value from the request, or "" when it is not there. Shared by the Discord sign-in
-// pages and the account delete page (#412).
+// The cookies of the Discord sign-in pages and the account delete page (#412) all go through the
+// two functions below, which put this in front of every name. A browser accepts a name starting
+// "__Host-" only from the address itself, over https, with Secure, Path=/ and no Domain, so no
+// other site and no plain-http page can set one for ours (#438). Chrome, Edge and Firefox make an
+// exception for http://localhost, so local testing works in those.
+//
+// Always on, on purpose: no setting and nothing in a request switches it off, and a cookie under
+// the bare name is never read.
+const PROTECTED = "__Host-";
+
+// The Set-Cookie line for one cookie; an empty value with an age of 0 clears it. SameSite=Lax, not
+// Strict: Strict would drop the cookies on the way back from Steam or Discord.
+export const cookieLine = (name: string, value: string, maxAgeSeconds: number): string =>
+    `${PROTECTED}${name}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}`;
+
+// One cookie's value from the request, or "" when it is not there exactly once: a browser never
+// sends one of these names twice (#385). Only plain spaces are taken off before the names are
+// compared. trim() would take off more, and so match a name the browser did not protect.
 export function readCookie(req: Request, name: string): string {
-    return (
-        (req.headers.cookie ?? "")
-            .split(";")
-            .map((c) => c.trim())
-            .find((c) => c.startsWith(`${name}=`))
-            ?.slice(name.length + 1) ?? ""
-    );
+    const start = `${PROTECTED}${name}=`;
+    const found = (req.headers.cookie ?? "")
+        .split(";")
+        .map((c) => c.replace(/^ +/, ""))
+        .filter((c) => c.startsWith(start));
+    return found.length === 1 ? found[0].slice(start.length) : "";
 }
 
 // The plain web pages this server shows in a browser: the Discord sign-in steps (#251), the
