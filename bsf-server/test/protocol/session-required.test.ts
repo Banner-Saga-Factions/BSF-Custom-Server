@@ -125,6 +125,7 @@ describe("Addresses outside /services", () => {
             "POST /debug/match-delay",
             "POST /debug/party-limit",
             "POST /debug/renown",
+            "POST /login/discord/forget",
             "POST /login/discord/handoff",
             "POST /login/discord/handoff/poll",
             "POST /login/discord/start",

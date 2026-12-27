@@ -4,6 +4,7 @@ import { countOnlinePlayers } from "./services/auth/auth";
 import { startActivitySampler } from "./services/activityStats";
 import { probeSteamKey } from "./services/auth/steamTicket";
 import { startMessageRefresh } from "./services/messageOfTheDay";
+import { startExpiredComputerCleanup } from "./db/rememberedComputers";
 import { steamWebApiKey } from "./const";
 
 // These two must stay BELOW the `import app` above. app.ts throws while it is being
@@ -40,6 +41,8 @@ http.createServer(app).listen(8082, () => {
     // #269: read the message of the day from GitHub now and every 10 minutes. Here for the same
     // reason as the sampler: importing the app starts nothing.
     startMessageRefresh();
+    // #397: forget the computers nobody has used for 90 days, now and once a day.
+    startExpiredComputerCleanup();
 });
 
 // #326: say once, at start-up, whether Steam sign-ins are being checked. Every outcome prints

@@ -143,8 +143,8 @@ describe("the Discord start page cap of ten a minute (#301)", () => {
     });
 });
 
-// #251. The game's two Discord routes: asking for a hand-off (ten a minute) and asking whether it
-// has finished (sixty a minute: the game asks every two seconds or so).
+// #251, #397. The game's three Discord routes: asking for a hand-off, asking whether it has
+// finished, and asking to forget the computer.
 describe("the Discord hand-off caps (#251)", () => {
     it("gives ten hand-offs a minute to one address and refuses the eleventh", async () => {
         const app = await appWithTrustProxy("true");
@@ -171,5 +171,21 @@ describe("the Discord hand-off caps (#251)", () => {
         }
 
         expect(statuses).toEqual([...Array(300).fill(200), 429]);
+    });
+
+    it("lets one address ask ten times a minute to forget a computer and refuses the eleventh (#397)", async () => {
+        const app = await appWithTrustProxy("true");
+
+        const statuses: number[] = [];
+        for (let i = 0; i < 11; i++) {
+            // Not a token, so the route answers without the database.
+            const res = await request(app)
+                .post("/login/discord/forget")
+                .set("X-Forwarded-For", "203.0.113.32")
+                .send({ token: "x" });
+            statuses.push(res.status);
+        }
+
+        expect(statuses).toEqual([...Array(10).fill(200), 429]);
     });
 });

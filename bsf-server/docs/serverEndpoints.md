@@ -30,7 +30,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   `child_number` | `int` | In the 2013 server, a numbered sub-account that only an administrator's account could open (`LoginSvc.java` → `loginChild`). `Unused`
   `client_config` | `JSON` | Client metadata (e.g. O.S., language, screen resolution) `Unused`
   `display_name` | `string` | User display name, set by the username launch argument. `Used` on the Steam route as the account's name when it is text: kept to plain text and cut to 32 characters (`cleanDisplayName` in `src/util/playerText.ts`). Sent as anything else, empty after that, or starting with "[server]", it is treated as if no name was sent, and the sign-in carries on (#382); a player with no other name is shown as `Player` and their number
-  `password` | `string` | Used for Virtual Bulletin Board (VBB) login on official servers. `Used` only when it starts `discord:` — then the rest is a Discord hand-off key and the sign-in is a Discord one, whatever `steam_id` says (#251; see *Discord sign-in* below). The stock game sends `kiosk` or nothing, which goes the Steam way
+  `password` | `string` | Used for Virtual Bulletin Board (VBB) login on official servers. `Used` only when it starts `discord:` — then the rest is a Discord hand-off key and the sign-in is a Discord one, whatever `steam_id` says (#251; see *Discord sign-in* below) — or `discord-remembered:`, when the rest is a remembered computer's token (#397; see *Remembering a computer* below). The stock game sends `kiosk` or nothing, which goes the Steam way
   `steam_auth_ticket` | `string` | The proof from Steam that the player owns `steam_id`. `Used` only on a server with `STEAM_WEB_API_KEY` set, and only for a number in the real Steam range: the server asks Steam, and answers `401` unless Steam confirms the proof for that same number (#326). When Steam could not be asked (unreachable, or it rejects the server's key) the answer is `409` with plain text instead (#391). `Unused` otherwise
   `steam_id` | `string` | Users Steam ID. Can be overridden with launch arg `--steam_id`. `Used` for user authentication in this implementation. Must be 1–20 digits, sent as text or as a whole number below 2^53, or it gets `400`; leading zeros are then dropped, and `0` or anything above the largest Steam number (76561202255233023) also gets `400` (#231, #326), as does a number a Discord player already holds, or a number from 2,147,483,648 up to the start of the Steam range (76561197960265728), which is too big to be a made-up number and is where early Discord ids sit (#375)
   `username` | `string` | Used for VBB login on official servers. `Unused`
@@ -40,6 +40,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
   ---|---|---|
   `build_number`| `string`| Server build number. Using 1.10.51 as its the same as official servers.
   `display_name`| `string` | Display name used by game client.
+  `remember_token`| `string` | Only for a Discord sign-in on a remembered computer: the token for the next sign-in (#397; see *Remembering a computer* below). Left out of every other reply, Steam ones included.
   `session_key`|`string`|Session key for the user session. Included in all future requests.
   `user_id`|`int`|The player's 32-bit in-game number (`account_id`), the same one every battle message uses. Handed out at their first sign-in and stored (#140; [`database-schema.md` → `account_numbers`](./database-schema.md#account_numbers)) — see [ARCHITECTURE.md → Key Design Decisions](./ARCHITECTURE.md#key-design-decisions).
   `vbb_name`|`string`|VBB-style display name. Equals the value of `display_name`. Was hardcoded `null` before issue #57; the client stored that as the username for the rest of the session, so any UI that printed the username showed nothing.
@@ -835,7 +836,8 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
 
   ### Ask for a hand-off (the game)
 
-  `POST /login/discord/handoff` with the JSON body `{}` (AIR sends a POST with no body as a GET)
+  `POST /login/discord/handoff` with the JSON body `{}` (AIR sends a POST with no body as a GET), or
+  `{"remember": true}` from a game that can keep a token (#397): the page then offers a box to tick
 
   `200 {code, key, url, expires_in}` — `url` is the page to open (this server's address, taken from
   `DISCORD_REDIRECT_URI`, plus `/login/discord/?code=…`); `expires_in` is `300` seconds. `429` past
@@ -855,7 +857,8 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
 
   `GET /login/discord/?code=…`
 
-  HTML: the code, large, and "Is this the code shown in your game?" with a **Continue** button. Sets a
+  HTML: the code, large, and "Is this the code shown in your game?" with a **Continue** button. When the
+  game asked to be remembered, also an unticked box, "Remember the computer the game is running on" (#397). Sets a
   `__Host-bsf_confirm` cookie that the button must echo. `410` page for an unknown or expired code. Works again
   and again while the hand-off waits, so the game's Retry can reopen it. Never framed by another site
   (`X-Frame-Options: DENY`). 10 a minute, shared with `/start` and `POST /account/delete/discord`.
@@ -863,7 +866,7 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
 
   ### Continue (browser)
 
-  `POST /login/discord/start` (form: `code`, `confirm`)
+  `POST /login/discord/start` (form: `code`, `confirm`, and `remember=yes` when the box was ticked)
 
   `303` to Discord's Authorize page, always with `prompt=consent`. `400` page when the `confirm` value
   does not match the cookie (a press another site forged), was not handed out for this code, is used
@@ -895,6 +898,34 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   numbers afterwards. Refusals are plain text for the game to show: `401` not finished yet, `401` expired
   or already used, `400` the Discord step failed or the id is held by a Steam player (#375, checked
   again here, before any session is made).
+
+### Remembering a computer
+
+Built on the server in Wave 1 of #397; no released game asks for it yet
+([the plan](../misc/Plan-Remember-Device.md)). When the box was ticked, the reply to *Sign in with the
+key* also carries `remember_token`. If storing the computer fails, the player is signed in without one.
+
+  `POST /services/auth/login/11` with `password: "discord-remembered:<token>"`
+
+  Signs in without the browser and without asking Discord anything. `200` the same reply as above with
+  a **new** `remember_token`, which replaces the one sent. The player keeps their stored name; any
+  `steam_id` or `display_name` sent is ignored. The token just used keeps working until a request
+  arrives with the new session key, so a lost reply locks nobody out.
+
+  Every refusal is `401` with one plain sentence, comes before any session is touched, and creates no
+  account or player number: the token is badly shaped, unknown or already replaced; the computer has
+  gone unused for more than 90 days; the account was deleted; or the id is held by a Steam player.
+  Whenever the computer is one we know, a refusal also forgets it. `500` when the database fails: the
+  same token can be sent again. `429` past the sign-in cap, as for every sign-in.
+
+  `POST /login/discord/forget` with the JSON body `{token}`
+
+  Forgets that one computer, whether the token is the current one or an older one. `200 {}`
+  whether or not we knew the computer, so repeating it is safe; `409` when the database fails; `429` past
+  10 a minute. It does not sign the player out.
+
+  A player has at most 10 remembered computers; one more, and the one unused for longest is forgotten.
+  Storage: [`database-schema.md` → `remembered_computer`](./database-schema.md#remembered_computer).
 
 ---
 
@@ -1028,6 +1059,7 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
 | `services/battle/exit/{key}` | POST | Direct |
 | `/login/discord/handoff` | POST | Direct (the game) |
 | `/login/discord/handoff/poll` | POST | Direct (the game; `200` for a JSON object body, `429` past the cap) |
+| `/login/discord/forget` | POST | Direct (the game; `200`, `409` when the database fails, `429` past the cap) |
 | `/login/discord/` | GET | Direct (browser page) |
 | `/login/discord/start` | POST | Direct (browser; `303` to Discord) |
 | `/login/discord/oauth-callback` | GET | Direct (browser page) |

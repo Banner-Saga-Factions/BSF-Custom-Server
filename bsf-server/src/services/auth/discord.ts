@@ -16,7 +16,17 @@ import { isValidSnowflake } from "./accountId";
 // #140: every player's stored in-game number.
 import { accountNumberFor } from "../../db/accountNumbers";
 // #251: the waiting sign-ins the game hands over to the browser.
-import { canStartDiscord, createHandoff, markFailed, markReady, pollHandoff, EXPIRED_MESSAGE } from "./discordHandoff";
+import {
+    canRememberComputer,
+    canStartDiscord,
+    createHandoff,
+    markFailed,
+    markReady,
+    pollHandoff,
+    EXPIRED_MESSAGE,
+} from "./discordHandoff";
+// #397: the computers players asked us to remember.
+import { forgetComputer } from "../../db/rememberedComputers";
 
 config();
 
@@ -28,7 +38,7 @@ config();
 // POST /handoff/poll, and once told "ready" signs in through the ordinary sign-in route with
 // the hand-off's key as its password (auth.ts). See docs/client-contract.md for the game's side.
 //
-// Neither of the game's two addresses here answers 5xx: the game re-sends anything 500 or
+// None of the game's three addresses here answers 5xx: the game re-sends anything 500 or
 // above every second or two, without end (docs/client-contract.md -> R10).
 
 export const DiscordLoginRouter = asyncRouter();
@@ -55,12 +65,12 @@ export const PAGE_ORIGIN = new URL(DISCORD_REDIRECT_URI).origin;
 // replay-protected nonce that expires after OAUTH_STATE_TTL_MS.
 //
 // Each state also remembers what the sign-in is for. Signing in to the game (#251) remembers
-// which hand-off's code it was started for. Deleting an account (#412) shares the same Discord
-// return address, so Discord's settings need no second one, and remembers what to do with the
-// proven id instead.
+// which hand-off's code it was started for, and whether the player ticked "remember this
+// computer" (#397). Deleting an account (#412) shares the same Discord return address, so
+// Discord's settings need no second one, and remembers what to do with the proven id instead.
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000;
 export type DeleteProofStep = (discordId: string, res: Response) => Promise<void>;
-type Purpose = { kind: "game"; code: string } | { kind: "delete"; finish: DeleteProofStep };
+type Purpose = { kind: "game"; code: string; remember: boolean } | { kind: "delete"; finish: DeleteProofStep };
 const pendingStates = new Map<string, { expiry: number; purpose: Purpose }>();
 
 // #385: each Continue value the page has handed out, with its expiry and the sign-in code it was
@@ -102,6 +112,16 @@ const handoffLimiter = rateLimit({
     skip: () => process.env.NODE_ENV === "test",
 });
 
+// #397: the game asking to forget this computer. Same cap again.
+const forgetLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many tries. Try again in a minute." },
+    skip: () => process.env.NODE_ENV === "test",
+});
+
 // #251: the game asking whether the Discord step has finished. It asks every two seconds or
 // so (30 a minute) for up to five minutes. The cap leaves room for several games behind one
 // home network's address; the key cannot be guessed, so a high cap costs nothing.
@@ -133,7 +153,7 @@ export const newConfirmValue = (code: string): string | null => {
 
 export const getDiscordOAuthURL = (
     code: string = "",
-    purpose: Purpose = { kind: "game", code }
+    purpose: Purpose = { kind: "game", code, remember: false }
 ): { url: string; state: string } => {
     const state = crypto.randomBytes(16).toString("hex");
     pendingStates.set(state, { expiry: Date.now() + OAUTH_STATE_TTL_MS, purpose });
@@ -193,8 +213,9 @@ export const getDiscordUser = async (access_token: string): Promise<RESTGetAPICu
 
 // ── The game's side ──────────────────────────────────────────────────────────
 
-DiscordLoginRouter.post("/handoff", handoffLimiter, (_req, res) => {
-    const made = createHandoff();
+DiscordLoginRouter.post("/handoff", handoffLimiter, (req, res) => {
+    // #397: only a game that can keep a token asks to be remembered. Today's game sends {}.
+    const made = createHandoff(req.body?.remember === true);
     if (!made) {
         res.status(429).json({ error: "Too many Discord sign-ins waiting. Try again in a minute." });
         return;
@@ -217,6 +238,13 @@ DiscordLoginRouter.post("/handoff/poll", pollLimiter, (req, res) => {
     res.json(pollHandoff(key));
 });
 
+// #397: the game stops being remembered on this computer. The answer is the same whether or not we
+// knew the computer, so repeating it is safe. The player stays signed in.
+DiscordLoginRouter.post("/forget", forgetLimiter, (req, res) => {
+    forgetComputer(req.body?.token);
+    res.json({});
+});
+
 // ── The browser's side ───────────────────────────────────────────────────────
 
 const expiredPage = (res: Response): void =>
@@ -233,6 +261,12 @@ export function startDiscordForDelete(res: Response, finish: DeleteProofStep): b
     res.redirect(303, url);
     return true;
 }
+
+// #397: asked here and never in the game, so the choice is always the player's. Never ticked in
+// advance.
+const REMEMBER_BOX =
+    `<p><label><input type="checkbox" name="remember" value="yes"> ` +
+    `Remember the computer the game is running on.</label> Do not tick this on a shared computer.</p>`;
 
 // The page the game opens: the code, and a question.
 DiscordLoginRouter.get("/", discordStartLimiter, (req, res) => {
@@ -262,6 +296,7 @@ DiscordLoginRouter.get("/", discordStartLimiter, (req, res) => {
             `<form method="post" action="/login/discord/start">` +
             `<input type="hidden" name="code" value="${escapeHtml(code)}">` +
             `<input type="hidden" name="confirm" value="${confirm}">` +
+            (canRememberComputer(code) ? REMEMBER_BOX : "") +
             `<button type="submit">Continue</button></form>`
     );
 });
@@ -293,7 +328,9 @@ DiscordLoginRouter.post("/start", discordStartLimiter, express.urlencoded({ exte
         sendPage(res, 429, "Too busy", `<p>Too many people are signing in at once. Try again in a minute.</p>`);
         return;
     }
-    const { url, state } = getDiscordOAuthURL(code);
+    // markReady ignores the tick for a hand-off that never offered the box.
+    const remember = req.body?.remember === "yes";
+    const { url, state } = getDiscordOAuthURL(code, { kind: "game", code, remember });
     res.setHeader("Set-Cookie", [stateCookie(state), cookieLine("bsf_confirm", "", 0)]);
     // 303: the browser follows it with a GET, as Discord's page expects.
     res.redirect(303, url);
@@ -356,7 +393,7 @@ DiscordLoginRouter.get("/oauth-callback", async (req, res) => {
         await finishDeleteStep(purpose.finish, discord_user.id, res, tryAgain);
         return;
     }
-    await finishDiscordStep(purpose.code, discord_user, res);
+    await finishDiscordStep(purpose, discord_user, res);
 });
 
 // Deleting an account logs only the kind of error (#412): the text of an unreadable reply's error
@@ -385,7 +422,7 @@ async function finishDeleteStep(finish: DeleteProofStep, discordId: string, res:
 
 // Discord has said who the player is: check the id, then mark the hand-off finished or failed.
 async function finishDiscordStep(
-    code: string,
+    { code, remember }: { code: string; remember: boolean },
     discord_user: RESTGetAPICurrentUserResult,
     res: Response
 ): Promise<void> {
@@ -412,7 +449,7 @@ async function finishDiscordStep(
         return;
     }
 
-    if (!markReady(code, discord_user.id, discord_user.username)) {
+    if (!markReady(code, discord_user.id, discord_user.username, remember)) {
         expiredPage(res);
         return;
     }

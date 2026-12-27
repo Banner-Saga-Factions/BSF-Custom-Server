@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### The server can remember a Discord player's computer
+
+A player who signs in with Discord has to go through the browser every time they start the game. The
+server can now remember a computer, so the game can sign in there by itself. The player chooses this
+by ticking a box on the sign-in page. The server keeps only a scrambled copy of the code the game
+holds, and that code changes at every sign-in. A computer is forgotten after 90 days unused, or when
+the account is deleted. The privacy policy says so too.
+
+Nothing changes for players yet: the box appears only for a game that asks for it, and that game is
+still to be built.
+
+*Technical:* migration `008_remembered_computer.sql`; `src/db/rememberedComputers.ts`; `rememberedSignIn`
+and `confirmReplyArrived` in `src/services/auth/auth.ts`; the box and `POST /login/discord/forget` in
+`src/services/auth/discord.ts`; the session gate in `src/app.ts`; `eraseAccount`; the restore steps in
+`docs/Deployment.md`; `data/privacy-policy.html`; `misc/Plan-Remember-Device.md`. #397, Wave 1.
+
 ### Only our own address can set the sign-in cookies
 
 The Discord sign-in and account delete pages use short-lived cookies to check that each step comes

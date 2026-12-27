@@ -4,9 +4,9 @@ import { AccountProvider, usualAccountId } from "../services/auth/accountId";
 
 // Every player's stored in-game number (#140). See src/db/migrations/006_account_numbers.sql.
 //
-// Both sign-in routes call accountNumberFor before they create a session: the first sign-in
-// stores a number, every later one reads it back. Neither route may work the number out for
-// itself.
+// The Steam and Discord browser sign-ins call accountNumberFor before they create a session: the
+// first sign-in stores a number, every later one reads it back. Neither may work the number out
+// for itself. A remembered computer's sign-in only reads the table (useComputer, #397).
 
 export type AccountNumberResult =
     | { account_id: number }

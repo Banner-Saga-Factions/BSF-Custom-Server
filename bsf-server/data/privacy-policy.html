@@ -6,7 +6,7 @@
   Every statement below is matched to the code in docs/privacy-data-map.md. Change the two
   together, and change "Last updated".
 -->
-<p><strong>Last updated: 22 December 2026.</strong></p>
+<p><strong>Last updated: 26 December 2026.</strong></p>
 <p>
   <em>How this page was made:</em> an AI assistant (Claude, made by Anthropic) helped draft this page and check it
   against the server's code. A project volunteer read and approved it.
@@ -43,7 +43,7 @@
     depending on how you signed in. We need it to know it is you next time you launch the game.
   </li>
   <li>
-    <strong>Your username.</strong> The username the game shows for you. With Steam, it is your Steam profile username. With Discord, it is your Discord username. Your username is updated each time you sign in.
+    <strong>Your username.</strong> The username the game shows for you. With Steam, it is your Steam profile username. With Discord, it is your Discord username. Your username is updated each time you sign in, except when a computer you asked us to remember signs you in: then it stays as it was the last time you signed in on Discord's page.
   </li>
   <li>
     <strong>An in-game player number</strong> that the game uses for you instead of your Steam or Discord number.
@@ -59,6 +59,11 @@
     <strong>Your matches and ranking:</strong> each match you play (when, which map, who won, kills, renown, rating
     before and after, and the units each side brought, with their unit names), and your wins, losses, streaks and
     rating.
+  </li>
+  <li>
+    <strong>Computers you asked us to remember.</strong> If you tick the box to remember a computer when you
+    sign in with Discord, the server keeps scrambled codes for that computer, when it was added and when it was last used. They cannot be
+    turned back into the code your game holds. We do not keep the computer's name or address.
   </li>
 </ul>
 <p>
@@ -133,10 +138,16 @@
   <code>%APPDATA%\TheBannerSagaFactions</code>. Removing the game does not remove them; delete that folder yourself
   if you want them gone.
 </p>
+<p>
+  If you ask us to remember a computer, the game keeps the code on that computer. The server never
+  writes that code to its log.
+</p>
 
 <h2>How long we keep it</h2>
 <p>
-  Your account stays until you delete it. The server makes a backup of everything once a day. Each backup is kept
+  Your account stays until you delete it. A computer you asked us to remember is forgotten once it has not been used
+  for 90 days, or sooner if you tell the game to forget it. We remember at most ten for each player; one more, and
+  the one unused for longest is forgotten. The server makes a backup of everything once a day. Each backup is kept
   for 14 days and then deleted. When we check that a backup can be restored, we do it on a separate test server, and the
   copy is deleted straight afterwards.
 </p>
@@ -152,7 +163,7 @@
 </p>
 <p>Deleting:</p>
 <ul>
-  <li>removes your account, units, saved parties, progress, unlocks, ranking and player number;</li>
+  <li>removes your account, units, saved parties, progress, unlocks, ranking, player number and remembered computers;</li>
   <li>
     keeps your past matches on record, so that your opponents' histories stay correct, but removes your number and
     every username from your side of each one;

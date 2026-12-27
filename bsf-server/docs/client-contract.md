@@ -832,6 +832,25 @@ Endpoints*.
    reached the menu signed out earlier in that run. Read from the client code (`AuthState.as`,
    `DiscordSignIn.as`, the stock `FactionsState.as`, `AuthBuildMismatchState.as`, `LoginPage.as`), not run.
 
+### Remembering the computer (#397) — what a game must do to use it
+
+The server side is built; no game does this yet. The plan, with the reasons:
+[`Plan-Remember-Device.md`](../misc/Plan-Remember-Device.md).
+Routes and replies: [`serverEndpoints.md`](./serverEndpoints.md#remembering-a-computer).
+
+1. **Ask only when the game can keep a token**: send `{"remember": true}` in step 1 above.
+2. **Save `remember_token` from a sign-in reply before doing anything else with the reply.** The next
+   request with the new `session_key` tells the server the token arrived, and the one before then stops
+   working.
+3. **At a later launch, sign in with `password: "discord-remembered:<token>"`** instead of opening the
+   browser, and save the new token from the reply in the same way.
+4. **`401` is the only answer that means the token is finished.** Delete it and open the browser sign-in,
+   once. After any other failure, keep the token.
+5. **To stop being remembered, delete the token and send it to `POST /login/discord/forget`.** Do not do
+   this in the sign-out the game sends whenever it closes, or no token would last to the next launch.
+6. **Keep the token out of the game's log and away from the mod bridge**, in the password and in the
+   reply.
+
 ## Keeping this current
 
 Re-check this list when any of these happen:
