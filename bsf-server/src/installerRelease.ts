@@ -21,7 +21,12 @@ export type InstallerRelease = {
 };
 
 // null means the installer is not out, and the page says so.
-export const INSTALLER: InstallerRelease | null = null;
+export const INSTALLER: InstallerRelease | null = {
+    releaseTag: "client-v1.1",
+    fileName: "BSF-Client-Setup-1.13.0.exe",
+    version: "1.13.0",
+    sha256: "ec90dd5109d17cdcc917d0f0883f95c3b3074b81d8e0511e6c64f033b4ffc771",
+};
 
 // What is wrong with these details, or null when nothing is. The page shows none of them unless
 // all of them pass.

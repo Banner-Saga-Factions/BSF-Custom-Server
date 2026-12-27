@@ -46,7 +46,9 @@ git clone --recurse-submodules https://github.com/Banner-Saga-Factions/BSF-Custo
 
 ## Game Client Download
 
-The original game, already set up to play on the community server, is on the [BSF-Client releases page](https://github.com/Banner-Saga-Factions/BSF-Client/releases/latest). Download the zip, unzip it, open the `win32` folder, and double-click the shortcut there. Steam must be installed and running first. A version with some bug fixes and a computer opponent is being worked on (see [#47](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues/47)). Its Windows installer is not out yet; the official place to get it will be [our download page](https://bsf-server.duckdns.org/download).
+**Our version, with a Windows installer:** get it from [our download page](https://bsf-server.duckdns.org/download), which also shows the setup file's fingerprint so you can check your copy. It has bug fixes, a computer opponent for practice, and sign-in through Discord for players without a working Steam.
+
+**The original game,** already set up to play on the community server, is on the [BSF-Client releases page](https://github.com/Banner-Saga-Factions/BSF-Client/releases/tag/client-v1.0.1). Download the zip, unzip it, open the `win32` folder, and double-click the shortcut there. Steam must be installed and running first.
 
 ---
 
