@@ -17,6 +17,10 @@ name its own release, because "latest" becomes the installer's.
 
 *Technical:* `src/installerRelease.ts`. #47, #465.
 
+## [1.4.0] - 2026-12-27
+
+Live on the server since 2026-12-27.
+
 ### A page to forget every remembered computer
 
 A Discord player who asks the server to remember a computer needs a way to take that back. The new
