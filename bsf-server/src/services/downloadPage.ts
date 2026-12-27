@@ -43,7 +43,9 @@ function installerBlock(release: InstallerRelease): string {
         `<p>Version ${escapeHtml(release.version)}<br>File name: <code>${file}</code></p>` +
         `<p>Fingerprint (SHA-256):<br>` +
         // Capitals, as Get-FileHash prints it. The style lets it wrap on a narrow screen.
-        `<code style="overflow-wrap:anywhere">${escapeHtml(release.sha256.toUpperCase())}</code></p>`
+        `<code style="overflow-wrap:anywhere">${escapeHtml(release.sha256.toUpperCase())}</code></p>` +
+        `<p>What is different, the known faults and the original game are in the ` +
+        `<a href="${CLIENT_RELEASES}/tag/${escapeHtml(release.releaseTag)}">release notes</a>.</p>`
     );
 }
 

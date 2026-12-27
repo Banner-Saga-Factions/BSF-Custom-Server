@@ -1,15 +1,8 @@
 // The Windows installer that the official download page (/download, #465) names. This file is the
 // only place its details are kept. The page is src/services/downloadPage.ts.
 //
-// To fill it in at release time (#47), replace the `null` with the published file's details. The
-// values below only show the shape:
-//
-//     export const INSTALLER: InstallerRelease | null = {
-//         releaseTag: "client-v1.1",
-//         fileName: "BSF-Client-Setup-1.12.0.exe",
-//         version: "1.12.0",
-//         sha256: "<the 64 characters that Get-FileHash prints for the final setup file>",
-//     };
+// For the next setup file, change all four values. The fingerprint is what Get-FileHash prints for
+// the final file.
 
 export type InstallerRelease = {
     // The BSF-Client release that holds the file.
