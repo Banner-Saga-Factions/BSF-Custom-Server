@@ -13,6 +13,7 @@ import { LobbyRouter } from "./services/lobby";
 import { DiscordLoginRouter } from "./services/auth/discord";
 import { PrivacyRouter } from "./services/privacy";
 import { AccountDeleteRouter } from "./services/accountDelete";
+import { AccountComputersRouter } from "./services/accountComputers";
 import { downloadPageRouter } from "./services/downloadPage";
 import { INSTALLER } from "./installerRelease";
 import { addRenown } from "./db/account";
@@ -70,6 +71,8 @@ app.use("/download", downloadPageRouter(INSTALLER));
 // #412: deleting an account. The player proves who they are by signing in with Steam or Discord
 // in the browser, not with a game session, so this sits outside the gate too.
 app.use("/account/delete", AccountDeleteRouter);
+// #397: forgetting every remembered computer. Proved the same way, with Discord.
+app.use("/account/computers", AccountComputersRouter);
 
 // Debug-only: blocked in production (C-3 — unauthenticated, game-integrity risk)
 if (process.env.NODE_ENV !== "production") {

@@ -1,7 +1,7 @@
 import express from "express";
 import { asyncRouter } from "../http/asyncRouter";
 // Import cycle: auth/auth.ts imports `exitAllLobbies` from this module for
-// its reaper + /logout hooks, and we import Session / sessionHandler from
+// its reaper and endSession, and we import Session / sessionHandler from
 // auth. Safe because both ends only touch the imported names inside
 // function bodies (request handlers and reaper callbacks), never at module
 // top level. Same shape as the existing Battle.ts ↔ auth.ts cycle
@@ -134,7 +134,7 @@ function makeLobbyPartyData(lobby_id: number, account_id: number, party: any[] |
     };
 }
 
-// Called from the session reaper and from /logout. Mirrors Java's
+// Called from the session reaper and from endSession (auth.ts). Mirrors Java's
 // LobbySystem.terminateSession: TERMINATE any lobby the user owns and
 // EXIT every lobby the user is an invitee in. The owned lobby is removed
 // from the map BEFORE the invitee scan, so there's no double-process.
@@ -409,7 +409,7 @@ LobbyRouter.post("/exit/:session_key", (req, res) => {
 // sessions too, so app.ts's gate answers 401 before this router is ever
 // reached. It is the lobby disappearing while the caller's session is
 // still alive — the owner exits, or exitAllLobbies runs from the session
-// reaper or from logout. See docs/client-contract.md → R23.
+// reaper or from a sign-out. See docs/client-contract.md → R23.
 LobbyRouter.post("/join/:session_key", (req, res) => {
     const session = requireSession(req);
     if (!session) {

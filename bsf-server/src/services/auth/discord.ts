@@ -52,7 +52,7 @@ if (!DISCORD_CLIENT_SECRET) {
 }
 if (process.env.NODE_ENV === "production" && !process.env.DISCORD_REDIRECT_URI) {
     console.warn(
-        "[DISCORD] DISCORD_REDIRECT_URI is not set — the game and the account delete page will send players to localhost"
+        "[DISCORD] DISCORD_REDIRECT_URI is not set — the game and the account pages will send players to localhost"
     );
 }
 
@@ -66,11 +66,13 @@ export const PAGE_ORIGIN = new URL(DISCORD_REDIRECT_URI).origin;
 //
 // Each state also remembers what the sign-in is for. Signing in to the game (#251) remembers
 // which hand-off's code it was started for, and whether the player ticked "remember this
-// computer" (#397). Deleting an account (#412) shares the same Discord return address, so
-// Discord's settings need no second one, and remembers what to do with the proven id instead.
+// computer" (#397). Deleting an account (#412) and forgetting every remembered computer (#397) share
+// the same Discord return address, so Discord's settings need no second one, and remember what to
+// do with the proven id instead.
 const OAUTH_STATE_TTL_MS = 5 * 60 * 1000;
-export type DeleteProofStep = (discordId: string, res: Response) => Promise<void>;
-type Purpose = { kind: "game"; code: string; remember: boolean } | { kind: "delete"; finish: DeleteProofStep };
+type ProofStep = (discordId: string, res: Response) => Promise<void>;
+type PageKind = "delete" | "computers";
+type Purpose = { kind: "game"; code: string; remember: boolean } | { kind: PageKind; finish: ProofStep };
 const pendingStates = new Map<string, { expiry: number; purpose: Purpose }>();
 
 // #385: each Continue value the page has handed out, with its expiry and the sign-in code it was
@@ -92,7 +94,8 @@ setInterval(() => {
 // the same kind of per-address cap as Steam sign-in (#56, auth.ts -> loginLimiter). Each is its
 // own rateLimit() instance, so it keeps its own count: none of them uses up anyone's Steam
 // sign-ins. Skipped under NODE_ENV=test for the same reason as loginLimiter.
-// The account delete page's Discord button (#412) shares this one.
+// The Discord buttons of the account delete page (#412) and the remembered computers page (#397)
+// share this one.
 export const discordStartLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 10,
@@ -252,11 +255,11 @@ const expiredPage = (res: Response): void =>
 
 const stateCookie = (state: string): string => cookieLine("bsf_oauth_state", state, OAUTH_STATE_TTL_MS / 1000);
 
-// The account delete page's way into Discord (#412). Returns false, storing nothing, when too many
-// sign-ins are already waiting (#301).
-export function startDiscordForDelete(res: Response, finish: DeleteProofStep): boolean {
+// The way into Discord for the account delete page (#412) and the remembered computers page (#397).
+// Returns false, storing nothing, when too many sign-ins are already waiting (#301).
+export function startDiscordForPage(kind: PageKind, res: Response, finish: ProofStep): boolean {
     if (pendingStates.size >= MAX_PENDING_STATES) return false;
-    const { url, state } = getDiscordOAuthURL("", { kind: "delete", finish });
+    const { url, state } = getDiscordOAuthURL("", { kind, finish });
     res.setHeader("Set-Cookie", stateCookie(state));
     res.redirect(303, url);
     return true;
@@ -356,20 +359,22 @@ DiscordLoginRouter.get("/oauth-callback", async (req, res) => {
     const cookieState = readCookie(req, "bsf_oauth_state");
     const pending = pendingStates.get(queryState);
     if (!queryState || queryState !== cookieState || !pending || Date.now() > pending.expiry) {
-        // Nothing here says which page the player came from, so the advice covers both.
+        // Nothing here says which page the player came from, so the advice covers all three.
         sendPage(
             res,
             410,
             "This sign-in has expired",
             `<p>If you were signing in to play, start again from the game. ` +
-                `If you were deleting your account, start again at <a href="/account/delete">/account/delete</a>.</p>`
+                `If you were deleting your account, start again at <a href="/account/delete">/account/delete</a>. ` +
+                `If you were forgetting your remembered computers, start again at ` +
+                `<a href="/account/computers">/account/computers</a>.</p>`
         );
         return;
     }
     pendingStates.delete(queryState);
     const purpose = pending.purpose;
 
-    const tryAgain = tryAgainFor(purpose);
+    const tryAgain = TRY_AGAIN[purpose.kind];
 
     const discordError = textOrEmpty(req.query?.error);
     const grantCode = textOrEmpty(req.query?.code);
@@ -389,14 +394,14 @@ DiscordLoginRouter.get("/oauth-callback", async (req, res) => {
         sendPage(res, 502, "Not signed in", `<p>We could not reach Discord.</p>${tryAgain}`);
         return;
     }
-    if (purpose.kind === "delete") {
-        await finishDeleteStep(purpose.finish, discord_user.id, res, tryAgain);
+    if (purpose.kind !== "game") {
+        await finishPageStep(purpose.finish, discord_user.id, res, tryAgain);
         return;
     }
     await finishDiscordStep(purpose, discord_user, res);
 });
 
-// Deleting an account logs only the kind of error (#412): the text of an unreadable reply's error
+// The two account pages log only the kind of error (#412): the text of an unreadable reply's error
 // can quote the reply, which holds the player's Discord id.
 const loggable = (purpose: Purpose, e: unknown): unknown => {
     if (purpose.kind === "game") return e;
@@ -404,15 +409,17 @@ const loggable = (purpose: Purpose, e: unknown): unknown => {
 };
 
 // What a failure page tells the player to do next, by where they started.
-const tryAgainFor = (purpose: Purpose): string =>
-    purpose.kind === "game"
-        ? `<p>Go back to the game and press Retry to open this page again, or Cancel to stop.</p>`
-        : `<p>Nothing was deleted. <a href="/account/delete">Start again</a>.</p>`;
+const TRY_AGAIN: Record<Purpose["kind"], string> = {
+    game: `<p>Go back to the game and press Retry to open this page again, or Cancel to stop.</p>`,
+    delete: `<p>Nothing was deleted. <a href="/account/delete">Start again</a>.</p>`,
+    computers: `<p>Nothing has changed. <a href="/account/computers">Start again</a>.</p>`,
+};
 
-// #412: the delete page's sign-in. This runs instead of finishDiscordStep, never after it, because
-// that step's accountNumberFor would give a stranger's id a number; the delete step only reads.
+// The sign-in of the delete page (#412) and the remembered computers page (#397). This
+// runs instead of finishDiscordStep, never after it, because that step's accountNumberFor would give
+// a stranger's id a number; both pages only read.
 // Nothing here logs the id.
-async function finishDeleteStep(finish: DeleteProofStep, discordId: string, res: Response, tryAgain: string) {
+async function finishPageStep(finish: ProofStep, discordId: string, res: Response, tryAgain: string) {
     if (!isValidSnowflake(discordId)) {
         sendPage(res, 400, "Not signed in", `<p>This Discord account cannot be used here.</p>${tryAgain}`);
         return;
@@ -459,6 +466,11 @@ async function finishDiscordStep(
         200,
         "Signed in",
         `<p>Signed in as <strong>${escapeHtml(discord_user.username)}</strong>.</p>` +
-            `<p>Go back to the game. You can close this page.</p>`
+            `<p>Go back to the game. You can close this page.</p>` +
+            // #397: only for a game that can be remembered.
+            (canRememberComputer(code)
+                ? `<p>To forget every computer you asked us to remember, open ` +
+                  `<a href="/account/computers">/account/computers</a>.</p>`
+                : "")
     );
 }

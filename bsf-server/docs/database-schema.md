@@ -174,7 +174,7 @@ The game holds a **token** of two random parts, `<computer id>.<secret>`. This t
 Both times are written by the server as `2026-12-26T12:00:00.000Z`, not by SQLite's `datetime('now')`, whose shape differs, so do not compare the two as text.
 
 **Index:** `idx_remembered_computer_owner (external_id)`.
-**Reader and writers** (`src/db/rememberedComputers.ts`): `rememberComputer`, `useComputer`, `confirmComputer`, `forgetComputer`, `deleteExpiredComputers` (at start-up and once a day). `eraseAccount` deletes a player's rows.
+**Reader and writers** (`src/db/rememberedComputers.ts`): `rememberComputer`, `useComputer`, `confirmComputer`, `forgetComputer`, `listComputers` and `forgetAllComputers` (the page `/account/computers`), `deleteExpiredComputers` (at start-up and once a day). `eraseAccount` deletes a player's rows.
 **After restoring a backup, empty this table:** [Deployment.md → Restore from a backup](./Deployment.md#restore-from-a-backup).
 
 ---

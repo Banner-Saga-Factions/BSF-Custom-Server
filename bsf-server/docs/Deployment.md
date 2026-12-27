@@ -593,7 +593,7 @@ Three things differ from the form above, and all three are needed:
 - **The trailing `/` is optional.** The game adds one if you leave it off, so both forms work. It is written here because every other example has it.
 - **The machine's address, not a name**, because pointing a name at it (Step 2) is a separate job that a test machine does not need.
 
-The pages that use cookies, signing in with Discord and `/account/delete`, do not work on such a machine: browsers keep those cookies only over https, or on `http://localhost` (#438).
+The pages that use cookies, signing in with Discord, `/account/delete` and `/account/computers`, do not work on such a machine: browsers keep those cookies only over https, or on `http://localhost` (#438).
 
 > **The address changes.** It is handed out fresh each time the machine starts, so read it from `gcloud compute instances list` after any restart rather than reusing the one you had. And if the machine's firewall was narrowed to one address while testing, only that one connection can reach it — a second player will not get through until their address is added.
 

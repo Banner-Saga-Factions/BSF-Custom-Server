@@ -2,7 +2,7 @@
 
 > **Status**: Live.
 > **Issues**: #397. Built on #251 (signing in through Discord) and #438 (the browser cookies, merged as #495).
-> **Last touched**: 2026-12-26
+> **Last touched**: 2026-12-27
 
 A player who signs in through Discord goes through the browser at every launch. This plan lets the
 game remember the computer, if the player asks for it. It records the decisions, the design and how
@@ -178,6 +178,17 @@ Where the design left a choice open, or the build differs from it:
 - A remembered sign-in answers `500` when the database fails, as the other sign-ins do.
 - If the server cannot record that the reply arrived, it tries again at the game's next request.
 - At the limit of 10 computers, room is made before the new one is added, so the new one always stays.
+
+### As built in Wave 2
+
+- The page speaks of remembered sign-ins and shows dates, never a count of computers: each tick of the
+  box adds an entry, on a computer already remembered too.
+- The button is offered with nothing remembered as well, because it also signs the game out.
+- Forgetting all also drops a Discord sign-in the browser has finished and the game has not picked up
+  yet. Otherwise that game would be remembered just afterwards.
+- A second press of the button is answered like the first, and does nothing more (#494).
+- The "Signed in" page links `/account/computers` only when the game asked to be remembered, so today's
+  game sees the page it always did.
 
 ---
 

@@ -6,7 +6,7 @@ All endpoints are formatted as `services/{service name}/{some action}/{session k
 
 There is a looooot of data so this will be very much WIP for a long time and subject to change as more of the data is understood.
 
-Two routing exceptions worth noting: the login route is `services/auth/login/11` (the trailing `11` is the game's protocol version, not a session key), and the Steam-overlay no-op uses `services/session/steam/overlay/*`. Routes outside `services/*` (`/login/discord/*`, `/account/delete/*`, `/privacy`, `/download`, `/health`, `/debug/*`) bypass the session-key middleware entirely.
+Two routing exceptions worth noting: the login route is `services/auth/login/11` (the trailing `11` is the game's protocol version, not a session key), and the Steam-overlay no-op uses `services/session/steam/overlay/*`. Routes outside `services/*` (`/login/discord/*`, `/account/delete/*`, `/account/computers/*`, `/privacy`, `/download`, `/health`, `/debug/*`) bypass the session-key middleware entirely.
 
 **Transport pattern.** Every battle/chat route below is "fire-and-forget at the request level" — the handler returns `200 OK` with no useful body, and the actual response is pushed via `session.pushData()` into the recipient's buffer and delivered on their next `GET services/game/{session_key}` long-poll. Auth/account/queue routes return inline. The Quick Reference Table at the bottom of this file classifies each route.
 
@@ -780,7 +780,7 @@ The Flash client makes eight distinct calls into `/services/lobby/*` for squad c
 
 **Push events** carry a `class` field (`tbs.srv.data.LobbyData` / `LobbyOptionsData` / `LobbyPartyData`) that the client's long-poll dispatcher reads to choose the right handler — same pattern as `BattleCreateData` and friends. The three constants live in `src/const.ts` as `ServerClasses.LOBBY_*`.
 
-**Session lifecycle:** `exitAllLobbies(account_id, display_name)` is called from `reapStaleSessions` (`auth.ts`) and from `/auth/logout`. It TERMINATES any lobby the user owns (pushes `TERMINATED` to everyone, deletes the lobby) and EXITs any lobby the user was invited to. Without this hook, a ghost owner whose session expired would leave the invitee's UI showing them forever. The reaper, `/auth/logout` and a second sign-in that replaces a session also finish any battle the player is in, as their surrender, so the opponent is told they won (#224).
+**Session lifecycle:** `exitAllLobbies(account_id, display_name)` is called from `reapStaleSessions` and `endSession` (`auth.ts`); `endSession` runs on `/auth/logout` and on the page `/account/computers`. It TERMINATES any lobby the user owns (pushes `TERMINATED` to everyone, deletes the lobby) and EXITs any lobby the user was invited to. Without this hook, a ghost owner whose session expired would leave the invitee's UI showing them forever. The reaper, `endSession` and a second sign-in that replaces a session also finish any battle the player is in, as their surrender, so the opponent is told they won (#224).
 
 > **The per-route detail below is still out of date** — it predates the real implementation and gives `200 OK` as the only outcome of every route, which is wrong for several of them. Rewriting it is tracked as **#183**; only the prose above it has been brought up to date, to avoid mixing two subjects in one change.
 
@@ -861,7 +861,8 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   game asked to be remembered, also an unticked box, "Remember the computer the game is running on" (#397). Sets a
   `__Host-bsf_confirm` cookie that the button must echo. `410` page for an unknown or expired code. Works again
   and again while the hand-off waits, so the game's Retry can reopen it. Never framed by another site
-  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start` and `POST /account/delete/discord`.
+  (`X-Frame-Options: DENY`). 10 a minute, shared with `/start`,
+  `POST /account/delete/discord` and `POST /account/computers/discord`.
   `429` page once 10,000 Continue values are waiting (#385).
 
   ### Continue (browser)
@@ -888,7 +889,10 @@ in [`client-contract.md`](./client-contract.md) → *Signing in through Discord*
   The delete page (*Account delete page* below) uses this same return address, so Discord's settings
   need no second one. A state started there is marked for deleting: the step then shows the delete
   page's confirm step instead, stores no number, logs no id, and its failure pages say "start again"
-  with a link instead of "go back to the game".
+  with a link instead of "go back to the game". The *Remembered computers page* below does the same,
+  with a mark of its own.
+
+  When the game asked to be remembered, the "Signed in" page also links `/account/computers` (#397).
 
   ### Sign in with the key
 
@@ -925,6 +929,8 @@ key* also carries `remember_token`. If storing the computer fails, the player is
   10 a minute. It does not sign the player out.
 
   A player has at most 10 remembered computers; one more, and the one unused for longest is forgotten.
+  Each tick of the box adds one, on a computer already remembered too. To forget them all, see
+  *Remembered computers page* below.
   Storage: [`database-schema.md` → `remembered_computer`](./database-schema.md#remembered_computer).
 
 ---
@@ -997,11 +1003,49 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
   `400` when `pass` does not match the cookie; `410` for an unknown or expired pass, or one
   used up without deleting anything; `400` with
   the confirm page again when the box is not ticked; `409` with the confirm page again while the
-  player is signed in to the game (the pass stays good, so they can close the game and press again);
+  player is signed in to the game (the pass stays good, so they can close the game and press again; a
+  Discord player also gets a link to `/account/computers`, which signs the game out);
   `500` when the erase failed and undid itself (the log says only that it failed); `404` nothing left
   to delete; `200` deleted. A pass that did delete an account still answers `200`, saying so, for
   about 5 minutes and deletes nothing more, because a double-click sends the form twice and the browser
   shows the second answer (#494).
+
+---
+
+## Remembered computers page
+
+Where a Discord player forgets every computer they asked us to remember, and is signed out of the game
+(#397). Discord only: nothing is ever remembered for a Steam sign-in. It is built like the account
+delete page above: button values and a one-time pass, each both a form field and a `__Host-` cookie and
+good for 5 minutes, and HTML answers. Its own caps are 30 a minute for the page and 10 for the button
+that forgets; the Discord start shares the game's cap. Nothing here creates a row or logs a Discord id.
+Code: `src/services/accountComputers.ts`.
+
+  `GET /account/computers`
+
+  What the page does, and **Sign in with Discord**; sets `__Host-bsf_computers_form`. `429` page once
+  10,000 of those values are waiting.
+
+  `POST /account/computers/discord` (form: `form`)
+
+  `303` to Discord. `400` when `form` does not match the cookie, was not handed out by the page, is used
+  or over 5 minutes old. `429` once 10,000 Discord sign-ins are waiting.
+
+  Back from Discord, the list: **200** when each remembered sign-in was added and last used, with one
+  button; sets `__Host-bsf_computers_pass`. It gives dates and no count, because one computer can be in
+  the list more than once. The button is there with an empty list too, because it also signs the game
+  out. **404** no account for that id, or the id is filed under Steam. **429** 10,000 passes are
+  waiting. **500** the lookup failed.
+
+  `POST /account/computers/forget` (form: `pass`)
+
+  Deletes every `remembered_computer` row of that player, drops any Discord sign-in the browser has
+  finished and the game has not picked up yet, and ends the player's game session exactly as
+  `/services/auth/logout` does: a battle in progress ends as their surrender and the opponent is told
+  they won. The game's next request gets `401`. `400` when `pass` does not match the cookie; `410` for an
+  unknown or expired pass; `500` when a step failed (the pass stays good, and pressing again is safe);
+  `200` done. A second press with the same pass also answers `200` for about 5 minutes and does nothing
+  more, as on the delete page (#494).
 
 ---
 
@@ -1071,6 +1115,9 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
 | `/account/delete/discord` | POST | Direct (browser; `303` to Discord) |
 | `/account/delete/steam-return` | GET | Direct (browser page) |
 | `/account/delete/confirm` | POST | Direct (browser page) |
+| `/account/computers` | GET | Direct (browser page) |
+| `/account/computers/discord` | POST | Direct (browser; `303` to Discord) |
+| `/account/computers/forget` | POST | Direct (browser page) |
 | `/privacy` | GET | Direct (browser page) |
 | `/download` | GET | Direct (browser page) |
 | `/health` | GET | Direct |

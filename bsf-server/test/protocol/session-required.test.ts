@@ -104,13 +104,14 @@ describe("Every /services route except sign-in needs a session", () => {
 describe("Addresses outside /services", () => {
     // These are not behind the session gate, each for a reason: a health check for the host, the
     // steps of signing in through Discord (#251), the privacy policy (#377), the official download
-    // page (#465), the account delete page (#412), where the player proves who they are through
-    // Steam or Discord rather than a game session, and the developer switches, which are not
-    // registered at all in production.
+    // page (#465), the account delete page (#412) and the page that forgets remembered computers
+    // (#397), where the player proves who they are through Steam or Discord rather than a game
+    // session, and the developer switches, which are not registered at all in production.
     // The list is pinned so that a new address outside the gate is a decision somebody wrote down
     // here, not an accident.
     it("are exactly the ones listed here", () => {
         expect(OUTSIDE.map(routeName).sort()).toEqual([
+            "GET /account/computers",
             "GET /account/delete",
             "GET /account/delete/steam-return",
             "GET /download",
@@ -118,6 +119,8 @@ describe("Addresses outside /services", () => {
             "GET /login/discord",
             "GET /login/discord/oauth-callback",
             "GET /privacy",
+            "POST /account/computers/discord",
+            "POST /account/computers/forget",
             "POST /account/delete/confirm",
             "POST /account/delete/discord",
             "POST /account/delete/steam",
