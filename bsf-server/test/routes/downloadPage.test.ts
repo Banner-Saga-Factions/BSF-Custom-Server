@@ -106,6 +106,14 @@ describe("The download page once the installer is out", () => {
         ]);
     });
 
+    // The notes hold the known faults and the link to the original game, which this page leaves out.
+    it("links the release notes of the same release", async () => {
+        const res = await pageFor(EXAMPLE);
+        expect(linksIn(res.text)).toContain(
+            "https://github.com/Banner-Saga-Factions/BSF-Client/releases/tag/client-v9.8"
+        );
+    });
+
     it("gives the check command with the real file name in it", async () => {
         const res = await pageFor(EXAMPLE);
         expect(res.text).toContain("Get-FileHash &quot;$HOME\\Downloads\\BSF-Client-Setup-9.8.7.exe&quot;");

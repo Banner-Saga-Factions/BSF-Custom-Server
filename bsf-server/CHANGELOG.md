@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### The download page offers the Windows installer
+
+The page at `/download` now links to setup file 1.13.0, our version of the game with a Windows installer, and shows
+its fingerprint so players can check their copy. The guides point there too. Their links to the original game now
+name its own release, because "latest" becomes the installer's. The page also links the release notes.
+
+The privacy policy now says that our version does not ask Stoic's old website for news when it starts.
+
+*Technical:* `src/installerRelease.ts`, `src/services/downloadPage.ts`, `data/privacy-policy.html`. #47, #465, #377.
+
 ## [1.4.0] - 2026-12-27
 
 Live on the server since 2026-12-27.
