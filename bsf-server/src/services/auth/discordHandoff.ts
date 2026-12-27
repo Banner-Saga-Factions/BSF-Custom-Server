@@ -34,6 +34,10 @@ interface Handoff {
     // Set once the Discord step has finished.
     discordId?: string;
     username?: string;
+    // #397: whether the game asked to be remembered on this computer, and whether the player
+    // ticked the box that page then shows.
+    canRemember: boolean;
+    remember: boolean;
     // Set when the Discord step was refused for good; shown to the player.
     message?: string;
 }
@@ -88,8 +92,9 @@ function liveByKey(key: string): Handoff | undefined {
     return h;
 }
 
-// A new hand-off, or undefined when too many are already waiting.
-export function createHandoff(): { code: string; key: string; expiresIn: number } | undefined {
+// A new hand-off, or undefined when too many are already waiting. canRemember: the game can keep
+// a token (#397).
+export function createHandoff(canRemember = false): { code: string; key: string; expiresIn: number } | undefined {
     if (handoffCount() >= MAX_PENDING_HANDOFFS) return undefined;
     let code = newCode();
     // 32^8 codes, so a clash is very unlikely; but a clash would join two players' sign-ins.
@@ -99,6 +104,8 @@ export function createHandoff(): { code: string; key: string; expiresIn: number 
         key: crypto.randomBytes(16).toString("hex"),
         expiresAt: Date.now() + HANDOFF_TTL_MS,
         state: "pending",
+        canRemember,
+        remember: false,
     };
     byKey.set(h.key, h);
     byCode.set(h.code, h);
@@ -111,13 +118,19 @@ export function canStartDiscord(code: string): boolean {
     return liveByCode(code)?.state === "pending";
 }
 
+// Whether to offer the "remember this computer" box for this code (#397).
+export function canRememberComputer(code: string): boolean {
+    return liveByCode(code)?.canRemember === true;
+}
+
 // The Discord step finished for this code. False when the code has gone or was already used.
-export function markReady(code: string, discordId: string, username: string): boolean {
+export function markReady(code: string, discordId: string, username: string, remember = false): boolean {
     const h = liveByCode(code);
     if (!h || h.state !== "pending") return false;
     h.state = "ready";
     h.discordId = discordId;
     h.username = username;
+    h.remember = remember && h.canRemember;
     return true;
 }
 
@@ -147,7 +160,8 @@ export function pollHandoff(key: string): PollAnswer {
 }
 
 export type ClaimResult =
-    { discordId: string; username: string } | { refused: "not-finished" | "expired" | "failed"; message: string };
+    | { discordId: string; username: string; remember: boolean }
+    | { refused: "not-finished" | "expired" | "failed"; message: string };
 
 // Signing in with a hand-off's key. Works once: a ready hand-off is used up here, before the
 // caller does anything else, so two sign-ins racing with one key cannot both get through.
@@ -159,7 +173,7 @@ export function claimHandoff(key: string): ClaimResult {
     }
     if (h.state === "failed") return { refused: "failed", message: h.message ?? EXPIRED_MESSAGE };
     forget(h);
-    return { discordId: h.discordId as string, username: h.username as string };
+    return { discordId: h.discordId as string, username: h.username as string, remember: h.remember };
 }
 
 // Tests only: a hand-off whose Discord step has already finished, as if the player had been

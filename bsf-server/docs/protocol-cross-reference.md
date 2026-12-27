@@ -202,6 +202,7 @@ All eight shipped in M3b but were unreachable from inside the game until the fri
 | `POST /login/discord/handoff` | — | n/a — BSF-only (#251) |
 | `POST /login/discord/handoff/poll` | — | n/a — BSF-only (#251) |
 | `POST /login/discord/start` | — | n/a — BSF-only (#251) |
+| `POST /login/discord/forget` | — | n/a — BSF-only (#397) |
 
 ## Originals not yet wired into `bsf-server`
 

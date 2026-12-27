@@ -39,6 +39,8 @@ import { getBusyHourDays } from "../../db/activity";
 import { sendMessageOfTheDay } from "../messageOfTheDay";
 // #251: signing in with a finished Discord hand-off. That file imports nothing from this one.
 import { claimHandoff } from "./discordHandoff";
+// #397: signing in from a computer the player asked us to remember.
+import { ComputerReceipt, confirmComputer, rememberComputer, useComputer } from "../../db/rememberedComputers";
 import type { Response } from "express";
 import { cleanDisplayName, defaultDisplayName } from "../../util/playerText";
 
@@ -127,6 +129,9 @@ export class Session extends EventEmitter {
     lastNotice: { class: string; msg: string } | null = null;
     // Settles once the battle this sign-in cut short has been sent to the database; see finishSignIn (#416).
     oldBattleSaved: Promise<void> = Promise.resolve();
+    // Set while we do not yet know that the reply to a remembered sign-in reached the game (#397);
+    // see confirmReplyArrived. Hashes only, never the token.
+    unconfirmedComputer?: ComputerReceipt;
 
     constructor(user_id: number, account_id: number) {
         super();
@@ -285,7 +290,7 @@ export const sessionHandler = {
         // player is keyed on it. external_id_str is REQUIRED (not defaulted): the caller
         // must pass the exact provider string, because String(user_id) would re-introduce
         // float rounding for ids above 2^53 and silently mis-key every DB write for that
-        // player. The two real callers are the Steam and Discord login routes.
+        // player. The real callers are the sign-in routes below.
         session.external_id_str = external_id_str;
         sessions[session.session_key] = session;
         return session;
@@ -307,8 +312,8 @@ export function countOnlinePlayers(now: number = Date.now()): number {
 
 // #337: after a sign-in, tell the newcomer in chat how many players are online and when the game
 // is usually busy, and tell everyone else, including players in a battle, the new count. The
-// newcomer is in the count: their session was made a moment ago. Both sign-in routes call this
-// once their reply has gone, without waiting, and it never fails -- a chat line must not undo a
+// newcomer is in the count: their session was made a moment ago. Every sign-in calls this
+// once its reply has gone, without waiting, and it never fails -- a chat line must not undo a
 // sign-in. The text is built in src/services/playerNumbers.ts.
 export async function sendPlayerNumbers(session: Session, now: number = Date.now()): Promise<void> {
     try {
@@ -396,8 +401,15 @@ async function steamSignInRefusal(
 const displayNameFrom = cleanDisplayName;
 
 // The end of every sign-in, once the session exists: save the account, reply, then the extras.
-// `tag` starts the log line if the database fails.
-async function finishSignIn(session: Session, res: Response, tag: string): Promise<void> {
+// `tag` starts the log line if the database fails. `rememberToken` gives the token for a
+// remembered computer (#397), or undefined for none; it is asked once the account is saved, and
+// must not throw.
+async function finishSignIn(
+    session: Session,
+    res: Response,
+    tag: string,
+    rememberToken?: () => string | undefined
+): Promise<void> {
     // Fix #2: wrap DB call in try/catch; clean up session on failure
     try {
         // #416: read the units only after the old battle has saved its kills. Reading first gave
@@ -412,7 +424,8 @@ async function finishSignIn(session: Session, res: Response, tag: string): Promi
         announceOnline(session);
         // Send account_id (32-bit) as user_id — matches original server format and avoids
         // entity naming divergence caused by 64-bit Steam IDs in the game client
-        res.json({ ...session.asJson(), user_id: session.account_id });
+        // An undefined remember_token is left out of the reply.
+        res.json({ ...session.asJson(), user_id: session.account_id, remember_token: rememberToken?.() });
         // #267: counted only now, once the account is saved and the reply has gone. Not awaited,
         // and it never fails -- see src/services/activityStats.ts.
         void recordSignIn(session.external_id_str);
@@ -474,7 +487,67 @@ async function discordSignIn(key: string, res: Response): Promise<void> {
     // The Discord name goes through the same rule as a Steam one; with none usable, the session
     // keeps its starting name.
     session.display_name = displayNameFrom(claim.username) ?? session.display_name;
-    await finishSignIn(session, res, "[DISCORD]");
+    await finishSignIn(session, res, "[DISCORD]", () =>
+        claim.remember ? tokenForNewComputer(claim.discordId) : undefined
+    );
+}
+
+// Remembering is an extra: if it fails, the player is signed in and simply not remembered.
+function tokenForNewComputer(discordId: string): string | undefined {
+    try {
+        return rememberComputer(discordId);
+    } catch (err) {
+        console.error("[AUTH] Could not remember a computer:", err);
+        return undefined;
+    }
+}
+
+// #397: a password starting with this carries the token of a remembered computer. It does not
+// start with "discord:", so neither prefix can match the other's passwords.
+const REMEMBERED_PASSWORD_PREFIX = "discord-remembered:";
+
+function rememberedTokenFrom(body: any): string | undefined {
+    const password = body?.password;
+    if (typeof password !== "string" || !password.startsWith(REMEMBERED_PASSWORD_PREFIX)) return undefined;
+    return password.slice(REMEMBERED_PASSWORD_PREFIX.length);
+}
+
+// #397: signing in from a remembered computer, without the browser. Every refusal is a 401 with
+// plain text and comes before addSession, for the same reason as on the Steam route below.
+async function rememberedSignIn(token: string, res: Response): Promise<void> {
+    let used: ReturnType<typeof useComputer>;
+    try {
+        used = useComputer(token);
+    } catch (err) {
+        console.error("[AUTH] Remembered sign-in DB error:", err);
+        res.sendStatus(500);
+        return;
+    }
+    if ("refused" in used) {
+        // The reason only. Never the token.
+        console.warn(`[AUTH] Remembered sign-in refused: ${used.refused}`);
+        res.status(401).type("text/plain").send("This computer is no longer remembered. Sign in through your browser.");
+        return;
+    }
+    const { externalId, accountId, username, token: newToken, receipt } = used;
+    const session = sessionHandler.addSession(accountId, externalId, accountId);
+    // Discord was not asked, so the stored name is the only one there is; finishSignIn writes it back.
+    session.display_name = username;
+    session.unconfirmedComputer = receipt;
+    await finishSignIn(session, res, "[REMEMBERED]", () => newToken);
+}
+
+// #397: a request with this session's key proves the game received the sign-in reply, which also
+// carried its new token, so the token before stops working. The session gate in app.ts calls this
+// once it has found the session; after the first time it does nothing. A failure is tried again at the next request.
+export function confirmReplyArrived(session: Session): void {
+    if (!session.unconfirmedComputer) return;
+    try {
+        confirmComputer(session.unconfirmedComputer);
+        session.unconfirmedComputer = undefined;
+    } catch (err) {
+        console.error("[AUTH] Could not confirm a remembered computer:", err);
+    }
 }
 
 AuthRouter.post("/login/:httpVersion", loginLimiter, async (req, res) => {
@@ -483,6 +556,11 @@ AuthRouter.post("/login/:httpVersion", loginLimiter, async (req, res) => {
     const discordKey = discordKeyFrom(req.body);
     if (discordKey !== undefined) {
         await discordSignIn(discordKey, res);
+        return;
+    }
+    const rememberedToken = rememberedTokenFrom(req.body);
+    if (rememberedToken !== undefined) {
+        await rememberedSignIn(rememberedToken, res);
         return;
     }
 

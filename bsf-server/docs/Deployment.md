@@ -742,18 +742,28 @@ docker run --rm -v bsf-server_db-data:/v -v /tmp:/in:ro alpine sh -c '
   chown 0:0 /v/bsf.db
   chmod 644 /v/bsf.db
   sha256sum /v/bsf.db                      # must match what you noted in Step 7
-'
+' &&
 
-docker compose start app
+# forget every remembered computer in the restored file (#397); do not skip this
+docker compose run --rm --no-deps -T app node -e '
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(process.env.DB_PATH);
+  const table = db.prepare("SELECT 1 FROM sqlite_master WHERE name = ?").get("remembered_computer");
+  const gone = table ? db.prepare("DELETE FROM remembered_computer").run().changes : 0;
+  console.log(`${process.env.DB_PATH}: ${gone} remembered computer(s) deleted`);
+' </dev/null &&
+
+docker compose start app                   # runs only if both steps above worked
 docker compose logs app --since 30s | grep -aE "migration|BOOT|listening"
 ```
 
-Four things in that sequence are the whole of it.
+Five things in that sequence are the whole of it.
 
 - **Stop only the application.** The proxy stays up, so an outside check gets a clear 502 rather than a dead connection.
 - **Delete the two companion files, not just the database.** This is the step people miss. Leave the old log behind and the database software replays it on top of the file you just restored, silently undoing the restore.
 - **The container runs as root, so `0:0` is the correct owner and there is nothing else to change.** Confirmed on 2026-09-02 with `docker compose exec -T app id`, which answers `uid=0(root) gid=0(root)`. There is no other user in this image.
-- **Compare the fingerprint on both sides.** Matching `sha256sum` output before and after is what turns "the file appears to be there" into proof that the live database is byte-for-byte the archive.
+- **Compare the fingerprint on both sides.** Matching `sha256sum` output before and after is what turns "the file appears to be there" into proof that the live database is byte-for-byte the archive. The commands run straight through without waiting for you, so compare the printed line afterwards; the step after it changes the file. If the two differ, stop the app again.
+- **Forget the remembered computers before the app starts.** The backup may list computers a player has since forgotten, and players who have since deleted their account. Emptying the table costs a Discord player one trip through the browser. A backup from before migration `008` has no such table, and the line then says 0. No such line means the step failed and the app is still stopped: find out why before starting it. *Tried on throwaway databases on a workstation on 2026-12-26, not yet on a server.*
 
 **Then prove it through the running server, not by reading the file.** Sign in as an account that came from the backup — one that never existed on this machine. Send that account's stored display name back in the request, or signing in will overwrite it.
 
@@ -807,7 +817,7 @@ A category with another name works too, if the server's `.env` sets `MOTD_DISCUS
 
 To check what the server is showing, look for the latest `[MOTD]` line in `docker compose logs app` ([`observability.md`](observability.md#log-channels)). The log is capped by size (#377), so on a busy server that line may have been dropped; it is printed again at the next read that finds a change, or at the next start.
 
-*Technical:* `src/services/messageOfTheDay.ts` (`refreshMessage`, `startMessageRefresh` from `src/index.ts`, `sendMessageOfTheDay` from both sign-in routes); `GET /repos/Banner-Saga-Factions/BSF-Custom-Server/discussions`, which lists oldest first, so the server reads the last page (measured 2026-10-14; this list is not in GitHub's published API, so the order could change without notice); the notice is `tbs.srv.util.SystemMsg`, cleared with an empty one. #269.
+*Technical:* `src/services/messageOfTheDay.ts` (`refreshMessage`, `startMessageRefresh` from `src/index.ts`, `sendMessageOfTheDay` from every sign-in); `GET /repos/Banner-Saga-Factions/BSF-Custom-Server/discussions`, which lists oldest first, so the server reads the last page (measured 2026-10-14; this list is not in GitHub's published API, so the order could change without notice); the notice is `tbs.srv.util.SystemMsg`, cleared with an empty one. #269.
 
 ### Repairing saved units (#409)
 

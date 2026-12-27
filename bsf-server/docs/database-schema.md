@@ -2,7 +2,7 @@
 
 The BSF custom server stores all persistent state in a single SQLite database (`DB_PATH`, default `data/bsf.db`, WAL mode). There is no separate init step: `src/db/connection.ts` creates the base tables inline on startup (`CREATE TABLE IF NOT EXISTS`), then `src/db/migrations.ts` applies every file under `src/db/migrations/` that hasn't run yet. This doc enumerates every table, its columns, and the code that reads and writes it.
 
-> **Two sources of schema truth.** The `accounts` table is defined **inline** in `connection.ts` (the fresh-install base), and migrations have changed it since. The `ranking`, `battle`, `unlocks`, `activity_hourly`, `account_numbers`, and `saved_party` tables are defined in **migration files**, and `schema_version` by the migration runner itself. The inline `CREATE … IF NOT EXISTS` only does work on a brand-new database, so on an existing install *only migrations change the schema* — see [`database-migrations.md`](./database-migrations.md). When you change an inline table you **must** also ship a migration, or fresh installs and existing installs silently diverge.
+> **Two sources of schema truth.** The `accounts` table is defined **inline** in `connection.ts` (the fresh-install base), and migrations have changed it since. The `ranking`, `battle`, `unlocks`, `activity_hourly`, `account_numbers`, `saved_party`, and `remembered_computer` tables are defined in **migration files**, and `schema_version` by the migration runner itself. The inline `CREATE … IF NOT EXISTS` only does work on a brand-new database, so on an existing install *only migrations change the schema* — see [`database-migrations.md`](./database-migrations.md). When you change an inline table you **must** also ship a migration, or fresh installs and existing installs silently diverge.
 >
 > **This doc grows.** Issue #29 (registration without Steam) will add tables; update the relevant section and the ER diagram when it lands. (#91, the friends list, was expected to add one and did not — the list is built from who is signed in right now, because the game ships no way to add or remove a friend, so there is nothing to store.)
 
@@ -51,6 +51,14 @@ erDiagram
         TEXT    name
         TEXT    party_ids_json
     }
+    remembered_computer {
+        TEXT    computer_hash PK "one-way scramble"
+        TEXT    provider "always discord"
+        TEXT    external_id "same text as accounts.user_id"
+        TEXT    token_hash
+        TEXT    previous_token_hash
+        TEXT    last_used_at
+    }
     activity_hourly {
         TEXT    hour PK "UTC hour; totals only, no player ids"
         INTEGER sign_ins
@@ -66,9 +74,10 @@ erDiagram
     account_numbers ||..o{ battle  : "logical: winner/loser_account_id"
     account_numbers ||..o{ saved_party : "logical: same account_id"
     accounts ||..o{ unlocks : "logical: same user_id, no derivation"
+    accounts ||..o{ remembered_computer : "logical: user_id = external_id"
 ```
 
-**There are no SQL `FOREIGN KEY` constraints** between these tables — the relationships above are logical only. Note the **key mismatch**: `accounts` is keyed by `user_id` (the *full* provider id string — a 64-bit Steam ID or a Discord snowflake), while `ranking`, `battle` and `saved_party` use the `account_id` (the *32-bit* in-game id). Since #140 that number is handed out once, at a player's first sign-in, and stored in `account_numbers`, which joins the two. `unlocks` is the exception that proves the rule: it keys on `user_id` like `accounts` does, so no derivation stands between the two. See [ARCHITECTURE.md → Key Design Decisions](./ARCHITECTURE.md#key-design-decisions) for why in-game data uses the 32-bit form.
+**There are no SQL `FOREIGN KEY` constraints** between these tables — the relationships above are logical only. Note the **key mismatch**: `accounts` is keyed by `user_id` (the *full* provider id string — a 64-bit Steam ID or a Discord snowflake), while `ranking`, `battle` and `saved_party` use the `account_id` (the *32-bit* in-game id). Since #140 that number is handed out once, at a player's first sign-in, and stored in `account_numbers`, which joins the two. `unlocks` and `remembered_computer` hold the full id text, like `accounts`. See [ARCHITECTURE.md → Key Design Decisions](./ARCHITECTURE.md#key-design-decisions) for why in-game data uses the 32-bit form.
 
 > **Doc-vs-rule drift to fix:** `.claude/rules/db.md` refers to a `steam_id` column on `accounts`. No such column exists — the full provider id lives in the `user_id` TEXT primary key. Treat this doc as authoritative.
 
@@ -146,6 +155,30 @@ The limits on `slot` and `name` are checked by the route, not by the table.
 
 ---
 
+## `remembered_computer`
+
+The computers a Discord player asked us to remember, so the game can sign in there again without the browser. Added by migration `008` (#397). One row per computer, at most 10 per player. The routes: [Remembering a computer](./serverEndpoints.md#remembering-a-computer).
+
+The game holds a **token** of two random parts, `<computer id>.<secret>`. This table holds only a hash (a one-way scramble) of each part.
+
+| Column | Type | Constraints | Meaning |
+|---|---|---|---|
+| `computer_hash` | TEXT | NOT NULL, PRIMARY KEY | SHA-256 of the computer id, which stays the same for as long as the computer is remembered. |
+| `provider` | TEXT | NOT NULL, `discord` only | Steam players prove who they are at every sign-in and have nothing to remember. |
+| `external_id` | TEXT | NOT NULL | The Discord number: the same text as `accounts.user_id`. |
+| `token_hash` | TEXT | NOT NULL | SHA-256 of the current secret. Every sign-in replaces it. |
+| `previous_token_hash` | TEXT | | SHA-256 of the secret used at the last sign-in, still accepted in case the reply was lost. Emptied by the first request that uses the new session key, which shows the reply arrived. |
+| `created_at` | TEXT | NOT NULL | When the computer was added. |
+| `last_used_at` | TEXT | NOT NULL | When it last signed in. More than 90 days ago and it is refused, and deleted. |
+
+Both times are written by the server as `2026-12-26T12:00:00.000Z`, not by SQLite's `datetime('now')`, whose shape differs, so do not compare the two as text.
+
+**Index:** `idx_remembered_computer_owner (external_id)`.
+**Reader and writers** (`src/db/rememberedComputers.ts`): `rememberComputer`, `useComputer`, `confirmComputer`, `forgetComputer`, `deleteExpiredComputers` (at start-up and once a day). `eraseAccount` deletes a player's rows.
+**After restoring a backup, empty this table:** [Deployment.md → Restore from a backup](./Deployment.md#restore-from-a-backup).
+
+---
+
 ## `activity_hourly`
 
 Player numbers, one row per hour in UTC: sign-ins, match searches and how they ended, and the most players online at once. Added by migration `005` (#267). **Totals only — no column names a player.** How to read it, and what to check before drawing conclusions: [Player numbers](observability.md#player-numbers).
@@ -181,8 +214,8 @@ Each player's in-game number, handed out once and kept (#140). Added by migratio
 | `created_at` | TEXT | NOT NULL | When the number was handed out. |
 
 **Filling existing accounts:** `seedAccountNumbers` (`src/db/accountNumberSeed.ts`) runs at start-up after the migrations and stores a number for every account that has none, using the same plain-Number Steam maths the `ranking` rows were stored with. Newest account first, so where two existing accounts shared a number the newest keeps it. It prints one `[DB] Account numbers:` line naming any account that moved.
-**Writers:** `accountNumberFor` (`src/db/accountNumbers.ts`), called by both sign-in routes before the session is made; the start-up fill above.
-**Readers:** the same function, and the leaderboard's name lookup (`src/db/leaderboard.ts`).
+**Writers:** `accountNumberFor` (`src/db/accountNumbers.ts`), called by the Steam and Discord browser sign-ins before the session is made (a remembered computer's sign-in only reads the table); the start-up fill above.
+**Readers:** include the same function and the leaderboard's name lookup (`src/db/leaderboard.ts`).
 
 ---
 
@@ -239,7 +272,7 @@ Indexes: `idx_battle_winner (winner_account_id)`, `idx_battle_loser (loser_accou
 
 ## Erasing an account
 
-No table is linked to another in a way the database follows by itself, so erasing a player (#412) lists every table by hand, in one all-or-nothing step (`eraseAccount`, `src/db/accountErasure.ts`): it deletes the player's `accounts`, `unlocks`, `account_numbers` and every `ranking` and `saved_party` row, and in each `battle` row it played it empties that side's number and names (see the table above), leaving scores and the opponent's side as they were. It works when a player number has no `accounts` row. **A new table that holds player data must be added there**, and to [`privacy-data-map.md`](./privacy-data-map.md).
+No table is linked to another in a way the database follows by itself, so erasing a player (#412) lists every table by hand, in one all-or-nothing step (`eraseAccount`, `src/db/accountErasure.ts`): it deletes the player's `accounts`, `unlocks`, `account_numbers` and every `ranking`, `saved_party` and `remembered_computer` row, and in each `battle` row it played it empties that side's number and names (see the table above), leaving scores and the opponent's side as they were. It works when a player number has no `accounts` row. **A new table that holds player data must be added there**, and to [`privacy-data-map.md`](./privacy-data-map.md).
 
 ---
 
@@ -256,4 +289,4 @@ A migration file `NNN_*.sql` is skipped if its `NNN` already appears here. See [
 
 ---
 
-*Last updated: 2026-12-22. Source of truth: `src/db/connection.ts` (inline base) + `src/db/migrations/*.sql` (deltas). Compare against the original MySQL schema 88 at `%USERPROFILE%\Code\bsf-refs\server-2013-java\db\game\0\schema.sql` when porting columns.*
+*Last updated: 2026-12-26. Source of truth: `src/db/connection.ts` (inline base) + `src/db/migrations/*.sql` (deltas). Compare against the original MySQL schema 88 at `%USERPROFILE%\Code\bsf-refs\server-2013-java\db\game\0\schema.sql` when porting columns.*

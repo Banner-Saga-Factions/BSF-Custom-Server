@@ -1,7 +1,7 @@
 import { GameRouter } from "./services/game";
 import express, { NextFunction, Request, Response } from "express";
 import { asyncRouter, wrapAsync } from "./http/asyncRouter";
-import { AuthRouter, sessionHandler } from "./services/auth/auth";
+import { AuthRouter, confirmReplyArrived, sessionHandler } from "./services/auth/auth";
 import { ChatRouter } from "./services/chat";
 import { BattleRouter, setDebugFastTimer, setDebugPartyLimit } from "./services/battle/Battle";
 import { QueueRouter, setDebugMatchDelay } from "./services/queue";
@@ -191,6 +191,7 @@ ServiceRouter.use("/", (req, res, next) => {
         return;
     }
 
+    if (session) confirmReplyArrived(session);
     (req as any).session = session;
     app._router.handle(req, res, next);
 });
