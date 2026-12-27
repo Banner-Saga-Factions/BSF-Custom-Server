@@ -5,7 +5,8 @@ import { escapeHtml, sendPage } from "./webPage";
 
 // #465: the official download page, at /download. Anyone can read it, signed in or not, so it is
 // mounted outside the session gate in app.ts. It is not the older /services/download (download.ts).
-// /download/version gives the game the newest setup file's version, from the same details (#139).
+// /download/version gives the game the newest setup file's version, from the same details
+// (BSF-Client #139).
 //
 // The installer itself is never served from here, only linked on GitHub: the server gets 1 GB of
 // free outbound traffic a month (docs/Deployment.md), and one installer is about 777 MB.

@@ -11,9 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### The server can say which version of the game is newest
 
-Players had no way to learn that a newer setup file was out. The server now answers with its version number at a
-new address, taken from the same details as the download page, so it is written only once. Nobody needs to be signed
-in. No released game asks yet; that comes with setup file 1.14.0.
+The game had no way to tell players that a newer setup file was out. The server now answers with the setup file's
+version number at a new address, taken from the same details as the download page, so it is written only once.
+Nobody needs to be signed in. No released game asks yet; that comes with setup file 1.14.0.
 
 The privacy policy now says that our version of the game will ask this, and that it sends no version, name or
 account.

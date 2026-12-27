@@ -1,8 +1,9 @@
 // The Windows installer that the official download page (/download, #465) names. This file is the
 // only place its details are kept. The page is src/services/downloadPage.ts.
 //
-// For the next setup file, change all four values. The fingerprint is what Get-FileHash prints for
-// the final file.
+// For the next setup file, change all four values, and deploy them only after the file is on GitHub:
+// /download/version is how the game learns that a newer version is out. The fingerprint is what
+// Get-FileHash prints for the final file.
 
 export type InstallerRelease = {
     // The BSF-Client release that holds the file.

@@ -23,7 +23,7 @@ function pageFor(release: InstallerRelease | null) {
     return request(server).get("/download");
 }
 
-// #139: the game asks this at launch, to learn whether a newer setup file is out.
+// BSF-Client #139: the game asks this at launch, to learn whether a newer setup file is out.
 function versionFor(release: InstallerRelease | null) {
     const server = express();
     server.use("/download", downloadPageRouter(release));
@@ -58,7 +58,7 @@ describe("GET /download on the real server", () => {
     });
 });
 
-describe("GET /download/version, the newest setup file's version (#139)", () => {
+describe("GET /download/version, the newest setup file's version (BSF-Client #139)", () => {
     it("answers the version and nothing else, as plain text that is not stored", async () => {
         const res = await versionFor(EXAMPLE);
         expect(res.status).toBe(200);
