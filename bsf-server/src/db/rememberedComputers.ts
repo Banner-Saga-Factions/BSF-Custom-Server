@@ -150,6 +150,24 @@ export function forgetComputer(token: unknown): void {
     inTransaction((tx) => tx.run("DELETE FROM remembered_computer WHERE computer_hash = ?", [hash(sent.id)]));
 }
 
+export type RememberedSignIn = { addedAt: string; lastUsedAt: string };
+
+// This player's remembered computers, the last used first.
+export function listComputers(externalId: string): RememberedSignIn[] {
+    return inTransaction((tx) =>
+        tx.all<RememberedSignIn>(
+            `SELECT created_at AS addedAt, last_used_at AS lastUsedAt
+               FROM remembered_computer WHERE external_id = ? ORDER BY last_used_at DESC`,
+            [externalId]
+        )
+    );
+}
+
+// Forgets all of this player's computers. Returns how many were deleted.
+export function forgetAllComputers(externalId: string): number {
+    return inTransaction((tx) => tx.run("DELETE FROM remembered_computer WHERE external_id = ?", [externalId]));
+}
+
 // Returns how many were deleted.
 export function deleteExpiredComputers(now: number = Date.now()): number {
     return inTransaction((tx) =>

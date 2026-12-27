@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import request from "supertest";
 
-// #438: the five cookies the browser pages use (Discord sign-in and account delete) carry a name
+// #438: the cookies the browser pages use (Discord sign-in, account delete and, since #397,
+// remembered computers) carry a name
 // only our own https address can set, and the server believes nothing else. The journeys
-// themselves are tested in auth/discord.test.ts and accountDelete.test.ts.
+// themselves are tested in auth/discord.test.ts, accountDelete.test.ts and accountComputers.test.ts.
 vi.mock("../db/accountLookup", () => ({ findAccountToDelete: vi.fn() }));
 vi.mock("./accountErasure", () => ({ eraseAccountUnlessSignedIn: vi.fn() }));
 
@@ -105,6 +106,23 @@ async function deletePressStep(): Promise<Step> {
     };
 }
 
+async function computersStartStep(): Promise<Step> {
+    const form = fieldValue(await request(app).get("/account/computers"), "form");
+    return { value: form, send: (cookie) => post(app, "/account/computers/discord", cookie, { form }) };
+}
+
+async function computersForgetStep(): Promise<Step> {
+    const { value, send } = await computersStartStep();
+    const start = await send(`__Host-bsf_computers_form=${value}`);
+    const state = new URL(start.headers.location).searchParams.get("state") ?? "";
+    stubDiscord();
+    const page = await request(app)
+        .get(`/login/discord/oauth-callback?code=c&state=${state}`)
+        .set("Cookie", `__Host-bsf_oauth_state=${state}`);
+    const pass = fieldValue(page, "pass");
+    return { value: pass, send: (cookie) => post(app, "/account/computers/forget", cookie, { pass }) };
+}
+
 // `ok` is the answer once the cookie is accepted. For Steam's return that is 400, not 410: these
 // tests send no reply from Steam, which is only looked at after the cookie has passed.
 const STEPS = [
@@ -126,6 +144,20 @@ const STEPS = [
     },
     { step: "delete page, back from Steam", name: "bsf_delete_state", ready: steamReturnStep, ok: 400, refused: 410 },
     { step: "delete page, Delete button", name: "bsf_delete_pass", ready: deletePressStep, ok: 200, refused: 400 },
+    {
+        step: "computers page, Discord button",
+        name: "bsf_computers_form",
+        ready: computersStartStep,
+        ok: 303,
+        refused: 400,
+    },
+    {
+        step: "computers page, Forget button",
+        name: "bsf_computers_pass",
+        ready: computersForgetStep,
+        ok: 200,
+        refused: 400,
+    },
 ];
 
 describe.each(STEPS)("$step ($name)", ({ name, ready, ok, refused }) => {
@@ -162,7 +194,7 @@ describe.each(STEPS)("$step ($name)", ({ name, ready, ok, refused }) => {
     });
 });
 
-// Every cookie line of both whole journeys, the ones that clear a cookie included.
+// Every cookie line of all three whole journeys, the ones that clear a cookie included.
 async function everyCookieLine(to: App, headers: Record<string, string> = {}): Promise<string[]> {
     const lines: string[] = [];
     const keep = async (sending: request.Test): Promise<request.Response> => {
@@ -197,6 +229,20 @@ async function everyCookieLine(to: App, headers: Record<string, string> = {}): P
     );
     const pass = fieldValue(back, "pass");
     await keep(post(to, "/account/delete/confirm", `__Host-bsf_delete_pass=${pass}`, { pass, understood: "yes" }));
+
+    const button = fieldValue(await keep(request(to).get("/account/computers")), "form");
+    const toDiscord = await keep(
+        post(to, "/account/computers/discord", `__Host-bsf_computers_form=${button}`, { form: button })
+    );
+    const third = new URL(toDiscord.headers.location).searchParams.get("state") ?? "";
+    stubDiscord();
+    const list = await keep(
+        request(to)
+            .get(`/login/discord/oauth-callback?code=c&state=${third}`)
+            .set("Cookie", `__Host-bsf_oauth_state=${third}`)
+    );
+    const proof = fieldValue(list, "pass");
+    await keep(post(to, "/account/computers/forget", `__Host-bsf_computers_pass=${proof}`, { pass: proof }));
     return lines;
 }
 
@@ -205,6 +251,8 @@ async function everyCookieLine(to: App, headers: Record<string, string> = {}): P
 function expectAllProtected(lines: string[]) {
     const names = lines.map((line) => line.split("=")[0]);
     expect(names.sort()).toEqual([
+        "__Host-bsf_computers_form",
+        "__Host-bsf_computers_pass", // set, and left to run out after the press
         "__Host-bsf_confirm", // set, then cleared
         "__Host-bsf_confirm",
         "__Host-bsf_delete_form", // one for each button
@@ -212,7 +260,8 @@ function expectAllProtected(lines: string[]) {
         "__Host-bsf_delete_pass", // set, and left to run out after a delete (#494)
         "__Host-bsf_delete_state", // set, then cleared
         "__Host-bsf_delete_state",
-        "__Host-bsf_oauth_state", // the game's and the delete page's
+        "__Host-bsf_oauth_state", // the game's, the delete page's and the computers page's
+        "__Host-bsf_oauth_state",
         "__Host-bsf_oauth_state",
     ]);
     for (const line of lines) {
@@ -222,7 +271,7 @@ function expectAllProtected(lines: string[]) {
     }
 }
 
-describe("Every cookie of both journeys", () => {
+describe("Every cookie of all three journeys", () => {
     it("has a name only our own https address can set, and what browsers ask of such a name", async () => {
         expectAllProtected(await everyCookieLine(app));
     });

@@ -3,7 +3,7 @@ import express, { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncRouter } from "../http/asyncRouter";
 import { cookieLine, escapeHtml, readCookie, sendPage } from "./webPage";
-import { discordStartLimiter, PAGE_ORIGIN, startDiscordForDelete } from "./auth/discord";
+import { discordStartLimiter, PAGE_ORIGIN, startDiscordForPage } from "./auth/discord";
 import { checkSteamOpenIdReply, steamSignInUrl } from "./auth/steamOpenId";
 import { AccountToDelete, findAccountToDelete } from "../db/accountLookup";
 import { eraseAccountUnlessSignedIn } from "./accountErasure";
@@ -174,7 +174,7 @@ AccountDeleteRouter.post("/steam", steamStartLimiter, express.urlencoded({ exten
 
 AccountDeleteRouter.post("/discord", discordStartLimiter, express.urlencoded({ extended: false }), (req, res) => {
     if (!takeFormToken(req)) return notOpenedUsually(res);
-    if (!startDiscordForDelete(res, (discordId, res) => showConfirm("discord", discordId, res))) tooBusy(res);
+    if (!startDiscordForPage("delete", res, (discordId, res) => showConfirm("discord", discordId, res))) tooBusy(res);
 });
 
 AccountDeleteRouter.get("/steam-return", returnLimiter, async (req, res) => {
@@ -318,7 +318,10 @@ AccountDeleteRouter.post("/confirm", confirmLimiter, express.urlencoded({ extend
         const note =
             `<p><strong>This account is signed in to the game.</strong> Close the game, then press Delete again. ` +
             `If the game crashed, the server lets go of it after about 35 minutes: ` +
-            `<a href="/account/delete">start again</a> then.</p>`;
+            `<a href="/account/delete">start again</a> then.</p>` +
+            (pass.provider === "discord"
+                ? `<p>You can also <a href="/account/computers">sign it out yourself</a>, wherever it is running.</p>`
+                : "");
         confirmPage(res, 409, sent, pass.label, pass.provider, note);
         return;
     }

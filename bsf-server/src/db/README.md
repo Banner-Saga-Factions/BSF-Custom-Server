@@ -23,7 +23,7 @@ and columns are listed in [`database-schema.md`](../../docs/database-schema.md).
 | `account.ts` | Reads and writes account rows: create-or-update on login, add renown, save party, save roster, expand the barracks, mark the tutorial complete. |
 | `unlocks.ts` | Reads and grants a player's unlocks. |
 | `savedParties.ts` | Lists, saves and deletes a player's named parties. |
-| `rememberedComputers.ts` | Remembers a computer, signs in from it, forgets it, and clears out those unused for 90 days. |
+| `rememberedComputers.ts` | Remembers a computer, signs in from it, forgets one or all of a player's, lists them, and clears out those unused for 90 days. |
 | `activity.ts` | Adds to the hourly player numbers and reads them back, and reads and writes each account's last sign-in time. Kept apart from `account.ts` on purpose — see the comment at its top. |
 | `ranking.ts` | Reads/creates a player's ranking row and updates it after a battle (Elo rating, win/loss, streak). |
 | `battles.ts` | `saveBattle()` — records one finished battle to the `battle` table. |

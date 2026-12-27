@@ -5,7 +5,9 @@ import { inTransaction } from "./connection";
 import {
     confirmComputer,
     deleteExpiredComputers,
+    forgetAllComputers,
     forgetComputer,
+    listComputers,
     MAX_COMPUTERS,
     rememberComputer,
     startExpiredComputerCleanup,
@@ -212,6 +214,24 @@ describe("forgetting a computer", () => {
         rememberComputer(PLAYER, NOW);
         for (const other of [undefined, null, 42, {}, [], "", "x"]) forgetComputer(other);
         expect(rows()).toHaveLength(1);
+    });
+
+    it("lists and forgets all of one player's, and nobody else's", () => {
+        addPlayer(OTHER, 8, "Oddleif");
+        const first = rememberComputer(PLAYER, NOW);
+        rememberComputer(PLAYER, NOW + DAY);
+        const theirs = rememberComputer(OTHER, NOW);
+        use(first, NOW + 2 * DAY);
+
+        const day = (n: number) => new Date(NOW + n * DAY).toISOString();
+        expect(listComputers(PLAYER)).toEqual([
+            { addedAt: day(0), lastUsedAt: day(2) },
+            { addedAt: day(1), lastUsedAt: day(1) },
+        ]);
+        expect(forgetAllComputers(PLAYER)).toBe(2);
+        expect(listComputers(PLAYER)).toEqual([]);
+        expect(forgetAllComputers(PLAYER)).toBe(0);
+        use(theirs);
     });
 
     it("goes with the account, and no other player's does (#412)", () => {

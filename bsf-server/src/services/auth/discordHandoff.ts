@@ -134,6 +134,13 @@ export function markReady(code: string, discordId: string, username: string, rem
     return true;
 }
 
+// Forgets every finished hand-off of this player that no game has signed in with yet (#397).
+export function forgetHandoffsOf(discordId: string): void {
+    for (const h of byKey.values()) {
+        if (h.discordId === discordId) forget(h);
+    }
+}
+
 // The Discord step was refused for good; the game shows `message` and stops waiting.
 export function markFailed(code: string, message: string): void {
     const h = liveByCode(code);

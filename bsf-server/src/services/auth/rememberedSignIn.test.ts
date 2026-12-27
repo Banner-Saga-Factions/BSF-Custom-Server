@@ -75,7 +75,7 @@ async function browserSignIn({ ask = PC, tick = "yes", id = PLAYER, name = "Alet
     vi.unstubAllGlobals();
     const res = await signIn(`discord:${h.key}`);
     expect(res.status).toBe(200);
-    return { page, res, handoff: h };
+    return { page, back, res, handoff: h };
 }
 
 // A first sign-in with the box ticked, and its token.
@@ -128,6 +128,12 @@ describe("asking to be remembered", () => {
             expect(res.body).not.toHaveProperty("remember_token");
             expect(computers()).toEqual([]);
         }
+    });
+
+    it("links the page that forgets them only for a game that can be remembered", async () => {
+        const link = 'href="/account/computers"';
+        expect((await browserSignIn({ tick: "" })).back.text).toContain(link);
+        expect((await browserSignIn({ ask: {} })).back.text).not.toContain(link);
     });
 
     it("signs the player in, not remembered, when the computer cannot be stored", async () => {

@@ -644,24 +644,29 @@ AuthRouter.post("/login/:httpVersion", loginLimiter, async (req, res) => {
     await finishSignIn(session, res, "[LOGIN]");
 });
 
-AuthRouter.post("/logout/:session_key", (req, res) => {
-    const session = sessionHandler.getSession("session_key", req.params.session_key);
-    dequeuePlayer(req.params.session_key);
-    if (session) {
-        // #224: a sign-out arriving mid-battle finishes that battle as a surrender. When the
-        // game closes mid-battle it sends its own surrender, a leave-battle and a sign-out
-        // (BattleFsm.cleanup, then GameFsm.cleanup in the client) without waiting between
-        // them, so they can arrive in any order; whichever ends the battle first, the leaver
-        // loses once. The game does send this sign-out when it closes: the line below
-        // appeared when it was closed outside a battle (2026-10-01).
-        if (session.battle_id) {
-            void finishBattleForLeaver(session, "Signed out");
-        } else {
-            console.log(`[SESSION] Signed out user_id=${session.user_id}`);
-        }
-        exitAllLobbies(session.account_id, session.display_name);
-        announceOffline(session.account_id);
+// Signs a player out of the game: /logout below, and the page that forgets remembered computers
+// (#397, accountComputers.ts).
+export function endSession(session: Session): void {
+    dequeuePlayer(session.session_key);
+    // #224: a sign-out arriving mid-battle finishes that battle as a surrender. When the
+    // game closes mid-battle it sends its own surrender, a leave-battle and a sign-out
+    // (BattleFsm.cleanup, then GameFsm.cleanup in the client) without waiting between
+    // them, so they can arrive in any order; whichever ends the battle first, the leaver
+    // loses once. The game does send this sign-out when it closes: the line below
+    // appeared when it was closed outside a battle (2026-10-01).
+    if (session.battle_id) {
+        void finishBattleForLeaver(session, "Signed out");
+    } else {
+        console.log(`[SESSION] Signed out user_id=${session.user_id}`);
     }
-    sessionHandler.removeSession(req.params.session_key);
+    exitAllLobbies(session.account_id, session.display_name);
+    announceOffline(session.account_id);
+    sessionHandler.removeSession(session.session_key);
+}
+
+AuthRouter.post("/logout/:session_key", (req, res) => {
+    // The session gate in app.ts has already refused a key that belongs to nobody.
+    const session = sessionHandler.getSession("session_key", req.params.session_key);
+    if (session) endSession(session);
     res.send();
 });

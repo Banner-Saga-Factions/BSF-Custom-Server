@@ -403,6 +403,15 @@ describe("Coming back from Discord", () => {
         expect(eraseAccountUnlessSignedIn).toHaveBeenCalledWith("discord", DISCORD_ID);
     });
 
+    it("shows a signed-in Discord player where to sign the game out (#397)", async () => {
+        vi.mocked(eraseAccountUnlessSignedIn).mockReturnValueOnce({ erased: false, reason: "signed-in" });
+        const state = await startDiscord();
+        stubDiscord(DISCORD_ID);
+        const res = await confirm(cookieValue(await callback(state), "__Host-bsf_delete_pass"));
+        expect(res.status).toBe(409);
+        expect(res.text).toContain('href="/account/computers"');
+    });
+
     it("sends an early Discord id filed under Steam to GitHub or the Discord", async () => {
         vi.mocked(findAccountToDelete).mockResolvedValue({ kind: "other-route" });
         const state = await startDiscord();
@@ -540,6 +549,8 @@ describe("POST /account/delete/confirm", () => {
         expect(res.status).toBe(409);
         expect(res.text).toMatch(/close the game/i);
         expect(res.text).toMatch(/35 minutes: <a href="\/account\/delete">start again<\/a> then/);
+        // Only Discord players have a page that signs the game out.
+        expect(res.text).not.toContain("/account/computers");
         expect((await confirm(pass)).status).toBe(200);
     });
 
