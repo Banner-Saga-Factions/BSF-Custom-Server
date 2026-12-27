@@ -968,8 +968,8 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
   the confirm page again when the box is not ticked; `409` with the confirm page again while the
   player is signed in to the game (the pass stays good, so they can close the game and press again);
   `500` when the erase failed and undid itself (the log says only that it failed); `404` nothing left
-  to delete; `200` deleted. A pass that did delete an account answers `200` with the same page for the
-  next 5 minutes and deletes nothing more, because a double-click sends the form twice and the browser
+  to delete; `200` deleted. A pass that did delete an account still answers `200`, saying so, for
+  about 5 minutes and deletes nothing more, because a double-click sends the form twice and the browser
   shows the second answer (#494).
 
 ---

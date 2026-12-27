@@ -11,12 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Pressing Delete twice no longer says nothing was deleted
 
-On the account delete page, a double-click on the Delete button deleted the account and then showed
+On the account delete page, a double-click on the Delete button deleted the account but could then show
 "This page has expired. Nothing was deleted." The first press did the work, and the browser showed the
 answer to the second. A player was told the opposite of what had happened, about something that cannot
 be undone. The second press now also says the account was deleted, and only in the browser that pressed
-the button. It still cannot delete anything again, and a page that ran out unused still says that
-nothing was deleted.
+the button. It still cannot delete anything again.
 
 *Technical:* `deleted` and `deletedPage` in `src/services/accountDelete.ts`; the `bsf_delete_pass`
 cookie is no longer cleared after a delete, and runs out within 5 minutes. #494.

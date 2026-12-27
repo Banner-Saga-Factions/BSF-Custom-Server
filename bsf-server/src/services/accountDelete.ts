@@ -50,8 +50,9 @@ const steamStates = new Map<string, number>();
 // Proven accounts waiting for the player to press Delete.
 type Pass = { provider: AccountProvider; externalId: string; label: string; expiry: number };
 const passes = new Map<string, Pass>();
-// Passes that did delete an account, and when each is forgotten, so a second press of Delete is told
-// so (#494). Never whose account it was: the player just asked us to forget that.
+// Passes that did delete an account, and when each may be forgotten, so a second press of Delete is
+// told so (#494). Never whose account it was: the player just asked us to forget that. No ceiling:
+// each one needs a real account to have been erased.
 const deleted = new Map<string, number>();
 
 setInterval(() => {
