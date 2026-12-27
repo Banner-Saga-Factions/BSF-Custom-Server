@@ -95,8 +95,8 @@ const RESENT_BY_THE_GAME = new Map<string, boolean>([
     ["GET /services/account/info/:session_key?", false],
     ["POST /services/account/tutorial/:session_key", false],
     ["POST /services/roster/party/arrange/:session_key?", true],
-    // Saved parties (#395): nothing in the game sends these three yet. BSF-Client#91 adds the
-    // requests; if it makes them re-send themselves, these rows and the count below change with it.
+    // Saved parties (#395): the game sends these three since BSF-Client#91 and never re-sends them. A
+    // late second save could overwrite a newer one.
     ["GET /services/roster/parties/:session_key?", false],
     ["POST /services/roster/parties/save/:session_key?", false],
     ["POST /services/roster/parties/delete/:session_key?", false],
