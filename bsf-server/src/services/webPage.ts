@@ -1,10 +1,11 @@
 import { Request, Response } from "express";
 
 // The cookies of the Discord sign-in pages, the account delete page (#412) and the remembered
-// computers page (#397) all go through the two functions below, which put this in front of every name. A browser accepts a name starting
-// "__Host-" only from the address itself, over https, with Secure, Path=/ and no Domain, so no
-// other site and no plain-http page can set one for ours (#438). Chrome, Edge and Firefox make an
-// exception for http://localhost, so local testing works in those.
+// computers page (#397) all go through the two functions below, which put this in front of every
+// name. A browser accepts a name starting "__Host-" only from the address itself, over https, with
+// Secure, Path=/ and no Domain, so no other site and no plain-http page can set one for ours
+// (#438). Chrome, Edge and Firefox make an exception for http://localhost, so local testing works
+// in those.
 //
 // Always on, on purpose: no setting and nothing in a request switches it off, and a cookie under
 // the bare name is never read.

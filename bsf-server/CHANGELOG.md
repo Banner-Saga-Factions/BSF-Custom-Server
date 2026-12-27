@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### A page to forget every remembered computer
+
+A Discord player who asks the server to remember a computer needs a way to take that back. The new
+page `/account/computers` does it. The player signs in with Discord, sees when each remembered sign-in
+was added and last used, and forgets them all with one button. That also signs them out of the game,
+wherever it is running. A battle in progress counts as a surrender, and the opponent is told they won;
+the page says so first. Pressing the button twice is safe.
+
+A Discord player who cannot delete their account because the game is still signed in now gets a link to
+this page. The privacy policy names it too.
+
+*Technical:* `src/services/accountComputers.ts`; `listComputers` and `forgetAllComputers` in
+`src/db/rememberedComputers.ts`; `endSession` in `src/services/auth/auth.ts`, taken out of `/logout`;
+`startDiscordForPage` in `src/services/auth/discord.ts`; `forgetHandoffsOf` in
+`src/services/auth/discordHandoff.ts`; `data/privacy-policy.html`. #397, Wave 2.
+
 ### The server can remember a Discord player's computer
 
 A player who signs in with Discord has to go through the browser every time they start the game. The
