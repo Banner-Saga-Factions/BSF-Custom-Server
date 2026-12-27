@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### The server can say which version of the game is newest
+
+The game had no way to tell players that a newer setup file was out. The server now answers with the setup file's
+version number at a new address, taken from the same details as the download page, so it is written only once.
+Nobody needs to be signed in. No released game asks yet; that comes with setup file 1.14.0.
+
+The privacy policy now says that our version of the game will ask this, and that it sends no version, name or
+account.
+
+*Technical:* `GET /download/version` in `src/services/downloadPage.ts`, `data/privacy-policy.html`. BSF-Client #139.
+
 ### The download page offers the Windows installer
 
 The page at `/download` now links to setup file 1.13.0, our version of the game with a Windows installer, and shows

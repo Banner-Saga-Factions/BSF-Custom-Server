@@ -104,9 +104,10 @@ describe("Every /services route except sign-in needs a session", () => {
 describe("Addresses outside /services", () => {
     // These are not behind the session gate, each for a reason: a health check for the host, the
     // steps of signing in through Discord (#251), the privacy policy (#377), the official download
-    // page (#465), the account delete page (#412) and the page that forgets remembered computers
-    // (#397), where the player proves who they are through Steam or Discord rather than a game
-    // session, and the developer switches, which are not registered at all in production.
+    // page (#465) and the version the game asks it for before sign-in (BSF-Client #139), the
+    // account delete page (#412) and the page that forgets remembered computers (#397), where the
+    // player proves who they are through Steam or Discord rather than a game session, and the
+    // developer switches, which are not registered at all in production.
     // The list is pinned so that a new address outside the gate is a decision somebody wrote down
     // here, not an accident.
     it("are exactly the ones listed here", () => {
@@ -115,6 +116,7 @@ describe("Addresses outside /services", () => {
             "GET /account/delete",
             "GET /account/delete/steam-return",
             "GET /download",
+            "GET /download/version",
             "GET /health",
             "GET /login/discord",
             "GET /login/discord/oauth-callback",

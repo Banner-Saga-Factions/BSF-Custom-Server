@@ -1069,6 +1069,12 @@ Code: `src/services/accountComputers.ts`.
 
   The official place to get the Windows installer, for anyone, signed in or not (#465). It shows the setup file's name, version and SHA-256 fingerprint, how to check the fingerprint, and the warning Windows shows. The installer is linked on the BSF-Client releases page and never sent from here. The details are in `src/installerRelease.ts`: while that holds `null`, or anything that fails its checks (which also writes a `[DOWNLOAD-PAGE]` line to the log), the page says the installer is not out. The rest of the text is `data/download-page.html`, read once at start-up; `503` with a short page if that file could not be read. Outside the session gate, and pinned in `test/protocol/session-required.test.ts`. Not related to `/services/download`, which no request can reach (#308).
 
+  ### Newest setup file version
+
+  `GET /download/version`
+
+  The version of the newest setup file as plain text, such as `1.13.0`, or an empty text when no setup file is out or its details fail the download page's checks. Status `200`, `Cache-Control: no-store`, no session needed. The number is the one in `src/installerRelease.ts`, so it changes with the download page. It still answers when `data/download-page.html` could not be read. Meant for our version of the game to ask at launch (BSF-Client #139). Outside the session gate, and pinned in `test/protocol/session-required.test.ts`.
+
   ### Debug: Party Limit
 
   `GET /debug/party-limit`
@@ -1120,9 +1126,10 @@ Code: `src/services/accountComputers.ts`.
 | `/account/computers/forget` | POST | Direct (browser page) |
 | `/privacy` | GET | Direct (browser page) |
 | `/download` | GET | Direct (browser page) |
+| `/download/version` | GET | Direct (the game; plain text) |
 | `/health` | GET | Direct |
 | `/debug/party-limit` | GET | Direct (dev only) |
 
 ---
 
-*Last updated: 2026-12-26*
+*Last updated: 2026-12-27*

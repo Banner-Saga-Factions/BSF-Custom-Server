@@ -49,6 +49,7 @@ Every `/services/*` route is one of three transport patterns. "Long-poll target"
 | `/login/discord/oauth-callback` | GET | — | HTML page | — | Back from Discord; marks the hand-off finished. The game then signs in through `auth/login` with the key as its password. |
 | `/privacy` | GET | — | HTML page | — | The privacy policy (#377). |
 | `/download` | GET | — | HTML page | — | The official download page (#465). It links the installer on GitHub and never sends it. Not the `/services/download` routes above. |
+| `/download/version` | GET | — | Plain text | — | The newest setup file's version, or empty when none is out (BSF-Client #139). |
 | `/account/delete/*` | GET, POST | — | HTML pages | — | Where a player deletes their own account (#412). See [serverEndpoints.md → Account delete page](serverEndpoints.md#account-delete-page). |
 | `/account/computers/*` | GET, POST | — | HTML pages | A surrender → the opponent, when it ends a battle | Where a Discord player forgets every remembered computer and is signed out of the game (#397). See [serverEndpoints.md → Remembered computers page](serverEndpoints.md#remembered-computers-page). |
 | `/health` | GET | — | `{status:"ok"}` JSON | — | Liveness probe. No auth, no session. |
@@ -569,4 +570,4 @@ The `/debug/*` gate is `app.ts` checking `process.env.NODE_ENV !== "production"`
 
 ---
 
-*Last updated: 2026-09-10*
+*Last updated: 2026-12-27*

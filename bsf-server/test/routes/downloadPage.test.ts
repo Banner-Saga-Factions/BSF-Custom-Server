@@ -23,6 +23,13 @@ function pageFor(release: InstallerRelease | null) {
     return request(server).get("/download");
 }
 
+// BSF-Client #139: the game asks this at launch, to learn whether a newer setup file is out.
+function versionFor(release: InstallerRelease | null) {
+    const server = express();
+    server.use("/download", downloadPageRouter(release));
+    return request(server).get("/download/version");
+}
+
 // Every address the page links to.
 const linksIn = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
 
@@ -48,6 +55,59 @@ describe("GET /download on the real server", () => {
 
     it("has details that pass the checks, or none yet", () => {
         expect(INSTALLER === null ? null : installerProblem(INSTALLER)).toBeNull();
+    });
+});
+
+describe("GET /download/version, the newest setup file's version (BSF-Client #139)", () => {
+    it("answers the version and nothing else, as plain text that is not stored", async () => {
+        const res = await versionFor(EXAMPLE);
+        expect(res.status).toBe(200);
+        expect(res.headers["content-type"]).toBe("text/plain; charset=utf-8");
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(res.text).toBe("9.8.7");
+    });
+
+    it("answers an empty text while no installer is out", async () => {
+        const res = await versionFor(null);
+        expect(res.status).toBe(200);
+        expect(res.headers["content-type"]).toBe("text/plain; charset=utf-8");
+        expect(res.text).toBe("");
+    });
+
+    it("answers someone who is not signed in on the real server", async () => {
+        const res = await request(app).get("/download/version");
+        expect(res.status).toBe(200);
+        expect(res.text).toBe(INSTALLER?.version ?? "");
+    });
+
+    it("gives the same version as the page", async () => {
+        const page = await pageFor(EXAMPLE);
+        const version = (await versionFor(EXAMPLE)).text;
+        expect(page.text).toContain(`Version ${version}<br>`);
+    });
+
+    it("still answers when the page's text file could not be read", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.resetModules();
+        vi.doMock("fs", async (importOriginal) => {
+            const real = await importOriginal<typeof import("fs")>();
+            const readFileSync = () => {
+                throw new Error("made up: the file is missing");
+            };
+            return { ...real, default: { ...real, readFileSync }, readFileSync };
+        });
+        try {
+            const { downloadPageRouter: withoutText } = await import("../../src/services/downloadPage");
+            const server = express();
+            server.use("/download", withoutText(EXAMPLE));
+            expect((await request(server).get("/download")).status).toBe(503);
+            const res = await request(server).get("/download/version");
+            expect(res.status).toBe(200);
+            expect(res.text).toBe("9.8.7");
+        } finally {
+            vi.doUnmock("fs");
+            vi.resetModules();
+        }
     });
 });
 
@@ -139,6 +199,9 @@ describe("Installer details with a mistake in them", () => {
         expect(res.text).toContain("The installer is not out yet");
         expect(res.text).not.toContain(".exe");
         expect(logged).toHaveBeenCalledWith(expect.stringContaining("[DOWNLOAD-PAGE]"));
+        const version = await versionFor(bad);
+        expect(version.status).toBe(200);
+        expect(version.text).toBe("");
     });
 
     it("the example the mistakes are made from is itself accepted", () => {
