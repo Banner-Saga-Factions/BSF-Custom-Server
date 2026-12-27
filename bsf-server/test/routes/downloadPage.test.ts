@@ -110,7 +110,7 @@ describe("The download page once the installer is out", () => {
     it("links the release notes of the same release", async () => {
         const res = await pageFor(EXAMPLE);
         expect(linksIn(res.text)).toContain(
-            "https://github.com/Banner-Saga-Factions/BSF-Client/releases/tag/client-v9.8",
+            "https://github.com/Banner-Saga-Factions/BSF-Client/releases/tag/client-v9.8"
         );
     });
 

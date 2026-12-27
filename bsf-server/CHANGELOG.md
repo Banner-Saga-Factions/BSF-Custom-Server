@@ -15,7 +15,7 @@ The page at `/download` now links to setup file 1.13.0, our version of the game 
 its fingerprint so players can check their copy. The guides point there too. Their links to the original game now
 name its own release, because "latest" becomes the installer's. The page also links the release notes.
 
-The privacy policy now says that our version does not contact Stoic's old website when it starts.
+The privacy policy now says that our version does not ask Stoic's old website for news when it starts.
 
 *Technical:* `src/installerRelease.ts`, `src/services/downloadPage.ts`, `data/privacy-policy.html`. #47, #465, #377.
 
