@@ -25,6 +25,17 @@ and `confirmReplyArrived` in `src/services/auth/auth.ts`; the box and `POST /log
 `src/services/auth/discord.ts`; the session gate in `src/app.ts`; `eraseAccount`; the restore steps in
 `docs/Deployment.md`; `data/privacy-policy.html`; `misc/Plan-Remember-Device.md`. #397, Wave 1.
 
+### Pressing Delete twice no longer says nothing was deleted
+
+On the account delete page, a double-click on the Delete button deleted the account but could then show
+"This page has expired. Nothing was deleted." The first press did the work, and the browser showed the
+answer to the second. A player was told the opposite of what had happened, about something that cannot
+be undone. The second press now also says the account was deleted, and only in the browser that pressed
+the button. It still cannot delete anything again.
+
+*Technical:* `deleted` and `deletedPage` in `src/services/accountDelete.ts`; the `bsf_delete_pass`
+cookie is no longer cleared after a delete, and runs out within 5 minutes. #494.
+
 ### Only our own address can set the sign-in cookies
 
 The Discord sign-in and account delete pages use short-lived cookies to check that each step comes

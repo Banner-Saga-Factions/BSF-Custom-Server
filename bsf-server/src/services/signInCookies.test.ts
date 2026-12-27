@@ -209,8 +209,7 @@ function expectAllProtected(lines: string[]) {
         "__Host-bsf_confirm",
         "__Host-bsf_delete_form", // one for each button
         "__Host-bsf_delete_form",
-        "__Host-bsf_delete_pass", // set, then cleared
-        "__Host-bsf_delete_pass",
+        "__Host-bsf_delete_pass", // set, and left to run out after a delete (#494)
         "__Host-bsf_delete_state", // set, then cleared
         "__Host-bsf_delete_state",
         "__Host-bsf_oauth_state", // the game's and the delete page's
