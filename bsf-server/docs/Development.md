@@ -130,7 +130,8 @@ The #347 review found it on 2026-12-04 by running those tests with a worktree's 
    sqlite3 $env:USERPROFILE\Code\BSF\bsf-server\data\bsf.db "UPDATE accounts SET renown=100;"
 
 To test the game against the custom server:
-- Launch the game from the banner saga factions directory using the following commands.
+- Launch the game from the banner saga factions directory using the following commands. They start the original game from Steam.
+- To start **our rebuilt game** instead, see `bsf-client/README.md` → "How to launch the rebuilt game" ([local](../../bsf-client/README.md#how-to-launch-the-rebuilt-game) | [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/README.md#how-to-launch-the-rebuilt-game)).
 
 ### Which screen a launch command lands on
 

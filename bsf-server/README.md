@@ -11,6 +11,7 @@ A Node.js / TypeScript reimplementation of the Banner Saga Factions multiplayer 
 | If you want to… | Read |
 |---|---|
 | Run a local server | The [Quick Start](#-quick-start) below |
+| Start our rebuilt game against that server | `bsf-client/README.md` → "How to launch the rebuilt game" ([local](../bsf-client/README.md#how-to-launch-the-rebuilt-game) \| [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/README.md#how-to-launch-the-rebuilt-game)) |
 | Contribute code, run tests, push a PR | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Understand how the server is built | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Understand the game client this server talks to | `bsf-client/docs/client-overview.md` ([local](../bsf-client/docs/client-overview.md) \| [GitHub](https://github.com/Banner-Saga-Factions/BSF-Client/blob/master/docs/client-overview.md)) |
