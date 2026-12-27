@@ -1,7 +1,7 @@
 // The Windows installer that the official download page (/download, #465) names. This file is the
 // only place its details are kept. The page is src/services/downloadPage.ts.
 //
-// For the next setup file, change all four values, and deploy them only after the file is on GitHub:
+// For the next setup file, change all four values, and deploy them only once players can download the file:
 // /download/version is how the game learns that a newer version is out. The fingerprint is what
 // Get-FileHash prints for the final file.
 
