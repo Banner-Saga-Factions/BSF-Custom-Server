@@ -22,6 +22,7 @@ const ERASED = { erased: true, accountRow: true, unlocks: 1, ranking: 2, battles
 beforeEach(() => {
     waitingForTest.steamStates.clear();
     waitingForTest.passes.clear();
+    waitingForTest.deleted.clear();
     vi.mocked(findAccountToDelete).mockReset().mockResolvedValue({ kind: "found", accountId: 12, username: "Alice" });
     vi.mocked(eraseAccountUnlessSignedIn).mockReset().mockReturnValue(ERASED);
     vi.mocked(accountNumberFor).mockClear();
@@ -455,7 +456,8 @@ describe("POST /account/delete/confirm", () => {
         expect(res.text).toContain("Your Banner Saga Factions account has been deleted from the community server.");
         expect(res.text).toContain("Your Steam account is not affected.");
         expect(eraseAccountUnlessSignedIn).toHaveBeenCalledWith("steam", STEAM_ID);
-        expect(setCookieLine(res, "__Host-bsf_delete_pass")).toMatch(/Max-Age=0/);
+        // Clearing the cookie here would refuse a second press sent just after this answer (#494).
+        expect(setCookieLine(res, "__Host-bsf_delete_pass")).toBe("");
     });
 
     it("deletes nothing until the box is ticked", async () => {
@@ -467,11 +469,43 @@ describe("POST /account/delete/confirm", () => {
         expect((await confirm(pass)).status).toBe(200);
     });
 
-    it("refuses a pass used twice", async () => {
+    // A double-click sends the form twice, and the browser shows the second answer (#494).
+    it("answers a second press with 'deleted', and deletes only once", async () => {
         const pass = await provenBySteam();
         expect((await confirm(pass)).status).toBe(200);
-        expect((await confirm(pass)).status).toBe(410);
+        const second = await confirm(pass);
+        expect(second.text).not.toContain("Nothing was deleted");
+        expect(second.text).toContain("Your Banner Saga Factions account has been deleted from the community server.");
+        expect(second.status).toBe(200);
         expect(eraseAccountUnlessSignedIn).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers a second press with 'deleted' when the pass runs out between the two", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const pass = await provenBySteam();
+        vi.setSystemTime(Date.now() + 5 * 60 * 1000 - 1);
+        expect((await confirm(pass)).status).toBe(200);
+        vi.setSystemTime(Date.now() + 1000);
+        const second = await confirm(pass);
+        expect(second.text).toContain("Your Banner Saga Factions account has been deleted from the community server.");
+        expect(eraseAccountUnlessSignedIn).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells only the browser that pressed Delete that the account was deleted", async () => {
+        const pass = await provenBySteam();
+        expect((await confirm(pass)).status).toBe(200);
+        for (const cookie of ["", "0".repeat(32)]) {
+            const other = await confirm(pass, { pass, understood: "yes" }, cookie);
+            expect(other.status).toBe(400);
+            expect(other.text).not.toContain("has been deleted");
+        }
+    });
+
+    it("keeps only the pass and a time after a delete, not whose account it was", async () => {
+        const pass = await provenBySteam();
+        await confirm(pass);
+        expect(waitingForTest.passes.size).toBe(0);
+        expect([...waitingForTest.deleted]).toEqual([[pass, expect.any(Number)]]);
     });
 
     it("refuses a form from another site: the cookie and the field must match", async () => {
@@ -483,7 +517,9 @@ describe("POST /account/delete/confirm", () => {
 
     it("refuses a made-up pass", async () => {
         const made = "f".repeat(32);
-        expect((await confirm(made)).status).toBe(410);
+        const res = await confirm(made);
+        expect(res.status).toBe(410);
+        expect(res.text).toContain("Nothing was deleted.");
         expect(eraseAccountUnlessSignedIn).not.toHaveBeenCalled();
     });
 
@@ -491,7 +527,9 @@ describe("POST /account/delete/confirm", () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         const pass = await provenBySteam();
         vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 1);
-        expect((await confirm(pass)).status).toBe(410);
+        const res = await confirm(pass);
+        expect(res.status).toBe(410);
+        expect(res.text).toContain("Nothing was deleted.");
         expect(eraseAccountUnlessSignedIn).not.toHaveBeenCalled();
     });
 
@@ -518,6 +556,17 @@ describe("POST /account/delete/confirm", () => {
         expect(written).toContain("Account erase failed");
         expect(written).not.toContain(STEAM_ID);
         expect(written).not.toContain("boom");
+    });
+
+    it("still says nothing was deleted on a second press after a failed erase", async () => {
+        vi.mocked(eraseAccountUnlessSignedIn).mockImplementationOnce(() => {
+            throw new Error("boom");
+        });
+        const pass = await provenBySteam();
+        expect((await confirm(pass)).status).toBe(500);
+        const second = await confirm(pass);
+        expect(second.status).toBe(410);
+        expect(second.text).toContain("Nothing was deleted.");
     });
 });
 

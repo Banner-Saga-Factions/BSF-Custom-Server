@@ -50,16 +50,20 @@ const steamStates = new Map<string, number>();
 // Proven accounts waiting for the player to press Delete.
 type Pass = { provider: AccountProvider; externalId: string; label: string; expiry: number };
 const passes = new Map<string, Pass>();
+// Passes that did delete an account, and when each is forgotten, so a second press of Delete is told
+// so (#494). Never whose account it was: the player just asked us to forget that.
+const deleted = new Map<string, number>();
 
 setInterval(() => {
     const now = Date.now();
     for (const [form, expiry] of forms) if (now > expiry) forms.delete(form);
     for (const [state, expiry] of steamStates) if (now > expiry) steamStates.delete(state);
     for (const [pass, { expiry }] of passes) if (now > expiry) passes.delete(pass);
+    for (const [pass, expiry] of deleted) if (now > expiry) deleted.delete(pass);
 }, 60 * 1000).unref();
 
 // Used only by the tests, to empty, count and fill them.
-export const waitingForTest = { forms, steamStates, passes };
+export const waitingForTest = { forms, steamStates, passes, deleted };
 
 // Per-address caps, like the Discord pages' (#301). Skipped under NODE_ENV=test, as theirs are.
 // Starting a Discord sign-in uses the game's own cap instead (discordStartLimiter), because both
@@ -90,8 +94,7 @@ const SITE_NAME = new URL(PAGE_ORIGIN).hostname;
 
 // Every step says which account is meant: an owner test (2026-12-20) read "delete your account",
 // beside Steam's own sign-in page, as deleting their Steam account.
-const NOT_STEAM_OR_DISCORD = (provider: AccountProvider): string =>
-    `Your ${PROVIDER_NAME[provider]} account is not affected.`;
+const notAffected = (name: string): string => `Your ${name} account is not affected.`;
 
 // ── Step 1: the page ─────────────────────────────────────────────────────────
 
@@ -258,7 +261,7 @@ function confirmPage(
         note +
             `<p>Signed in with ${PROVIDER_NAME[provider]}. This will delete the Banner Saga Factions account ` +
             `<strong>${escapeHtml(label)}</strong> on the community server, for good. ` +
-            `${NOT_STEAM_OR_DISCORD(provider)}</p>` +
+            `${notAffected(PROVIDER_NAME[provider])}</p>` +
             `<form method="post" action="/account/delete/confirm">` +
             `<input type="hidden" name="pass" value="${pass}">` +
             `<p><label><input type="checkbox" name="understood" value="yes"> ` +
@@ -270,9 +273,21 @@ function confirmPage(
 
 // ── Step 4: delete ───────────────────────────────────────────────────────────
 
+const deletedPage = (res: Response, name: string): void =>
+    sendPage(
+        res,
+        200,
+        "Game account deleted",
+        `<p>Your Banner Saga Factions account has been deleted from the community server. ` +
+            `${notAffected(name)} If you sign in to the game again, you will start a new ` +
+            `game account from the beginning.</p>`
+    );
+
 AccountDeleteRouter.post("/confirm", confirmLimiter, express.urlencoded({ extended: false }), (req, res) => {
     const sent = textOrEmpty(req.body?.pass);
     if (!sent || sent !== readCookie(req, "bsf_delete_pass")) return notOpenedUsually(res);
+    // A double-click sends the form twice, and the browser shows the second answer.
+    if (deleted.has(sent)) return deletedPage(res, "Steam or Discord");
     const pass = passes.get(sent);
     if (!pass || Date.now() > pass.expiry) {
         passes.delete(sent);
@@ -307,17 +322,13 @@ AccountDeleteRouter.post("/confirm", confirmLimiter, express.urlencoded({ extend
         return;
     }
     passes.delete(sent);
-    res.append("Set-Cookie", cookieLine("bsf_delete_pass", "", 0));
     if (!result.erased) {
+        res.append("Set-Cookie", cookieLine("bsf_delete_pass", "", 0));
         sendPage(res, 404, "No game account found", `<p>There is no longer a game account to delete.</p>`);
         return;
     }
-    sendPage(
-        res,
-        200,
-        "Game account deleted",
-        `<p>Your Banner Saga Factions account has been deleted from the community server. ` +
-            `${NOT_STEAM_OR_DISCORD(pass.provider)} If you sign in to the game again, you will start a new ` +
-            `game account from the beginning.</p>`
-    );
+    // Counted from now, not from when the pass was given, so it outlasts the browser's cookie. The
+    // cookie is not cleared: a second press sent just after this answer would arrive without it.
+    deleted.set(sent, Date.now() + PASS_TTL_MS);
+    deletedPage(res, PROVIDER_NAME[pass.provider]);
 });
