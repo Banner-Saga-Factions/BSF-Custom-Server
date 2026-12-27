@@ -19,7 +19,7 @@ for the subsystem overview and
 | `lobby.ts` | The 8 lobby endpoints (invite / uninvite / exit / join / decline / options / ready / unready) — kept in memory only. |
 | `chat.ts` | Chat message relay. |
 | `download.ts` | Game-client download routes, which no request can reach (#308). |
-| `downloadPage.ts` | The official download page at `/download`, outside `/services` (#465). |
+| `downloadPage.ts` | The official download page at `/download` (#465), and the newest setup file's version at `/download/version` (#139), both outside `/services`. |
 | `*.test.ts` | `activityStats.test`, `matchmaker.test`, `matchmaker0058.test`, `matchmakerTick.test`, `queue.test`. |
 
 > **#82 deviation:** the doc-gaps issue originally listed a `src/services/queue/README.md`, but queue is the single file `queue.ts`, so its orientation lives here instead.
