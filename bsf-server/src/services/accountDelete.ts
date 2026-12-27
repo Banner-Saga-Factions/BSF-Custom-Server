@@ -52,7 +52,7 @@ type Pass = { provider: AccountProvider; externalId: string; label: string; expi
 const passes = new Map<string, Pass>();
 // Passes that did delete an account, and when each may be forgotten, so a second press of Delete is
 // told so (#494). Never whose account it was: the player just asked us to forget that. No ceiling:
-// each one needs a real account to have been erased.
+// each one needs a successful erase.
 const deleted = new Map<string, number>();
 
 setInterval(() => {
