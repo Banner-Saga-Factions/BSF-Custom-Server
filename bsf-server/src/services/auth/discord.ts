@@ -52,7 +52,7 @@ if (!DISCORD_CLIENT_SECRET) {
 }
 if (process.env.NODE_ENV === "production" && !process.env.DISCORD_REDIRECT_URI) {
     console.warn(
-        "[DISCORD] DISCORD_REDIRECT_URI is not set — the game and the account delete page will send players to localhost"
+        "[DISCORD] DISCORD_REDIRECT_URI is not set — the game and the account pages will send players to localhost"
     );
 }
 

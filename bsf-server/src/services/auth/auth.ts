@@ -9,7 +9,7 @@ import { config } from "dotenv";
 import { AccountRow, upsertAccount } from "../../db/account";
 // Import cycle: Battle.ts imports { Session, sessionHandler } from this file.
 // Safe because battleHandler and finalizeSurrender are only used inside
-// finishBattleForLeaver(), which runs only when the reaper, addSession or /logout runs
+// finishBattleForLeaver(), which runs only when the reaper, addSession or endSession runs
 // (#224), never at module top level.
 import { battleHandler, finalizeSurrender } from "../battle/Battle";
 import { exitAllLobbies } from "../lobby";
@@ -187,7 +187,7 @@ export const ONLINE_WINDOW_MS = 60 * 1000;
 
 // Finish the battle a departing player is in, as their surrender: the player still there is
 // told they won and the battle is freed. Every way a session ends uses this -- the reaper,
-// a second sign-in that replaces the session, and /logout -- because the player left behind
+// a second sign-in that replaces the session, and endSession -- because the player left behind
 // cannot tell those apart, and otherwise waits for a move or a result that never comes.
 // Before #224 only the reaper did this; the other two dropped the session and left the
 // battle to be swept later without telling anyone. `why` starts each log line.

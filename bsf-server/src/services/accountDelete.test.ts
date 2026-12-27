@@ -549,7 +549,6 @@ describe("POST /account/delete/confirm", () => {
         expect(res.status).toBe(409);
         expect(res.text).toMatch(/close the game/i);
         expect(res.text).toMatch(/35 minutes: <a href="\/account\/delete">start again<\/a> then/);
-        // Only Discord players have a page that signs the game out.
         expect(res.text).not.toContain("/account/computers");
         expect((await confirm(pass)).status).toBe(200);
     });

@@ -213,8 +213,7 @@ AccountComputersRouter.post("/forget", limiter(10), express.urlencoded({ extende
             res,
             500,
             "Something went wrong",
-            `<p>We could not finish. Go back and press the button again, or start again to see what is still ` +
-                `remembered.</p>${START_AGAIN}`
+            `<p>We could not finish. To see what is still remembered, start again.</p>${START_AGAIN}`
         );
         return;
     }
