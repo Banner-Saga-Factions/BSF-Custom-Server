@@ -115,7 +115,7 @@ Two routing exceptions worth noting: the login route is `services/auth/login/11`
 
   ### Saved Parties
 
-  Up to five named parties per player, kept beside the active one (#395). Ours only: the 2013 server had nothing like it. **There is no route to load one:** loading is left to the game, which would send *Party Arrange* above. Nothing in the game calls these three routes yet (BSF-Client#91). Nothing here changes the `/account/info` reply.
+  Up to five named parties per player, kept beside the active one (#395). Ours only: the 2013 server had nothing like it. **There is no route to load one:** loading is left to the game, which changes the party and sends *Party Arrange* above. The saved-party buttons on the Proving Grounds screen use these three routes (BSF-Client#91), in game builds that have them. Nothing here changes the `/account/info` reply.
 
   All three answer `401` when the session has no account data and `500` when the database fails. List and save also answer `409` when the player's stored roster or active party is not a list. No refusal is a `404`, which the game re-sends for ever for any request that asks to be re-sent ([`client-contract.md`](./client-contract.md) → R10). They live in `src/services/roster.ts` and `src/db/savedParties.ts`; the table is [`saved_party`](./database-schema.md#saved_party).
 
@@ -1043,4 +1043,4 @@ sign-in), `src/db/accountLookup.ts` (the read-only lookup), `src/services/accoun
 
 ---
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-26*
