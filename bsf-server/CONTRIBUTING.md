@@ -24,11 +24,13 @@ If you want to run the server, follow this file.
 > `node:sqlite`. Ignore any setup step that asks you to `CREATE DATABASE` or load
 > a `.sql` file.
 
-The original game client (an Adobe AIR bundle, so there is no separate runtime to install) is on the
-[BSF-Client releases page](https://github.com/Banner-Saga-Factions/BSF-Client/releases/tag/client-v1.0.1).
-Steam must be installed and running before you start it; the README inside the zip has the
-rest. Our own version has a Windows installer: get it from
-[our download page](https://bsf-server.duckdns.org/download).
+Most players should pick our Windows installer from
+[our download page](https://bsf-server.duckdns.org/download): it does not need Steam and lets you
+sign in with Discord. If you own the game on Steam and want the original unpatched client (an Adobe
+AIR bundle, so there is no separate runtime to install), get it from the
+[BSF-Client releases page](https://github.com/Banner-Saga-Factions/BSF-Client/releases/tag/client-v1.0.1)
+instead. Steam must be installed and running, signed in to an account that owns the game; the README
+inside the zip has the rest.
 
 ---
 

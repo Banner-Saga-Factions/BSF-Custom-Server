@@ -42,7 +42,7 @@ The privacy policy now says that our version does not ask Stoic's old website fo
 
 ## [1.4.0] - 2026-12-27
 
-Live on the server since 2026-12-27.
+Live on the server since 2026-12-27. Announced to players in [Community Update #502](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/discussions/502).
 
 ### A page to forget every remembered computer
 

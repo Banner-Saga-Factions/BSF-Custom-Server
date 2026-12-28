@@ -389,7 +389,8 @@ either route ends with every player running a patcher over their own install. Th
 reached all of them the moment it deployed, whatever file they launch.
 
 **That calculation flips the day the recompiled bundle ships**, which is why the research is written
-down rather than thrown away. What was found (all paths under
+down rather than thrown away. Update (2026-12-28): the bundle shipped on 2026-12-27, so a key would
+now reach only players on our setup file. What was found (all paths under
 `%USERPROFILE%\Code\bsf-refs\client-decompiled-as3\`):
 
 - **Most of the destination already exists.** Twelve of the thirteen tutorial states are registered
@@ -781,6 +782,25 @@ _Technical: `--steam false` handling is `bsf-server/docs/Deployment.md` section 
 `--steam false` with no `--steam_id`); the two-device and local-test commands in `Development.md`
 already use it. Status: no issue filed; owner's call on #47 was "Steam required, say so in the
 README"._
+
+### Finishing the old BSF-Launcher-App
+
+**Verdict: parked, 2026-10-16.** Rebuilding this old launcher is not worth the work, for five
+reasons:
+
+- **It was never finished.** It has only 16 commits from 2023, and its update address is still
+  written as `"TODO"`.
+- **Its addresses are out of date.** It points at an old server address and an old Discord sign-in
+  address.
+- **Its download steps race each other.** It does not wait for the download or the unpacking to
+  finish before it tries to read the files.
+- **It is heavy to carry.** It would add about 150 MB to the download and need ongoing security
+  updates.
+- **Its login screen is no longer needed.** The game's own Discord sign-in now does what that
+  screen was for.
+
+**Worth keeping for later:** updating the game in place. The game now tells players when a newer
+version is out (BSF-Client #139), and shipping a small update file is tracked in BSF-Client #141.
 
 ### A "please wait" box while "Try Steam again" runs
 
