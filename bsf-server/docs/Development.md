@@ -149,9 +149,9 @@ commands here use it.)
 | `--versus_start` | the match search, already queued — it **skips the town** |
 | `--developer`, or none of the six | the main menu |
 
-**One exception, in our rebuilt game from setup file 1.14.0 on:** started with no options at all, it goes to the
-**live** community server and lands in the town. With other options but none of these six, it still stops at the main
-menu. The original game stops there both ways. (BSF-Client #135)
+**One exception, in our rebuilt game from setup file 1.14.0 on:** started with no options at all, and none in a
+`tbs_config.ini`, it goes to the **live** community server and lands in the town. With other options
+but none of these six, it still stops at the main menu. The original game stops there both ways. (BSF-Client #135)
 
 **The main menu is not a dead end.** Clicking the combat option there carries on to wherever the line
 would have gone anyway — the town, or the match search if a match was asked for. So ending on

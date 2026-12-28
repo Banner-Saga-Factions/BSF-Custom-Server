@@ -30,7 +30,7 @@ account.
 
 ### The download page offers the Windows installer
 
-The page at `/download` now links to setup file 1.13.0, our version of the game with a Windows installer, and shows
+The page at `/download` first linked to setup file 1.13.0, our version of the game with a Windows installer, and shows
 its fingerprint so players can check their copy. The guides point there too. Their links to the original game now
 name its own release, because "latest" becomes the installer's. The page also links the release notes.
 
