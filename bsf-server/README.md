@@ -117,7 +117,7 @@ test-2p-match.bat
 - Idle session eviction (30 min) and queue eviction (5 min)
 - `/health` liveness endpoint
 - Docker + Caddy production stack
-- Signing in through Discord when Steam is not available (server side done in #251: the game shows a code, the player confirms it in the browser and signs in to Discord; the game patch that uses it is tracked in BSF-Client #2)
+- Signing in through Discord when Steam is not available (server side done in #251: the game shows a code, the player confirms it in the browser and signs in to Discord; our rebuilt Windows game ships with it, BSF-Client #2)
 
 **🔴 Not yet**
 - Explicit user registration (accounts auto-created on first Steam login)
@@ -132,8 +132,8 @@ test-2p-match.bat
 
 - **Discord:** [Banner Saga Discord](https://discord.gg/Jf3FNpV8gv) — `@Pieloaf#1999`
 - **Issues:** [GitHub Issues](https://github.com/Banner-Saga-Factions/BSF-Custom-Server/issues) · **Roadmap:** [What's coming](https://github.com/orgs/Banner-Saga-Factions/projects/3/views/8) on the BSF Roadmap board
-- **Original game download:** [client-v1.0.1 on BSF-Client](https://github.com/Banner-Saga-Factions/BSF-Client/releases/tag/client-v1.0.1) (Adobe AIR runtime bundled — no separate install; Steam must be running)
-- **Windows installer, with our changes:** [our download page](https://bsf-server.duckdns.org/download), which also shows the setup file's fingerprint so you can check your copy.
+- **Windows installer, with our changes (pick this for most players):** [our download page](https://bsf-server.duckdns.org/download), which also shows the setup file's fingerprint so you can check your copy. It does not need Steam — you can sign in with Discord.
+- **Original game download (for players who own it on Steam and want the unpatched game):** [client-v1.0.1 on BSF-Client](https://github.com/Banner-Saga-Factions/BSF-Client/releases/tag/client-v1.0.1) (Adobe AIR runtime bundled — no separate install; Steam must be running, signed in to an account that owns the game).
 
 ---
 

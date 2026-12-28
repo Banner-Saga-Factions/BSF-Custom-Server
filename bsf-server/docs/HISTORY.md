@@ -40,9 +40,9 @@ closed, not before it.
   into `data/game_captures/extracted/raw/`.
 - **Client black box:** the game client is an Adobe AIR / Flash application.
   We emulate the server responses it expects to ensure maximum compatibility
-  with the original `.swf` files. While we may eventually modify client code
-  to support advanced features, our priority remains a "zero-patch"
-  onboarding experience for the community.
+  with the original `.swf` files. We now also ship a rebuilt Windows setup
+  file (since 2026-12-27), while keeping the server working with the original
+  game that many players still use.
 
 ## Key design evolutions
 

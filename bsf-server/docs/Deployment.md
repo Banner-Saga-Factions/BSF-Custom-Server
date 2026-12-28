@@ -567,7 +567,7 @@ One habit is worth copying whichever way those go. Every command in the 2026-09-
 
 ## Connecting Game Clients
 
-Players launch the game client with the `--server` flag pointing at the domain:
+Our Windows setup file from 1.14.0 needs no launch options and goes to the community server by itself. With the original game, players launch the client with the `--server` flag pointing at the domain:
 
 ```
 "The Banner Saga Factions.exe" --server https://your.domain.here/ --steam true --factions

@@ -592,7 +592,7 @@ Error: Cannot read property 'id' of undefined
 
 #### Issue: "News of the Banner" popup every session
 
-**Which game**: the original one, which is what players download today. Our rebuilt game no longer asks for news or opens this window (#377), so it does not need the fix below.
+**Which game**: the original one. Many players still use it, and it is still offered as the `client-v1.0.1` zip. Our rebuilt game no longer asks for news or opens this window (#377), so it does not need the fix below.
 
 **Symptom**: A "News of the Banner" modal appears on the main menu every time the game launches, even for returning players.
 
