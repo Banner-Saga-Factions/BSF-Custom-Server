@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### The privacy policy says that AI tools may help read logs
+
+The policy named the other companies involved, but not the ones whose AI tools can help a volunteer read a log when
+fixing a problem. It now names them, and says what they can receive.
+
+*Technical:* `data/privacy-policy.html`, `docs/privacy-data-map.md`.
+
 ### The download page offers setup file 1.14.0
 
 The page at `/download` now links to setup file 1.14.0 and shows its fingerprint. The server also names 1.14.0 as the
