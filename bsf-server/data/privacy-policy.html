@@ -6,7 +6,7 @@
   Every statement below is matched to the code in docs/privacy-data-map.md. Change the two
   together, and change "Last updated".
 -->
-<p><strong>Last updated: 27 December 2026.</strong></p>
+<p><strong>Last updated: 28 December 2026.</strong></p>
 <p>
   <em>How this page was made:</em> an AI assistant (Claude, made by Anthropic) helped draft this page and check it
   against the server's code. A project volunteer read and approved it.
@@ -111,6 +111,12 @@
     <strong>Google Cloud.</strong> The server and its backups run on Google Cloud, in the United States.
   </li>
   <li>
+    <strong>AI tools (currently Claude, made by Anthropic, and Gemini, made by Google).</strong> When we fix a problem, a
+    volunteer may use one of these tools to help read the server's logs, or a game log that a player sent us. The company
+    that makes the tool then receives the lines it reads, which can include your Steam or Discord number, your player
+    number and your username. If we use a different tool, we will change this page.
+  </li>
+  <li>
     <strong>The original game asks an old Stoic web page for news</strong> every time the game starts, which shows
     your IP address to Stoic's web site. The news file it asks for is gone, but the web site itself is still online and
     receives the request, so we cannot say what Stoic does with the address. Our own version, from the
@@ -121,7 +127,8 @@
 
 <h2>Logs</h2>
 <p>
-  The server writes a log of what happens, which we read to fix problems. It includes Steam and Discord numbers,
+  The server writes a log of what happens, which we read to fix problems, sometimes with
+  the help of an AI tool (see <em>Other companies involved</em>). It includes Steam and Discord numbers,
   player numbers and usernames, alongside events such as signing in, matches and errors. It does not record your IP
   address on purpose. The part of the server that handles secure connections may note an IP address when a
   connection fails.
